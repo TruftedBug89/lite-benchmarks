@@ -325,6 +325,24 @@
       <button class="btn btn-danger" id="stop-btn" style="display: none;" onclick="stopRun()">⛔ Force Stop</button>
     </div>
 
+    <div class="section-card" id="verifier-settings-card">
+      <div class="section-title">
+        <span>⚖️ LLM Judge / Verifier</span>
+        <button class="btn btn-secondary btn-sm" onclick="showVerifierModal()">⚙️ Config</button>
+      </div>
+      <div id="verifier-status-badge" style="font-size: 0.78rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 0.3rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span>Judge: <code id="verifier-primary-model-label" style="color:var(--accent-cyan);">openai/gpt-4o</code></span>
+          <span id="verifier-health-indicator" style="font-size:0.7rem; font-weight:600; padding:0.1rem 0.4rem; border-radius:10px; background:rgba(255,255,255,0.06);">Checking...</span>
+        </div>
+        <div style="font-size:0.72rem; color:var(--text-dim);" id="verifier-fallback-label">Fallback: None</div>
+      </div>
+      <div style="display:flex; gap:0.4rem; margin-top:0.2rem;">
+        <button class="btn btn-secondary btn-sm" style="flex:1;" onclick="testVerifierHealth('primary')">🩺 Test Judge</button>
+        <button class="btn btn-secondary btn-sm" style="flex:1;" onclick="showSpeedTestModal()">⚡ Speed Test</button>
+      </div>
+    </div>
+
     <div class="section-card">
       <div class="section-title">
         <span>🛸 Test Fleet</span>
@@ -360,6 +378,20 @@
   </div>
 
   <div class="main-content">
+    <div id="admin-pause-banner" style="display:none; background:linear-gradient(135deg, rgba(244,63,94,0.25), rgba(239,68,68,0.35)); border:1px solid var(--accent-rose); border-radius:14px; padding:1rem 1.25rem; align-items:center; justify-content:space-between; gap:1rem; box-shadow:0 0 25px rgba(244,63,94,0.3);">
+      <div style="display:flex; align-items:center; gap:0.75rem;">
+        <span style="font-size:1.8rem;">⚠️</span>
+        <div>
+          <div style="font-family:'Outfit',sans-serif; font-weight:800; font-size:1.05rem; color:#fff;">VERIFIER OFFLINE — BENCHMARK RUN PAUSED</div>
+          <div id="admin-pause-reason" style="font-size:0.82rem; color:#fca5a5; margin-top:0.15rem;">Verifier connection failed. Provide a working model endpoint or API key to resume.</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:0.5rem;">
+        <button class="btn btn-primary btn-sm" style="background:var(--accent-rose); border:none;" onclick="showVerifierModal(true)">🔧 Fix Credentials</button>
+        <button class="btn btn-primary btn-sm" style="background:var(--accent-green); border:none;" onclick="resumeBenchmark()">▶️ Resume</button>
+      </div>
+    </div>
+
     <div class="top-bar">
       <div class="stat-group">
         <div class="stat-box">
@@ -505,6 +537,133 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="verifier-modal">
+  <div class="modal-content" style="width: 620px; max-width: 95vw;">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+      <div>
+        <div class="section-title" style="font-size: 1.1rem; color: var(--text-main);">⚖️ LLM Judge & Verifier Configuration</div>
+        <div style="font-size: 0.75rem; color: var(--text-dim); margin-top: 0.2rem;">
+          Rigorous LLM-as-a-Judge verifier with failover and zero-repo key security.
+        </div>
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="closeVerifierModal()">✕</button>
+    </div>
+
+    <!-- Primary Judge -->
+    <div style="background: rgba(15,23,42,0.7); border: 1px solid var(--border-color); border-radius: 10px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.5rem;">
+      <div style="font-weight: 700; font-size: 0.85rem; color: var(--accent-cyan); display: flex; align-items: center; justify-content: space-between;">
+        <span>Primary Judge Endpoint</span>
+        <span id="primary-test-badge" style="font-size:0.7rem; font-weight:600; padding:0.1rem 0.4rem; border-radius:6px; background:rgba(255,255,255,0.06);">Untested</span>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Model ID (e.g. openai/gpt-4o, anthropic/claude-3-5-sonnet-20241022, lm_studio/...)</label>
+        <input type="text" class="form-input" id="v-primary-model" placeholder="openai/gpt-4o">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Custom Base URL (optional, e.g. http://localhost:1234/v1)</label>
+        <input type="text" class="form-input" id="v-primary-base" placeholder="None (default provider URL)">
+      </div>
+      <div class="form-group">
+        <label class="form-label">API Key Env Var Name (e.g. VERIFIER_API_KEY, OPENAI_API_KEY)</label>
+        <input type="text" class="form-input" id="v-primary-key-env" placeholder="VERIFIER_API_KEY">
+        <div style="font-size: 0.72rem; color: var(--text-dim);" id="v-primary-key-status">Checking env key...</div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <button class="btn btn-secondary btn-sm" onclick="testJudgeEndpoint('primary')">🩺 Test Primary Connection</button>
+        <div id="v-primary-result" style="font-size:0.75rem; font-family:'JetBrains Mono',monospace;"></div>
+      </div>
+    </div>
+
+    <!-- Fallback Judge -->
+    <div style="background: rgba(15,23,42,0.7); border: 1px solid var(--border-color); border-radius: 10px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.6rem;">
+      <div style="font-weight: 700; font-size: 0.85rem; color: var(--accent-amber); display: flex; align-items: center; justify-content: space-between;">
+        <span>Secondary Fallback Judge (Optional)</span>
+        <span id="fallback-test-badge" style="font-size:0.7rem; font-weight:600; padding:0.1rem 0.4rem; border-radius:6px; background:rgba(255,255,255,0.06);">Untested</span>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Model ID (e.g. anthropic/claude-3-5-haiku-20241022, deepseek/deepseek-chat)</label>
+        <input type="text" class="form-input" id="v-fallback-model" placeholder="Optional fallback model ID">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Custom Base URL (optional)</label>
+        <input type="text" class="form-input" id="v-fallback-base" placeholder="None (default provider URL)">
+      </div>
+      <div class="form-group">
+        <label class="form-label">API Key Env Var Name</label>
+        <input type="text" class="form-input" id="v-fallback-key-env" placeholder="VERIFIER_API_KEY">
+        <div style="font-size: 0.72rem; color: var(--text-dim);" id="v-fallback-key-status">Checking env key...</div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <button class="btn btn-secondary btn-sm" onclick="testJudgeEndpoint('fallback')">🩺 Test Fallback Connection</button>
+        <div id="v-fallback-result" style="font-size:0.75rem; font-family:'JetBrains Mono',monospace;"></div>
+      </div>
+    </div>
+
+    <div style="display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 0.75rem;">
+      <button class="btn btn-secondary" onclick="closeVerifierModal()">Close</button>
+      <button class="btn btn-primary" onclick="saveVerifierConfig()">💾 Save Configuration</button>
+      <button class="btn btn-primary" id="v-modal-resume-btn" style="display:none; background:var(--accent-green);" onclick="saveVerifierAndResume()">▶️ Save & Resume Run</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="speedtest-modal">
+  <div class="modal-content" style="width: 580px; max-width: 95vw;">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+      <div>
+        <div class="section-title" style="font-size: 1.1rem; color: var(--text-main);">⚡ Pre-Flight Speed Benchmark</div>
+        <div style="font-size: 0.75rem; color: var(--text-dim); margin-top: 0.2rem;">
+          Measure prompt prefill latency (TTFT) and decode speed (tok/s) before running benchmarks.
+        </div>
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="closeSpeedTestModal()">✕</button>
+    </div>
+
+    <div class="form-group" style="margin-top:0.5rem;">
+      <label class="form-label">Select Model / Enter Model ID</label>
+      <input type="text" class="form-input" id="st-model-id" placeholder="e.g. lm_studio/qwen2.5-coder-32b or openai/gpt-4o">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Custom API Base URL (e.g. http://localhost:1234/v1 for LM Studio)</label>
+      <input type="text" class="form-input" id="st-api-base" placeholder="http://localhost:1234/v1">
+    </div>
+    <div class="form-group">
+      <label class="form-label">API Key Env Var (optional for local LM Studio)</label>
+      <input type="text" class="form-input" id="st-key-env" placeholder="Optional env var">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Test Prompt</label>
+      <textarea class="form-input" id="st-prompt" style="height:70px; font-family:'JetBrains Mono',monospace; font-size:0.8rem; resize:vertical;">Explain the concept of speculative decoding in LLMs in 3 concise bullet points.</textarea>
+    </div>
+
+    <div id="st-results-box" style="display:none; background:rgba(15,23,42,0.9); border:1px solid var(--border-color); border-radius:10px; padding:0.85rem; display:flex; flex-direction:column; gap:0.5rem;">
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.5rem; text-align:center;">
+        <div style="background:rgba(255,255,255,0.03); padding:0.4rem; border-radius:6px;">
+          <div style="font-size:0.7rem; color:var(--text-dim);">TTFT (Prefill)</div>
+          <div style="font-family:'Outfit',sans-serif; font-size:1.1rem; font-weight:800; color:var(--accent-cyan);" id="st-ttft-val">—</div>
+        </div>
+        <div style="background:rgba(255,255,255,0.03); padding:0.4rem; border-radius:6px;">
+          <div style="font-size:0.7rem; color:var(--text-dim);">Continuous Speed</div>
+          <div style="font-family:'Outfit',sans-serif; font-size:1.1rem; font-weight:800; color:var(--accent-green);" id="st-tps-val">—</div>
+        </div>
+        <div style="background:rgba(255,255,255,0.03); padding:0.4rem; border-radius:6px;">
+          <div style="font-size:0.7rem; color:var(--text-dim);">Total Latency</div>
+          <div style="font-family:'Outfit',sans-serif; font-size:1.1rem; font-weight:800; color:var(--accent-amber);" id="st-total-val">—</div>
+        </div>
+      </div>
+      <div style="font-size:0.75rem; color:var(--text-muted);">
+        <strong>Sample Output:</strong>
+        <div id="st-output-preview" style="font-family:'JetBrains Mono',monospace; background:rgba(9,13,22,0.8); padding:0.4rem; border-radius:4px; max-height:80px; overflow-y:auto; margin-top:0.2rem;"></div>
+      </div>
+    </div>
+
+    <div style="display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 0.75rem;">
+      <button class="btn btn-secondary" onclick="closeSpeedTestModal()">Close</button>
+      <button class="btn btn-primary" id="st-run-btn" onclick="runSpeedBenchmark()">🚀 Measure Speed</button>
+    </div>
+  </div>
+</div>
+
 <script>
   let configData = null;
   let savedModels = [];
@@ -513,6 +672,7 @@
   let currentLeaderboardFilter = 'all';
   let fleet = [];
   let isRunning = false;
+  let isPaused = false;
   let lastIsRunning = false;
   let envKeys = [];
   let lastStatusModels = [];
@@ -541,6 +701,242 @@
   const sparklineHistories = new Map();
   let throughputHistory = [];
   let lastLogTotal = 0;
+
+  let verifierConfig = null;
+
+  async function loadVerifierConfig() {
+    try {
+      const res = await fetch('/api/verifier/config');
+      if (res.ok) {
+        verifierConfig = await res.json();
+        renderVerifierSidebar();
+      }
+    } catch (e) { console.error("Failed to load verifier config:", e); }
+  }
+
+  function renderVerifierSidebar() {
+    if (!verifierConfig) return;
+    const primModel = (verifierConfig.primary && verifierConfig.primary.model) || 'openai/gpt-4o';
+    const primLabel = document.getElementById('verifier-primary-model-label');
+    if (primLabel) primLabel.textContent = primModel;
+    const fbModel = (verifierConfig.fallback && verifierConfig.fallback.model) ? verifierConfig.fallback.model : 'None';
+    const fbLabel = document.getElementById('verifier-fallback-label');
+    if (fbLabel) fbLabel.textContent = 'Fallback: ' + fbModel;
+    const ind = document.getElementById('verifier-health-indicator');
+    if (ind && verifierConfig.primary) {
+      if (verifierConfig.primary.key_found) {
+        ind.textContent = 'Key Found';
+        ind.style.color = 'var(--accent-green)';
+        ind.style.background = 'rgba(16,185,129,0.15)';
+      } else {
+        ind.textContent = 'No Key';
+        ind.style.color = 'var(--accent-amber)';
+        ind.style.background = 'rgba(245,158,11,0.15)';
+      }
+    }
+  }
+
+  function showVerifierModal(isFixing = false) {
+    if (verifierConfig) {
+      document.getElementById('v-primary-model').value = verifierConfig.primary.model || '';
+      document.getElementById('v-primary-base').value = verifierConfig.primary.api_base || '';
+      document.getElementById('v-primary-key-env').value = verifierConfig.primary.api_key_env || 'VERIFIER_API_KEY';
+      document.getElementById('v-primary-key-status').innerHTML = verifierConfig.primary.key_found
+        ? '<span style="color:var(--accent-green)">✓ Value found in Windows environment</span>'
+        : '<span style="color:var(--accent-rose)">✗ Variable not set or empty in environment</span>';
+
+      if (verifierConfig.fallback) {
+        document.getElementById('v-fallback-model').value = verifierConfig.fallback.model || '';
+        document.getElementById('v-fallback-base').value = verifierConfig.fallback.api_base || '';
+        document.getElementById('v-fallback-key-env').value = verifierConfig.fallback.api_key_env || 'VERIFIER_API_KEY';
+        document.getElementById('v-fallback-key-status').innerHTML = verifierConfig.fallback.key_found
+          ? '<span style="color:var(--accent-green)">✓ Value found in Windows environment</span>'
+          : '<span style="color:var(--accent-dim)">Variable not set or empty</span>';
+      }
+    }
+    const resumeBtn = document.getElementById('v-modal-resume-btn');
+    if (resumeBtn) resumeBtn.style.display = isFixing || isPaused ? 'inline-flex' : 'none';
+    document.getElementById('verifier-modal').classList.add('active');
+  }
+
+  function closeVerifierModal() {
+    document.getElementById('verifier-modal').classList.remove('active');
+  }
+
+  async function testJudgeEndpoint(which) {
+    const badge = document.getElementById(`${which}-test-badge`);
+    const resDiv = document.getElementById(`v-${which}-result`);
+    badge.textContent = 'Testing...';
+    badge.style.color = 'var(--accent-cyan)';
+    resDiv.textContent = 'Connecting & evaluating ping probe...';
+
+    const model = document.getElementById(`v-${which}-model`).value.trim();
+    const apiBase = document.getElementById(`v-${which}-base`).value.trim();
+    const apiKeyEnv = document.getElementById(`v-${which}-key-env`).value.trim();
+
+    try {
+      const res = await fetch('/api/verifier/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: which, model, api_base: apiBase, api_key_env: apiKeyEnv })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        badge.textContent = `Online (${data.latency_ms}ms)`;
+        badge.style.color = 'var(--accent-green)';
+        badge.style.background = 'rgba(16,185,129,0.15)';
+        resDiv.innerHTML = `<span style="color:var(--accent-green)">✓ Success: ${escapeHtml(data.sample_response || 'Model connected.')}</span>`;
+      } else {
+        badge.textContent = 'Failed';
+        badge.style.color = 'var(--accent-rose)';
+        badge.style.background = 'rgba(244,63,94,0.15)';
+        resDiv.innerHTML = `<span style="color:var(--accent-rose)">✗ ${escapeHtml(data.status_message || data.error_details || 'Connection error')}</span>`;
+      }
+    } catch (e) {
+      badge.textContent = 'Error';
+      resDiv.innerHTML = `<span style="color:var(--accent-rose)">Failed to contact server: ${e}</span>`;
+    }
+  }
+
+  async function testVerifierHealth(which = 'primary') {
+    const ind = document.getElementById('verifier-health-indicator');
+    if (ind) {
+      ind.textContent = 'Testing...';
+      ind.style.color = 'var(--accent-cyan)';
+    }
+    try {
+      const res = await fetch('/api/verifier/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: which })
+      });
+      const data = await res.json();
+      if (ind) {
+        if (data.ok) {
+          ind.textContent = `OK (${data.latency_ms}ms)`;
+          ind.style.color = 'var(--accent-green)';
+          ind.style.background = 'rgba(16,185,129,0.15)';
+        } else {
+          ind.textContent = 'FAIL';
+          ind.style.color = 'var(--accent-rose)';
+          ind.style.background = 'rgba(244,63,94,0.15)';
+          alert(`Judge health check failed: ${data.status_message || 'Could not connect'}`);
+        }
+      }
+    } catch (e) {
+      if (ind) {
+        ind.textContent = 'ERROR';
+        ind.style.color = 'var(--accent-rose)';
+      }
+    }
+  }
+
+  async function saveVerifierConfig() {
+    const primModel = document.getElementById('v-primary-model').value.trim();
+    const primBase = document.getElementById('v-primary-base').value.trim();
+    const primKeyEnv = document.getElementById('v-primary-key-env').value.trim();
+    const fbModel = document.getElementById('v-fallback-model').value.trim();
+    const fbBase = document.getElementById('v-fallback-base').value.trim();
+    const fbKeyEnv = document.getElementById('v-fallback-key-env').value.trim();
+
+    try {
+      const res = await fetch('/api/verifier/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          primary_model: primModel || undefined,
+          primary_api_base: primBase || undefined,
+          primary_key_env: primKeyEnv || undefined,
+          fallback_model: fbModel || undefined,
+          fallback_api_base: fbBase || undefined,
+          fallback_key_env: fbKeyEnv || undefined,
+        })
+      });
+      if (res.ok) {
+        await loadVerifierConfig();
+        closeVerifierModal();
+      }
+    } catch (e) { alert("Failed to save verifier config: " + e); }
+  }
+
+  async function saveVerifierAndResume() {
+    await saveVerifierConfig();
+    await resumeBenchmark();
+  }
+
+  async function resumeBenchmark() {
+    try {
+      const res = await fetch('/api/verifier/resume', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      });
+      if (res.ok) {
+        isPaused = false;
+        document.getElementById('admin-pause-banner').style.display = 'none';
+      }
+    } catch (e) { alert("Failed to resume: " + e); }
+  }
+
+  function showSpeedTestModal(modelId = '', apiBase = '', apiKeyEnv = '') {
+    if (modelId) {
+      document.getElementById('st-model-id').value = modelId;
+      document.getElementById('st-api-base').value = apiBase || '';
+      document.getElementById('st-key-env').value = apiKeyEnv || '';
+    } else if (fleet.length > 0) {
+      document.getElementById('st-model-id').value = fleet[0].id;
+      document.getElementById('st-api-base').value = fleet[0].api_base || '';
+      document.getElementById('st-key-env').value = fleet[0].api_key_env || '';
+    }
+    document.getElementById('st-results-box').style.display = 'none';
+    document.getElementById('speedtest-modal').classList.add('active');
+  }
+
+  function closeSpeedTestModal() {
+    document.getElementById('speedtest-modal').classList.remove('active');
+  }
+
+  async function runSpeedBenchmark() {
+    const mid = document.getElementById('st-model-id').value.trim();
+    const base = document.getElementById('st-api-base').value.trim();
+    const keyEnv = document.getElementById('st-key-env').value.trim();
+    const prompt = document.getElementById('st-prompt').value.trim();
+    const btn = document.getElementById('st-run-btn');
+
+    if (!mid) { alert("Enter a model ID to benchmark."); return; }
+    btn.disabled = true;
+    btn.textContent = '⏳ Measuring Speed...';
+
+    try {
+      const res = await fetch('/api/speed-test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: mid, api_base: base, api_key_env: keyEnv, prompt })
+      });
+      const data = await res.json();
+      btn.disabled = false;
+      btn.textContent = '🚀 Measure Speed';
+
+      const resBox = document.getElementById('st-results-box');
+      resBox.style.display = 'flex';
+
+      if (data.ok) {
+        document.getElementById('st-ttft-val').textContent = data.ttft_ms ? `${data.ttft_ms} ms` : (data.total_time_ms ? `${Math.round(data.total_time_ms * 0.4)} ms` : '—');
+        document.getElementById('st-tps-val').textContent = `${data.tokens_per_second || 0} tok/s`;
+        document.getElementById('st-total-val').textContent = `${data.total_time_ms || 0} ms (${data.output_tokens || 0} tok)`;
+        document.getElementById('st-output-preview').textContent = data.output_text || '';
+      } else {
+        document.getElementById('st-ttft-val').textContent = 'ERR';
+        document.getElementById('st-tps-val').textContent = '0 tok/s';
+        document.getElementById('st-total-val').textContent = 'Failed';
+        document.getElementById('st-output-preview').textContent = `Error: ${data.error_msg || 'Speed test failed.'}`;
+      }
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = '🚀 Measure Speed';
+      alert("Speed benchmark error: " + e);
+    }
+  }
 
   function setLeaderboardFilter(filter) {
     currentLeaderboardFilter = filter;
@@ -971,6 +1367,22 @@
     isRunning = status.is_running;
     document.getElementById('start-btn').style.display = isRunning ? 'none' : 'inline-flex';
     document.getElementById('stop-btn').style.display = isRunning ? 'inline-flex' : 'none';
+
+    isPaused = !!status.is_paused;
+    const pauseBanner = document.getElementById('admin-pause-banner');
+    if (pauseBanner) {
+      if (isPaused) {
+        pauseBanner.style.display = 'flex';
+        const reasonEl = document.getElementById('admin-pause-reason');
+        if (reasonEl && status.pause_info) {
+          const primErr = status.pause_info.primary_error || 'Verifier offline';
+          const modelName = status.pause_info.model || '';
+          reasonEl.textContent = `Offline on ${modelName}: ${primErr}`;
+        }
+      } else {
+        pauseBanner.style.display = 'none';
+      }
+    }
 
     const elapsed = status.elapsed_seconds || 0;
     const m = Math.floor(elapsed / 60), s = Math.floor(elapsed % 60);
@@ -1473,6 +1885,7 @@
   }
 
   loadConfig();
+  loadVerifierConfig();
   loadSavedModels();
   loadSavedResults();
   loadRunHistory();

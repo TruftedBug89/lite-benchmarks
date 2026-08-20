@@ -32,6 +32,7 @@ from lite_bench import logging_utils
 from lite_bench.charts import generate_all as generate_charts
 from lite_bench.config import Config, ModelConfig, Settings, load_config
 from lite_bench.engine import DefaultEngineCallbacks, run_engine
+from lite_bench.llm_verifier import GLOBAL_JUDGE, PAUSE_CONTROLLER, measure_model_speed
 from lite_bench.logging_utils import get_logger, log_ref, open_run_log, scrub
 from lite_bench.metadata import (
     BENCHMARK_INFO,
@@ -171,6 +172,7 @@ class LiveModelState:
     retry_note: str | None = None
     is_finished: bool = False
     is_failed: bool = False
+    is_paused: bool = False
     fatal_error: str | None = None
     benchmark_scores: dict[str, float] = field(default_factory=dict)
     recent_events: list[str] = field(default_factory=list)
@@ -199,6 +201,30 @@ class EngineCallbacksBridge(DefaultEngineCallbacks):
             state = self.engine.states.get(model_name)
             if state:
                 state.add_event(_scrub_secrets(message))
+
+    def on_verifier_paused(self, model_name: str, bench_name: str, info: dict) -> None:
+        if self.engine._run_id != self._run_id:
+            return
+        with self.engine.state_lock:
+            state = self.engine.states.get(model_name)
+            if state:
+                state.status = "Paused"
+                state.is_paused = True
+            err_msg = info.get("primary_error", "Verifier connection failed")
+            self.engine._log_locked(
+                f"[{model_name}] ⚠️ VERIFIER OFFLINE on {bench_name}: {err_msg} — execution paused awaiting admin fix"
+            )
+
+    def on_verifier_resumed(self, model_name: str, bench_name: str) -> None:
+        if self.engine._run_id != self._run_id:
+            return
+        with self.engine.state_lock:
+            state = self.engine.states.get(model_name)
+            if state:
+                state.is_paused = False
+                if state.status == "Paused":
+                    state.status = "Running"
+            self.engine._log_locked(f"[{model_name}] ✅ Verifier resumed on {bench_name} — continuing benchmark")
 
     def on_benchmark_start(self, model_name: str, bench_name: str, total_questions: int) -> None:
         if self.engine._run_id != self._run_id:
@@ -677,6 +703,8 @@ class DashboardEngine:
 
             return {
                 "is_running": self.is_running,
+                "is_paused": PAUSE_CONTROLLER.is_paused,
+                "pause_info": PAUSE_CONTROLLER.pause_info,
                 "stop_requested": self.stop_requested,
                 "elapsed_seconds": round(elapsed, 1),
                 "logs": self.logs[-30:],
@@ -864,6 +892,28 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
             self._send_json({"models": load_custom_models()})
             return
 
+        if path == "/api/verifier/config":
+            cfg = GLOBAL_JUDGE.config
+            prim_key_found = bool(cfg.primary.resolve_api_key())
+            fb_key_found = bool(cfg.fallback.resolve_api_key()) if cfg.fallback else False
+            self._send_json({
+                "primary": {
+                    "model": cfg.primary.model,
+                    "api_base": cfg.primary.api_base,
+                    "api_key_env": cfg.primary.api_key_env,
+                    "key_found": prim_key_found,
+                },
+                "fallback": {
+                    "model": cfg.fallback.model if cfg.fallback else None,
+                    "api_base": cfg.fallback.api_base if cfg.fallback else None,
+                    "api_key_env": cfg.fallback.api_key_env if cfg.fallback else "VERIFIER_API_KEY",
+                    "key_found": fb_key_found,
+                } if cfg.fallback else None,
+                "is_paused": PAUSE_CONTROLLER.is_paused,
+                "pause_info": PAUSE_CONTROLLER.pause_info,
+            })
+            return
+
         if path == "/api/env-keys":
             known_keys = []
             for key, val in os.environ.items():
@@ -1038,6 +1088,60 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                     self._send_json({"error": "Unknown action."}, status=400)
                 return
 
+            if path == "/api/verifier/check":
+                which = payload.get("provider", "primary")
+                test_model = payload.get("model")
+                test_api_base = payload.get("api_base")
+                test_key_env = payload.get("api_key_env")
+                if test_model:
+                    from lite_bench.llm_verifier import LLMJudge, VerifierConfig, VerifierEndpointConfig
+                    ep = VerifierEndpointConfig(
+                        model=test_model.strip(),
+                        api_base=test_api_base.strip() if test_api_base else None,
+                        api_key_env=test_key_env.strip() if test_key_env else "VERIFIER_API_KEY",
+                    )
+                    temp_judge = LLMJudge(VerifierConfig(primary=ep))
+                    result = temp_judge.check_health("primary")
+                else:
+                    result = GLOBAL_JUDGE.check_health(which)
+                self._send_json(asdict(result))
+                return
+
+            if path == "/api/verifier/update":
+                GLOBAL_JUDGE.update_config(
+                    primary_model=payload.get("primary_model"),
+                    primary_api_base=payload.get("primary_api_base"),
+                    primary_key_env=payload.get("primary_key_env"),
+                    fallback_model=payload.get("fallback_model"),
+                    fallback_api_base=payload.get("fallback_api_base"),
+                    fallback_key_env=payload.get("fallback_key_env"),
+                )
+                self._send_json({"status": "updated"})
+                return
+
+            if path == "/api/verifier/resume":
+                PAUSE_CONTROLLER.resume()
+                ENGINE.log("✅ Admin resumed benchmark execution.")
+                self._send_json({"status": "resumed"})
+                return
+
+            if path == "/api/speed-test":
+                mid = payload.get("model", "").strip()
+                api_base = payload.get("api_base") or None
+                api_key_env = payload.get("api_key_env") or None
+                prompt = payload.get("prompt") or None
+                if not mid:
+                    self._send_json({"error": "Model ID is required."}, status=400)
+                    return
+                res = measure_model_speed(
+                    model_id=mid,
+                    api_base=api_base,
+                    api_key_env=api_key_env,
+                    prompt=prompt,
+                )
+                self._send_json(asdict(res))
+                return
+
             if path == "/api/reports":
                 try:
                     config = load_config(CONFIG_FILE)
@@ -1069,7 +1173,40 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8000, help="Port to listen on (default: 8000)")
     parser.add_argument("--host", type=str, default="127.0.0.1", help="Host address to bind (default: 127.0.0.1)")
     parser.add_argument("--no-browser", action="store_true", help="Do not automatically open the browser")
+    parser.add_argument("--check-verifier", action="store_true", help="Run pre-flight health check on LLM judge verifier and exit")
+    parser.add_argument("--speed-test", type=str, default=None, metavar="MODEL_ID", help="Run pre-flight speed benchmark (tok/s and TTFT) on a model ID and exit")
+    parser.add_argument("--api-base", type=str, default=None, help="Custom API Base URL for --speed-test (e.g. http://localhost:1234/v1)")
+    parser.add_argument("--api-key-env", type=str, default=None, help="API key environment variable name for --speed-test")
     args = parser.parse_args()
+
+    if args.check_verifier:
+        print("🔍 Checking LLM Judge / Verifier health...")
+        res_primary = GLOBAL_JUDGE.check_health("primary")
+        status_sym = "✅" if res_primary.ok else "❌"
+        print(f"{status_sym} Primary Judge ({res_primary.model}): {res_primary.status_message} (latency: {res_primary.latency_ms:.1f}ms)")
+        if GLOBAL_JUDGE.config.fallback:
+            res_fb = GLOBAL_JUDGE.check_health("fallback")
+            fb_sym = "✅" if res_fb.ok else "❌"
+            print(f"{fb_sym} Fallback Judge ({res_fb.model}): {res_fb.status_message} (latency: {res_fb.latency_ms:.1f}ms)")
+        sys.exit(0 if res_primary.ok else 1)
+
+    if args.speed_test:
+        print(f"⚡ Running pre-flight speed benchmark for '{args.speed_test}'...")
+        res_speed = measure_model_speed(
+            model_id=args.speed_test,
+            api_base=args.api_base,
+            api_key_env=args.api_key_env,
+        )
+        if res_speed.ok:
+            print(f"✅ Speed test successful:")
+            print(f"   TTFT (Prompt Prefill): {res_speed.ttft_ms:.1f} ms" if res_speed.ttft_ms else "   TTFT: N/A")
+            print(f"   Continuous Output:     {res_speed.tokens_per_second:.1f} tok/s")
+            print(f"   Total Time:            {res_speed.total_time_ms:.1f} ms ({res_speed.output_tokens} tokens)")
+            print(f"   Output Sample:\n   {res_speed.output_text}")
+            sys.exit(0)
+        else:
+            print(f"❌ Speed test failed: {res_speed.error_msg}")
+            sys.exit(1)
 
     if args.host != "127.0.0.1":
         print(f"\033[91mWARNING: Binding to non-local address {args.host}. Ensure network access is secure!\033[0m")

@@ -14,6 +14,7 @@ from rich.console import Console
 
 from .benchmarks import create_benchmark
 from .config import BenchmarkConfig, Config, ModelConfig, Settings
+from .llm_verifier import PAUSE_CONTROLLER, VerifierUnavailableError
 from .logging_utils import get_logger, log_ref, run_log_rel, scrub
 from .metadata import detect_local_model_metadata
 from .providers import GenerationResult, generate
@@ -59,6 +60,8 @@ class EngineCallbacks(Protocol):
     def on_question_done(self, model_name: str, bench_name: str, detail: dict) -> None: ...
     def on_benchmark_done(self, model_name: str, bench_name: str, summary: dict) -> None: ...
     def on_model_done(self, model_name: str) -> None: ...
+    def on_verifier_paused(self, model_name: str, bench_name: str, info: dict) -> None: ...
+    def on_verifier_resumed(self, model_name: str, bench_name: str) -> None: ...
 
 
 class DefaultEngineCallbacks:
@@ -105,6 +108,19 @@ class DefaultEngineCallbacks:
             f"eval_err={summary.get('eval_error_count', 0)}, "
             f"trunc={summary.get('truncated_count', 0)})[/bold]{log_ref()}"
         )
+
+    def on_verifier_paused(self, model_name: str, bench_name: str, info: dict) -> None:
+        console.print(
+            f"[bold red]⚠️ [{model_name}] Verifier paused on {bench_name} (Q#{info.get('question_id', 0)}): "
+            f"{info.get('primary_error', '')} — awaiting admin update...[/bold red]{log_ref()}"
+        )
+        log.warning(f"[{model_name}] verifier paused on {bench_name}: {info}")
+
+    def on_verifier_resumed(self, model_name: str, bench_name: str) -> None:
+        console.print(
+            f"[bold green]✅ [{model_name}] Verifier resumed on {bench_name} — continuing execution.[/bold green]{log_ref()}"
+        )
+        log.info(f"[{model_name}] verifier resumed on {bench_name}")
         log.info(
             f"[{model_name}] [{bench_name}] done: score={summary.get('score')} "
             f"correct={summary.get('correct')}/{summary.get('total')} "
@@ -151,6 +167,8 @@ def process_question(
     on_retry: Callable[[str, str, dict], None] | None = None,
     on_start: Callable[[str, str, int, int], None] | None = None,
     total_questions: int = 50,
+    on_verifier_pause: Callable[[str, str, dict], None] | None = None,
+    on_verifier_resume: Callable[[str, str], None] | None = None,
 ) -> dict:
     """Process a single question with separate provider-retry and evaluation logic.
 
@@ -296,54 +314,98 @@ def process_question(
             "response": f"[Error: {err_msg[:500]}]",
         }
 
-    # Evaluate exactly ONCE. evaluate_detailed is the single source of truth
-    # for both the score and the judge metadata; routing everything through it
-    # means code-execution benchmarks run the sandbox a single time per question
-    # (the old path called evaluate() AND evaluate_detailed(), executing model
-    # code twice — 2x cost plus flaky port-binding collisions on network tasks
-    # and possible score/judge-log divergence). Benchmarks that only override
-    # evaluate() are covered by the base evaluate_detailed, which delegates to
-    # evaluate(). Non-dict returns (e.g. bare Mocks in tests) fall back to a
-    # direct evaluate() call.
-    try:
-        eval_info = None
-        if hasattr(bench_obj, "evaluate_detailed"):
-            candidate = bench_obj.evaluate_detailed(q, gen_result.text)
-            if isinstance(candidate, dict):
-                eval_info = candidate
+    # Evaluate via the LLM Judge / benchmark verifier with Admin Pause support.
+    while True:
+        if should_stop and should_stop():
+            return {
+                "question_id": qi,
+                "status": "cancelled",
+                "score": 0.0,
+                "prompt": prompt[:8000],
+                "response": gen_result.text[:8000],
+            }
+        try:
+            eval_info = None
+            if hasattr(bench_obj, "evaluate_detailed"):
+                candidate = bench_obj.evaluate_detailed(q, gen_result.text)
+                if isinstance(candidate, dict):
+                    eval_info = candidate
 
-        if eval_info is not None:
-            score = float(eval_info.get("score", 0.0))
-            expected_answer = str(
-                eval_info.get("expected_answer")
-                or q.get("answer") or q.get("target") or "N/A"
+            if eval_info is not None:
+                score = float(eval_info.get("score", 0.0))
+                expected_answer = str(
+                    eval_info.get("expected_answer")
+                    or q.get("answer") or q.get("target") or "N/A"
+                )
+                extracted_answer = str(eval_info.get("extracted_answer", "N/A"))
+                judge_response = str(
+                    eval_info.get("judge_response", f"Evaluated score: {score}")
+                )
+            else:
+                score = float(bench_obj.evaluate(q, gen_result.text))
+                expected_answer = str(q.get("answer") or q.get("target") or "N/A")
+                extracted_answer = "N/A"
+                judge_response = f"Evaluated score: {score}"
+
+            status = "success"
+            err_msg = None
+            break
+        except VerifierUnavailableError as vue:
+            PAUSE_CONTROLLER.trigger_pause(
+                primary_err=vue.primary_error,
+                fallback_err=vue.fallback_error,
+                model=model.name,
+                benchmark=bench_name,
             )
-            extracted_answer = str(eval_info.get("extracted_answer", "N/A"))
-            judge_response = str(
-                eval_info.get("judge_response", f"Evaluated score: {score}")
+            pause_dict = {
+                "question_id": qi,
+                "model": model.name,
+                "benchmark": bench_name,
+                "primary_error": vue.primary_error,
+                "fallback_error": vue.fallback_error,
+            }
+            if on_verifier_pause:
+                try:
+                    on_verifier_pause(model.name, bench_name, pause_dict)
+                except Exception:
+                    pass
+            console.print(
+                f"[bold red]⚠️ VERIFIER OFFLINE for {model.name} [{bench_name}] Q#{qi + 1}: "
+                f"{vue}. Benchmark execution is PAUSED awaiting admin intervention.[/bold red]{log_ref()}"
             )
-        else:
-            score = float(bench_obj.evaluate(q, gen_result.text))
-            expected_answer = str(q.get("answer") or q.get("target") or "N/A")
+            stopped = PAUSE_CONTROLLER.wait_if_paused(should_stop)
+            if stopped or (should_stop and should_stop()):
+                return {
+                    "question_id": qi,
+                    "status": "cancelled",
+                    "score": 0.0,
+                    "prompt": prompt[:8000],
+                    "response": gen_result.text[:8000],
+                }
+            if on_verifier_resume:
+                try:
+                    on_verifier_resume(model.name, bench_name)
+                except Exception:
+                    pass
+            console.print(
+                f"[bold green]✅ Verifier resumed by admin. Retrying evaluation for {model.name} [{bench_name}] Q#{qi + 1}...[/bold green]"
+            )
+            continue
+        except Exception as eval_exc:
+            score = 0.0
+            expected_answer = str(q.get("answer") or q.get("target") or "")
             extracted_answer = "N/A"
-            judge_response = f"Evaluated score: {score}"
-
-        status = "success"
-        err_msg = None
-    except Exception as eval_exc:
-        score = 0.0
-        expected_answer = str(q.get("answer") or q.get("target") or "")
-        extracted_answer = "N/A"
-        judge_response = f"Evaluator Error: {eval_exc}"
-        status = "eval_error"
-        err_msg = str(eval_exc)
-        log.exception(
-            f"[{model.name}] [{bench_name}] Q#{qi} scorer error: {scrub(str(eval_exc)[:500])}"
-        )
-        console.print(
-            f"[bold red]Scorer error on benchmark {bench_obj.name} Q#{qi}: "
-            f"{eval_exc}[/bold red]{log_ref()}"
-        )
+            judge_response = f"Evaluator Error: {eval_exc}"
+            status = "eval_error"
+            err_msg = str(eval_exc)
+            log.exception(
+                f"[{model.name}] [{bench_name}] Q#{qi} scorer error: {scrub(str(eval_exc)[:500])}"
+            )
+            console.print(
+                f"[bold red]Scorer error on benchmark {bench_obj.name} Q#{qi}: "
+                f"{eval_exc}[/bold red]{log_ref()}"
+            )
+            break
 
     res_dict: dict = {
         "question_id": qi,
@@ -530,6 +592,8 @@ def run_engine(
                 # Not every callbacks object implements on_question_retry or on_question_start
                 _on_retry = getattr(callbacks, "on_question_retry", None)
                 _on_start = getattr(callbacks, "on_question_start", None)
+                _on_vpause = getattr(callbacks, "on_verifier_paused", None)
+                _on_vresume = getattr(callbacks, "on_verifier_resumed", None)
                 futures = {
                     executor.submit(
                         process_question,
@@ -542,6 +606,8 @@ def run_engine(
                         _on_retry,
                         _on_start,
                         len(questions),
+                        _on_vpause,
+                        _on_vresume,
                     ): (qi, q)
                     for qi, q in enumerate(questions)
                 }

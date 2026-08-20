@@ -351,26 +351,43 @@ class BenchmarkBase(ABC):
     @abstractmethod
     def format_prompt(self, question: dict) -> str: ...
 
-    @abstractmethod
-    def evaluate(self, question: dict, response: str) -> float: ...
-
-    def evaluate_detailed(self, question: dict, response: str) -> dict:
-        """Detailed evaluation returning score, expected answer, extracted answer, and judge logs."""
-        score = float(self.evaluate(question, response))
-        expected = str(
+    def ground_truth_for_judge(self, question: dict) -> str:
+        """Return the formatted ground truth / criteria string for the LLM judge."""
+        return str(
             question.get("gold_letter")
+            or question.get("canonical_solution")
+            or question.get("test")
             or question.get("answer")
             or question.get("target")
-            or question.get("canonical_solution")
             or question.get("solution")
             or "N/A"
         )
+
+    def evaluate_detailed(self, question: dict, response: str) -> dict:
+        """Detailed evaluation routing through the LLM Judge for professional, trustworthy scoring."""
+        from .llm_verifier import GLOBAL_JUDGE
+
+        prompt = self.format_prompt(question)
+        ground_truth = self.ground_truth_for_judge(question)
+
+        judge_res = GLOBAL_JUDGE.verify(
+            bench_name=self.name,
+            prompt=prompt,
+            candidate_response=response,
+            ground_truth=ground_truth,
+        )
         return {
-            "score": score,
-            "expected_answer": expected,
-            "extracted_answer": "N/A",
-            "judge_response": f"Evaluated using {self.display_name or self.name} verifier. Earned score: {score}",
+            "score": judge_res.score,
+            "expected_answer": ground_truth,
+            "extracted_answer": judge_res.extracted_answer,
+            "judge_response": f"[{judge_res.provider_used}] {judge_res.judge_response} | {judge_res.reasoning}",
+            "is_correct": judge_res.is_correct,
+            "eval_time_ms": judge_res.time_ms,
         }
+
+    def evaluate(self, question: dict, response: str) -> float:
+        res = self.evaluate_detailed(question, response)
+        return float(res.get("score", 0.0))
 
 
 # ---------------------------------------------------------------------------
@@ -396,6 +413,14 @@ class HumanEvalBenchmark(BenchmarkBase):
             f"{q['prompt']}"
         )
 
+    def ground_truth_for_judge(self, q: dict) -> str:
+        parts = []
+        if q.get("canonical_solution"):
+            parts.append(f"Canonical Reference Solution:\n{q['canonical_solution']}")
+        if q.get("test"):
+            parts.append(f"Test Cases / Assertions:\n{q['test']}")
+        return "\n\n".join(parts) if parts else str(q.get("prompt", ""))
+
     def evaluate(self, q: dict, response: str) -> float:
         code = _strip_code_blocks(response)
         header = q["prompt"].split("\ndef ", 1)[0] if "\ndef " in q["prompt"] else ""
@@ -413,10 +438,7 @@ class HumanEvalBenchmark(BenchmarkBase):
         code = _strip_code_blocks(response)
         header = q["prompt"].split("\ndef ", 1)[0] if "\ndef " in q["prompt"] else ""
         if code.lstrip().startswith("def "):
-            if header.strip():
-                full_code = header + "\n" + code
-            else:
-                full_code = code
+            full_code = header + "\n" + code if header.strip() else code
         else:
             full_code = q["prompt"] + "\n" + code
         ok, judge_log = _execute_code_with_details(
@@ -465,6 +487,15 @@ class MBPPBenchmark(BenchmarkBase):
             "Return ONLY the code, no explanations, no markdown code blocks.\n\n"
             f"{prompt}"
         )
+
+    def ground_truth_for_judge(self, q: dict) -> str:
+        parts = []
+        if q.get("code"):
+            parts.append(f"Canonical Reference Code:\n{q['code']}")
+        if q.get("test_list"):
+            tests_str = "\n".join(q["test_list"]) if isinstance(q["test_list"], list) else str(q["test_list"])
+            parts.append(f"Test Cases:\n{tests_str}")
+        return "\n\n".join(parts) if parts else str(q.get("text", ""))
 
     def evaluate(self, q: dict, response: str) -> float:
         code = _strip_code_blocks(response)
@@ -521,6 +552,16 @@ class BigCodeBenchBenchmark(BenchmarkBase):
             "No explanations, no markdown code blocks.\n\n"
             f"{prompt}"
         )
+
+    def ground_truth_for_judge(self, q: dict) -> str:
+        parts = []
+        if q.get("instruct_prompt") or q.get("complete_prompt"):
+            parts.append(f"Prompt / Spec:\n{q.get('instruct_prompt') or q.get('complete_prompt')}")
+        if q.get("canonical_solution"):
+            parts.append(f"Canonical Reference Solution:\n{q['canonical_solution']}")
+        if q.get("test"):
+            parts.append(f"Unit Tests / TestCases:\n{q['test']}")
+        return "\n\n".join(parts) if parts else "N/A"
 
     def evaluate(self, q: dict, response: str) -> float:
         code = _strip_code_blocks(response)
@@ -651,6 +692,15 @@ class GPQABenchmark(BenchmarkBase):
             "State your final answer letter clearly at the end."
         )
 
+    def ground_truth_for_judge(self, q: dict) -> str:
+        gold = q.get("gold_letter")
+        if not gold:
+            q = self.prepare(q)
+            gold = q.get("gold_letter")
+        opts = q.get("options", [])
+        opts_str = "\n".join(f"{chr(65 + i)}. {o}" for i, o in enumerate(opts)) if opts else ""
+        return f"Correct Answer Option: {gold}\nOptions:\n{opts_str}"
+
     def evaluate(self, q: dict, response: str) -> float:
         gold = q.get("gold_letter")
         if not gold:
@@ -695,6 +745,18 @@ class ARCBenchmark(BenchmarkBase):
             f"Question: {q['question']}\n{options}\n\n"
             "Reply with ONLY the letter of the correct answer."
         )
+
+    def ground_truth_for_judge(self, q: dict) -> str:
+        labels = q["choices"]["label"]
+        texts = q["choices"]["text"]
+        answer_key = q["answerKey"]
+        try:
+            gold_idx = labels.index(answer_key)
+            gold = chr(65 + gold_idx)
+        except ValueError:
+            gold = str(answer_key)
+        opts_str = "\n".join(f"{chr(65 + i)}. {t}" for i, t in enumerate(texts))
+        return f"Correct Option: {gold} (Key: {answer_key})\nOptions:\n{opts_str}"
 
     def evaluate(self, q: dict, response: str) -> float:
         labels = q["choices"]["label"]
@@ -744,6 +806,9 @@ class GSM8KBenchmark(BenchmarkBase):
             "final numerical answer.\n\n"
             f"Question: {q['question']}"
         )
+
+    def ground_truth_for_judge(self, q: dict) -> str:
+        return f"Expected Final Answer: {q.get('answer', '')}"
 
     def evaluate(self, q: dict, response: str) -> float:
         gold = _extract_number(q["answer"])
@@ -812,11 +877,24 @@ class MMLUProBenchmark(BenchmarkBase):
             "State your final answer letter clearly at the end."
         )
 
+    def ground_truth_for_judge(self, q: dict) -> str:
+        ans_raw = q.get("answer")
+        if ans_raw is None:
+            ans_raw = q.get("answer_index")
+        if isinstance(ans_raw, int):
+            gold = chr(65 + ans_raw)
+        else:
+            gold_str = str(ans_raw).strip()
+            gold = chr(65 + int(gold_str)) if gold_str.isdigit() else gold_str.upper()
+        opts = q.get("options", [])
+        letters = "ABCDEFGHIJ"
+        opts_str = "\n".join(f"{letters[i]}. {o}" for i, o in enumerate(opts) if i < len(letters))
+        return f"Correct Option: {gold}\nOptions:\n{opts_str}"
+
     def evaluate(self, q: dict, response: str) -> float:
         ans_raw = q.get("answer")
         if ans_raw is None:
             ans_raw = q.get("answer_index")
-
         if isinstance(ans_raw, int):
             gold = chr(65 + ans_raw)
         else:
@@ -825,7 +903,6 @@ class MMLUProBenchmark(BenchmarkBase):
                 gold = chr(65 + int(gold_str))
             else:
                 gold = gold_str.upper()
-
         n = len(q.get("options", [])) or 10
         valid = {chr(65 + i) for i in range(n)}
         pred = _extract_letter(response, valid)
@@ -864,6 +941,11 @@ class IFEvalBenchmark(BenchmarkBase):
 
     def format_prompt(self, q: dict) -> str:
         return q["prompt"]
+
+    def ground_truth_for_judge(self, q: dict) -> str:
+        ids = q.get("instruction_id_list", [])
+        kwargs = q.get("kwargs", [])
+        return f"Instruction Rules to Verify ({len(ids)} rules):\nRules: {', '.join(ids)}\nRule Constraints & Arguments: {json.dumps(kwargs, ensure_ascii=False)}"
 
     def evaluate(self, q: dict, response: str) -> float:
         ids = q.get("instruction_id_list", [])
@@ -944,6 +1026,15 @@ class SciBenchBenchmark(BenchmarkBase):
             "Be concise. Give your final answer clearly."
         )
 
+    def ground_truth_for_judge(self, q: dict) -> str:
+        gold_val = q.get("answer_number")
+        if gold_val is None:
+            gold_val = q.get("answer_latex")
+        if gold_val is None:
+            gold_val = q.get("solution", "")
+        unit = q.get("unit", "")
+        return f"Target Value: {gold_val} (Unit: {unit or 'None'})"
+
     def evaluate(self, q: dict, response: str) -> float:
         gold_val = q.get("answer_number")
         if gold_val is None:
@@ -955,8 +1046,6 @@ class SciBenchBenchmark(BenchmarkBase):
             return 0.0
 
         gold_str = str(gold_val).strip()
-        # Re-extract a number from inside \boxed{...} so "\boxed{x = 5}" still
-        # yields 5 (a bare _extract_boxed would give "x = 5" and fail float()).
         boxed = _extract_boxed(response)
         pred = _extract_number(boxed) if boxed else _extract_number(response)
         if pred is None:
@@ -970,13 +1059,6 @@ class SciBenchBenchmark(BenchmarkBase):
             g = float(gold_str)
         except ValueError:
             return 0.0
-        # Relative tolerance (matches SciBench's evaluator). The absolute floor
-        # must SCALE with the gold's magnitude: a fixed abs_tol (the old 1e-8)
-        # is larger than many physics golds (e.g. 4.4e-9) and would mark ANY two
-        # sub-1e-8 answers equal. Tying the floor to max(1, |g|) keeps a tight
-        # 1e-9 absolute band for O(1) answers (and an exact-ish zero check) while
-        # letting large golds absorb representation noise without accepting the
-        # 50%-error case the relative term already rejects.
         abs_floor = 1e-9 * max(1.0, abs(g))
         return 1.0 if math.isclose(p, g, rel_tol=1e-2, abs_tol=abs_floor) else 0.0
 
@@ -998,6 +1080,9 @@ class AIMEBenchmark(BenchmarkBase):
             "Be concise. Give your final answer clearly.\n\n"
             f"Problem: {problem}"
         )
+
+    def ground_truth_for_judge(self, q: dict) -> str:
+        return f"Target Integer Answer: {q.get('answer') or q.get('solution', '')}"
 
     def evaluate(self, q: dict, response: str) -> float:
         gold_raw = q.get("answer")
@@ -1032,8 +1117,6 @@ def _normalize_latex(s: str) -> str:
     s = s.replace(r"\tfrac", r"\frac").replace(r"\dfrac", r"\frac")
     s = s.replace(r"\left", "").replace(r"\right", "")
     s = s.replace(r"\mathrm", "").replace(r"\mathbf", "").replace(r"\text", "")
-    # Drop TeX spacing commands and \circ so e.g. "5\," == "5" and "90^\circ"
-    # normalizes consistently.
     for sp in (r"\,", r"\!", r"\;", r"\:", r"\ "):
         s = s.replace(sp, "")
     s = s.replace(r"\circ", "")
@@ -1042,18 +1125,13 @@ def _normalize_latex(s: str) -> str:
 
 
 def _latex_to_sympy(s: str) -> str:
-    """Best-effort conversion of a normalized LaTeX answer to a sympy-parseable
-    string. Handles the forms MATH-500 answers actually use (fractions, roots,
-    powers, pi, implicit multiplication). Anything exotic falls through and the
-    caller's try/except treats it as non-equivalent — this only ever ADDS true
-    matches, never forces one."""
     t = s
-    for _ in range(6):  # nested \frac{...}{...} -> ((...)/(...))
+    for _ in range(6):
         t2 = re.sub(r"\\frac\{([^{}]+)\}\{([^{}]+)\}", r"((\1)/(\2))", t)
         if t2 == t:
             break
         t = t2
-    for _ in range(4):  # nested \sqrt{...} -> sqrt(...)
+    for _ in range(4):
         t2 = re.sub(r"\\sqrt\{([^{}]+)\}", r"sqrt(\1)", t)
         if t2 == t:
             break
@@ -1063,8 +1141,6 @@ def _latex_to_sympy(s: str) -> str:
     t = t.replace(r"\log", "log")
     t = t.replace(r"\cdot", "*").replace(r"\times", "*")
     t = t.replace("^", "**")
-    # Implicit multiplication: "3sqrt(2)" -> "3*sqrt(2)", "2pi" -> "2*pi",
-    # "(a)(b)" -> "(a)*(b)", "sqrt(2)sqrt(3)" -> "sqrt(2)*sqrt(3)".
     t = re.sub(r"(\d)([A-Za-z(])", r"\1*\2", t)
     t = re.sub(r"\)(\d)", r")*\1", t)
     t = re.sub(r"\)([A-Za-z(])", r")*\1", t)
@@ -1072,15 +1148,6 @@ def _latex_to_sympy(s: str) -> str:
 
 
 def _symbolic_equivalent(pred: str, gold: str) -> bool:
-    """Deterministic symbolic equivalence via sympy (no LLM, no network).
-
-    Returns True only when sympy can prove ``pred - gold`` simplifies to zero
-    or both sides numerically evaluate to the same constant. Any parse failure
-    or exception returns False, so this is a safe fallback that strictly
-    extends the normalized-string match (e.g. ``2^5`` == ``32``,
-    ``\\frac{1}{2}`` == ``0.5``) while preserving false-positive guards
-    (``\\sqrt{2}`` != ``2``).
-    """
     if not pred or not gold or len(pred) > 120 or len(gold) > 120:
         return False
     try:
@@ -1093,8 +1160,6 @@ def _symbolic_equivalent(pred: str, gold: str) -> bool:
         pp = parse_expr(_latex_to_sympy(pred), evaluate=False, global_dict=global_dict)
         free = gp.free_symbols | pp.free_symbols
         if free:
-            # Non-closed-form answers (contain a variable) are out of scope for
-            # numeric fallback; only accept a proven symbolic identity.
             return bool(sympy.simplify(gp - pp) == 0)
         if sympy.simplify(gp - pp) == 0:
             return True
@@ -1118,6 +1183,9 @@ class MATH500Benchmark(BenchmarkBase):
             f"Problem: {problem}"
         )
 
+    def ground_truth_for_judge(self, q: dict) -> str:
+        return f"Target Mathematical Solution / Answer: {q.get('answer') or q.get('solution', '')}"
+
     def evaluate(self, q: dict, response: str) -> float:
         gold_raw = q.get("answer")
         if gold_raw is None:
@@ -1129,24 +1197,14 @@ class MATH500Benchmark(BenchmarkBase):
         if pred_boxed and _normalize_latex(pred_boxed) == _normalize_latex(gold_boxed):
             return 1.0
 
-        # Deterministic symbolic equivalence for factually-equal answers that
-        # differ in form (2^5 vs 32, \frac{1}{2} vs 0.5, \sqrt{4} vs 2). Runs
-        # only on the boxed prediction so prose digits can't force a match, and
-        # fails closed to the strict checks below on any parse error.
         if pred_boxed and _symbolic_equivalent(
             _normalize_latex(pred_boxed), _normalize_latex(gold_boxed)
         ):
             return 1.0
 
-        # Numeric comparison is ONLY valid when the gold answer is itself a plain
-        # number. Comparing against _extract_number(gold) would pull incidental
-        # digits out of symbolic gold (\sqrt{2}->"2", 3\sqrt{2}->"2", 2^5->"5")
-        # and mark wrong answers correct. m_gold is non-None iff gold_boxed is a
-        # plain number.
         m_gold = re.match(r"^-?[\d,]+(?:\.\d+)?$", gold_boxed.replace(",", "").strip())
         if m_gold:
             gold_num = float(m_gold.group(0))
-            # Prefer the boxed prediction; otherwise a number from the prose.
             pred_box = _extract_number(pred_boxed) if pred_boxed else None
             pred_num = pred_box or _extract_number(response)
             if pred_num is not None and re.fullmatch(r"-?[\d.]+(?:[eE][+-]?\d+)?", pred_num):
@@ -1167,15 +1225,10 @@ class SuperGPQABenchmark(BenchmarkBase):
     display_name = "SuperGPQA"
 
     def row_filter(self, raw: dict) -> bool:
-        # Restrict to the "hard" subset BEFORE sampling so num_samples=50 really
-        # yields 50 hard questions (the old code sampled first and filtered
-        # after, shrinking the effective sample to ~27% of num_samples).
         return str(raw.get("difficulty", "")).strip().lower() == "hard"
 
     def prepare(self, raw: dict) -> dict:
         q = raw
-        # Defensive: rows are pre-filtered to "hard" by row_filter, but skip any
-        # non-hard row that slips through rather than scoring it.
         diff = str(q.get("difficulty", "")).strip().lower()
         if diff != "hard":
             q["_skip"] = True
@@ -1220,6 +1273,9 @@ class SuperGPQABenchmark(BenchmarkBase):
             "State your final answer letter clearly at the end."
         )
 
+    def ground_truth_for_judge(self, q: dict) -> str:
+        return f"Correct Option Letter: {q.get('gold_letter')}"
+
     def evaluate(self, q: dict, response: str) -> float:
         gold = q.get("gold_letter")
         if not gold:
@@ -1250,10 +1306,6 @@ class SciCodeBenchmark(BenchmarkBase):
         deps = q.get("required_dependencies", "")
         deps_str = "\n".join(deps) if isinstance(deps, list) else str(deps)
 
-        # The graders call specific function names/signatures. Expose the
-        # skeleton (or, failing that, each sub-step's function_header) so the
-        # model implements the exact symbols the tests expect — without this the
-        # model invents its own names and every test NameErrors -> 0.
         skeleton = q.get("skeleton") or ""
         if not skeleton:
             headers = []
@@ -1281,6 +1333,20 @@ class SciCodeBenchmark(BenchmarkBase):
             parts.append(f"\nYou must implement exactly these function signatures:\n{skeleton}")
         return "\n".join(parts)
 
+    def ground_truth_for_judge(self, q: dict) -> str:
+        parts = []
+        if q.get("required_dependencies"):
+            deps = q["required_dependencies"]
+            deps_str = "\n".join(deps) if isinstance(deps, list) else str(deps)
+            parts.append(f"Required Dependencies:\n{deps_str}")
+        if q.get("skeleton"):
+            parts.append(f"Expected Function Skeletons:\n{q['skeleton']}")
+        if q.get("general_tests"):
+            tests = q["general_tests"]
+            tests_str = "\n\n".join(tests) if isinstance(tests, list) else str(tests)
+            parts.append(f"General Tests:\n{tests_str}")
+        return "\n\n".join(parts) if parts else "Scientific code tests"
+
     def evaluate(self, q: dict, response: str) -> float:
         code = _strip_code_blocks(response)
         deps = q.get("required_dependencies", "")
@@ -1301,12 +1367,6 @@ class SciCodeBenchmark(BenchmarkBase):
 
 
 def _extract_tool_json(response: str) -> dict | None:
-    """Extract the first balanced ``{...}`` that parses as a JSON object.
-
-    A greedy ``\\{.*\\}`` match breaks when the model writes braced prose before
-    the tool call (e.g. "Per {policy 3}, call {...}"). We instead collect every
-    balanced brace span, parse each, and prefer one that looks like a tool call.
-    """
     spans: list[str] = []
     depth = 0
     start = None
@@ -1337,8 +1397,6 @@ def _extract_tool_json(response: str) -> dict | None:
 
 
 def _norm_arg_value(v: object) -> str:
-    """Normalize an argument value for comparison; numeric values compare equal
-    across representation (100 == 100.0), everything else is a lowered string."""
     s = str(v).strip().lower()
     try:
         return repr(float(s))
@@ -1371,6 +1429,9 @@ class TauBenchBenchmark(BenchmarkBase):
             "Next Action:"
         )
 
+    def ground_truth_for_judge(self, q: dict) -> str:
+        return f"Expected Tool Call / Action:\n{json.dumps(q.get('answer', []), indent=2)}"
+
     def evaluate(self, q: dict, response: str) -> float:
         gold_answers = q.get("answer", [])
         if not gold_answers or not isinstance(gold_answers, list):
@@ -1382,14 +1443,11 @@ class TauBenchBenchmark(BenchmarkBase):
 
         gold_tool_calls = first_ans.get("tool_calls", [])
         if not gold_tool_calls:
-            # Gold action is a plain text message, not a tool call.
             gold_text = str(first_ans.get("content") or "")
             if not gold_text.strip():
-                return 0.0  # empty/None gold must not auto-pass every response
+                return 0.0
             return 1.0 if gold_text.strip().lower() in response.strip().lower() else 0.0
 
-        # This is a "next-action" dataset: the gold is the single next tool call,
-        # so we grade the model's emitted call against gold_tool_calls[0].
         gold_func = gold_tool_calls[0].get("function", {})
         gold_name = str(gold_func.get("name", "")).strip()
         gold_args_raw = gold_func.get("arguments", {})
@@ -1421,7 +1479,6 @@ class TauBenchBenchmark(BenchmarkBase):
             return 0.0
         p_norm = {str(k).lower(): _norm_arg_value(v) for k, v in pred_args.items()}
         if not gold_args:
-            # Gold expects no arguments: accept only if the model sent none.
             return 1.0 if not p_norm else 0.0
         g_norm = {str(k).lower(): _norm_arg_value(v) for k, v in gold_args.items()}
         return 1.0 if g_norm == p_norm else 0.0
