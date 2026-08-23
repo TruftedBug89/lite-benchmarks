@@ -55,17 +55,71 @@ models:
     def test_dataset_revision_is_loaded(self) -> None:
         content = """
 benchmarks:
-  sample:
+  gpqa:
     dataset: example/dataset
     revision: abcdef
 categories:
   category:
-    benchmarks: [sample]
+    benchmarks: [gpqa]
 """
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.yaml"
             path.write_text(content, encoding="utf-8")
-            self.assertEqual(load_config(path).benchmarks["sample"].revision, "abcdef")
+            self.assertEqual(load_config(path).benchmarks["gpqa"].revision, "abcdef")
+
+    def test_unknown_benchmark_name_is_rejected(self) -> None:
+        """A typo'd benchmark key must fail at config load — not surface as a
+        one-line 'Skipping benchmark' hours into a production run."""
+        content = """
+benchmarks:
+  humanevla:  # typo for humaneval
+    dataset: example/dataset
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.yaml"
+            path.write_text(content, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Unknown benchmark"):
+                load_config(path)
+
+    def test_uncategorized_enabled_benchmark_warns(self) -> None:
+        """An enabled benchmark in no category silently drops out of
+        overall_score — the loader must warn about it."""
+        import logging
+
+        content = """
+benchmarks:
+  gpqa:
+    dataset: example/dataset
+    enabled: true
+  aime:
+    dataset: example/aime
+    enabled: true
+categories:
+  science:
+    benchmarks: [gpqa]
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.yaml"
+            path.write_text(content, encoding="utf-8")
+            with self.assertLogs("litebench.config", level=logging.WARNING) as logs:
+                load_config(path)
+            self.assertTrue(
+                any("aime" in message and "categor" in message for message in logs.output),
+                logs.output,
+            )
+
+    def test_max_retries_default_is_bounded(self) -> None:
+        """The default retry budget is bounded (10) so unattended runs cannot
+        hang forever on a persistent transient error."""
+        content = """
+benchmarks:
+  gpqa:
+    dataset: example/dataset
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.yaml"
+            path.write_text(content, encoding="utf-8")
+            self.assertEqual(load_config(path).settings.max_retries, 10)
 
     def test_thinking_effort_and_extra_params_are_loaded(self) -> None:
         content = """

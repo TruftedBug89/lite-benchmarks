@@ -92,12 +92,18 @@ export const fmtMs = (v: number | null): string =>
 
 export const fmtDate = (iso: string | null): string => {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  try {
+    return d.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  } catch {
+    return "—";
+  }
 };
 
 /** Red → amber → green heat ramp usable as text color in both themes. */

@@ -6,18 +6,20 @@ import hashlib
 import json
 import math
 import os
+import shutil
 import sys
 import tempfile
 import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 import datasets
 import litellm
 from rich.console import Console
 
-from .config import Config
+from .config import BenchmarkConfig, Config, Settings
 from .logging_utils import get_logger
 
 console = Console()
@@ -41,7 +43,7 @@ FATAL_PATTERNS = (
     "credit balance is too low",
 )
 
-def _sanitize_json(obj: any) -> any:
+def _sanitize_json(obj: Any) -> Any:
     if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
         return None
     if isinstance(obj, dict):
@@ -74,23 +76,29 @@ def _get_git_sha() -> str | None:
     return None
 
 
-def compute_question_hash(questions: list[dict]) -> str:
-    """Compute sha1 hash of question prompts/ids to track exact benchmark sample state."""
-    raw_str = "|".join(
-        str(
-            q.get("question")
-            or q.get("prompt")
-            or q.get("problem")
-            or q.get("problem_text")
-            or q.get("problem_description_main")
-            or q.get("problem_id")
-            or q.get("problemid")
-            or q.get("id")
-            or i
+def compute_question_hash(
+    questions: list[dict],
+    bench: BenchmarkConfig | None = None,
+    settings: Settings | None = None,
+) -> str:
+    """Hash the FULL sampled question content plus the sampling configuration.
+
+    Keying on the whole content (not just the first recognized field) means
+    benchmarks whose rows use other column names (tau_bench ``conversations``,
+    bigcodebench ``code_prompt``) can never collide across dataset revisions,
+    and the seed (which drives e.g. GPQA option shuffling) is part of the
+    identity. A resume therefore only reuses results that are truly the same
+    sample."""
+    parts: list[str] = []
+    if settings is not None:
+        parts.append(f"seed={settings.seed}")
+    if bench is not None:
+        parts.append(
+            f"{bench.dataset}|{bench.subset or ''}|{bench.split}|{bench.revision or ''}"
+            f"|n={bench.num_samples}"
         )
-        for i, q in enumerate(questions)
-    )
-    return hashlib.sha1(raw_str.encode("utf-8")).hexdigest()[:12]
+    raw = "|".join(parts) + "|" + json.dumps(questions, sort_keys=True, default=str)
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
 
 
 def aggregate(mdata: dict, config: Config) -> None:
@@ -131,14 +139,29 @@ def aggregate(mdata: dict, config: Config) -> None:
     }
 
     total_cost = sum(r.get("total_cost_usd") for r in attempted if r.get("total_cost_usd") is not None)
-    summary["total_cost_usd"] = round(total_cost, 6) if total_cost > 0 else None
+    # 0.0 (not None) when nothing cost anything: "free" must be distinguishable
+    # from "unknown".
+    summary["total_cost_usd"] = round(total_cost, 6)
 
     for cat in config.categories:
         cat_s = config.category_score(bench_scores, cat)
         summary[f"{cat}_score"] = round(cat_s, 4) if cat_s is not None else None
 
-    tps_vals = [r.get("avg_tokens_per_second") for r in attempted if r.get("avg_tokens_per_second") is not None]
-    summary["avg_tokens_per_second"] = round(sum(tps_vals) / len(tps_vals), 2) if tps_vals else None
+    # Token-weighted throughput rollup: sum(completion tokens) / sum(seconds).
+    # A plain mean of per-benchmark averages would let a benchmark with three
+    # fast questions outweigh one with fifty slow ones.
+    tot_tokens = 0.0
+    tot_seconds = 0.0
+    for r in attempted:
+        tms = r.get("total_time_ms")
+        if tms is None:
+            avg_ms = r.get("avg_time_ms")
+            n = r.get("attempted") or r.get("total") or 0
+            tms = (avg_ms * n) if (avg_ms is not None and n) else None
+        if tms:
+            tot_tokens += (r.get("output_tokens") or 0) + (r.get("thinking_tokens") or 0)
+            tot_seconds += tms / 1000.0
+    summary["avg_tokens_per_second"] = round(tot_tokens / tot_seconds, 2) if tot_seconds > 0 else None
 
     time_vals = [r.get("avg_time_ms") for r in attempted if r.get("avg_time_ms") is not None]
     summary["avg_time_ms"] = round(sum(time_vals) / len(time_vals), 1) if time_vals else None
@@ -146,7 +169,7 @@ def aggregate(mdata: dict, config: Config) -> None:
     mdata["summary"] = summary
 
 
-def _get_pkg_version(mod: any, name: str) -> str:
+def _get_pkg_version(mod: Any, name: str) -> str:
     v = getattr(mod, "__version__", None) or getattr(mod, "version", None)
     if v:
         return str(v)
@@ -198,8 +221,12 @@ def save_results(
     temp_name = None
     try:
         with tempfile.NamedTemporaryFile("w", dir=dir_path, delete=False, encoding="utf-8") as tf:
-            json.dump(payload, tf, indent=2, ensure_ascii=False)
             temp_name = tf.name
+            json.dump(payload, tf, indent=2, ensure_ascii=False, default=str)
+            # Flush to disk before the atomic replace so a crash between
+            # write and rename can never leave a truncated results file.
+            tf.flush()
+            os.fsync(tf.fileno())
 
         last_err: Exception | None = None
         for _ in range(5):
@@ -210,6 +237,13 @@ def save_results(
             except PermissionError as e:
                 last_err = e
                 time.sleep(0.2)
+            except OSError as e:
+                # Windows can raise generic OSError (WinError 32) for locked files
+                if getattr(e, "winerror", None) == 32:
+                    last_err = e
+                    time.sleep(0.2)
+                else:
+                    raise
         else:
             if last_err is not None:
                 raise last_err
@@ -224,9 +258,30 @@ def save_results(
 
 HISTORY_FILENAME = "history.json"
 
+# A history lock dir older than this is considered abandoned (crashed holder)
+# and stolen so one dead process can't block history saves forever.
+_HISTORY_LOCK_STEAL_SECONDS = 300.0
+
 
 def _history_path(results_dir: str) -> Path:
     return Path(results_dir) / HISTORY_FILENAME
+
+
+def _history_lock_is_stale(lock_dir: Path) -> bool:
+    """True when the holder's owner file is older than the steal threshold.
+
+    The lock dir contains an ``owner`` file with the PID and acquisition
+    timestamp; if it is missing or unreadable the dir's own mtime decides."""
+    try:
+        owner_file = lock_dir / "owner"
+        if owner_file.is_file():
+            data = json.loads(owner_file.read_text(encoding="utf-8"))
+            acquired_at = float(data.get("ts", 0.0))
+        else:
+            acquired_at = lock_dir.stat().st_mtime
+        return (time.time() - acquired_at) > _HISTORY_LOCK_STEAL_SECONDS
+    except (OSError, ValueError, TypeError):
+        return False
 
 
 def append_run_history(results: dict, config: Config, results_dir: str = "results") -> None:
@@ -240,14 +295,31 @@ def append_run_history(results: dict, config: Config, results_dir: str = "result
 
     lock_dir = hp.with_suffix(".lock")
     start_time = time.time()
+    acquired_dir_lock = False
     while True:
         try:
             os.mkdir(lock_dir)
+            # Record the holder so a crashed process's lock can be stolen.
+            try:
+                (lock_dir / "owner").write_text(
+                    json.dumps({"pid": os.getpid(), "ts": time.time()}), encoding="utf-8"
+                )
+            except OSError:
+                pass
+            acquired_dir_lock = True
             break
         except FileExistsError:
+            if _history_lock_is_stale(lock_dir):
+                log.warning(f"History lock {lock_dir} is stale; stealing it")
+                shutil.rmtree(lock_dir, ignore_errors=True)
+                continue
             if time.time() - start_time > 30.0:
+                log.warning(f"History lock {lock_dir} held >30s; proceeding without inter-process lock")
                 break
             time.sleep(0.1)
+        except OSError as e:
+            log.warning(f"Failed to acquire history lock {lock_dir}: {e}")
+            break
 
     try:
         with _history_lock:
@@ -256,79 +328,104 @@ def append_run_history(results: dict, config: Config, results_dir: str = "result
                 try:
                     data = json.loads(hp.read_text(encoding="utf-8"))
                     history = data if isinstance(data, list) else data.get("runs", [])
+                    if not isinstance(history, list):
+                        history = []
                 except json.JSONDecodeError:
                     try:
-                        os.replace(hp, hp.with_suffix(".json.corrupt"))
+                        corrupt = hp.with_name(hp.name + ".corrupt")
+                        if corrupt.exists():
+                            corrupt = hp.with_name(f"{hp.name}.{int(time.time())}.corrupt")
+                        os.replace(hp, corrupt)
                     except OSError:
                         pass
                     history = []
                 except OSError:
                     history = []
 
-        enabled_names = set(config.enabled_benchmarks().keys())
-        models_snapshot: dict[str, dict] = {}
-        for mname, mdata in results.items():
-            if not isinstance(mdata, dict):
-                continue
-            bench_scores: dict[str, float] = {}
-            for k in mdata:
-                if k in enabled_names and isinstance(mdata[k], dict) and isinstance(mdata[k].get("score"), (int, float)):
-                    bench_scores[k] = mdata[k]["score"]
-            summary = mdata.get("summary", {})
-            entry_snap = {
-                "overall_score": round(overall, 4) if overall is not None else None,
-                "completed_benchmarks": len(bench_scores),
-                "total_benchmarks": len(enabled_names),
-                "is_complete": (len(bench_scores) == len(enabled_names) and len(enabled_names) > 0),
-                "benchmarks": {k: round(v, 4) for k, v in bench_scores.items()},
-            }
-            if mdata.get("quantization"):
-                entry_snap["quantization"] = mdata["quantization"]
-            if mdata.get("kv_quant"):
-                entry_snap["kv_quant"] = mdata["kv_quant"]
-            if mdata.get("flash_attention") is not None:
-                entry_snap["flash_attention"] = mdata["flash_attention"]
-            if mdata.get("outdated"):
-                entry_snap["outdated"] = True
-            models_snapshot[mname] = entry_snap
+            enabled_names = set(config.enabled_benchmarks().keys())
+            models_snapshot: dict[str, dict] = {}
+            for mname, mdata in results.items():
+                if not isinstance(mdata, dict):
+                    continue
+                bench_scores: dict[str, float] = {}
+                for k in mdata:
+                    if k in enabled_names and isinstance(mdata[k], dict) and isinstance(mdata[k].get("score"), (int, float)):
+                        bench_scores[k] = mdata[k]["score"]
+                overall = config.overall_score(bench_scores)
+                entry_snap = {
+                    "overall_score": round(overall, 4) if overall is not None else None,
+                    "completed_benchmarks": len(bench_scores),
+                    "total_benchmarks": len(enabled_names),
+                    "is_complete": (len(bench_scores) == len(enabled_names) and len(enabled_names) > 0),
+                    "benchmarks": {k: round(v, 4) for k, v in bench_scores.items()},
+                }
+                if mdata.get("quantization"):
+                    entry_snap["quantization"] = mdata["quantization"]
+                if mdata.get("kv_quant"):
+                    entry_snap["kv_quant"] = mdata["kv_quant"]
+                if mdata.get("flash_attention") is not None:
+                    entry_snap["flash_attention"] = mdata["flash_attention"]
+                if mdata.get("outdated"):
+                    entry_snap["outdated"] = True
+                models_snapshot[mname] = entry_snap
 
-        if not models_snapshot:
-            return
+            if not models_snapshot:
+                return
 
-        history.append({
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "models": models_snapshot,
-        })
-        history = _sanitize_json(history)
-
-        tmp_name = None
-        try:
-            with tempfile.NamedTemporaryFile("w", dir=hp.parent, delete=False, encoding="utf-8") as tf:
-                json.dump(history, tf, indent=2, ensure_ascii=False)
-                tmp_name = tf.name
-            last_err: Exception | None = None
-            for _ in range(5):
+            # Dedupe: both the engine and a dashboard wrapper may append at the
+            # end of the same run — an identical snapshot within a couple of
+            # minutes is the same run, not a repeat measurement.
+            if history and isinstance(history[-1], dict) and history[-1].get("models") == models_snapshot:
                 try:
-                    os.replace(tmp_name, hp)
-                    tmp_name = None
-                    break
-                except PermissionError as e:
-                    last_err = e
-                    time.sleep(0.1)
-            else:
-                if last_err is not None:
-                    raise last_err
-        finally:
-            if tmp_name is not None:
-                try:
-                    os.unlink(tmp_name)
-                except OSError:
+                    last_ts = datetime.fromisoformat(str(history[-1].get("timestamp", "")))
+                    if (datetime.now(timezone.utc) - last_ts).total_seconds() < 120:
+                        return
+                except ValueError:
                     pass
+
+            history.append({
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "models": models_snapshot,
+            })
+            history = _sanitize_json(history)
+
+            tmp_name = None
+            try:
+                with tempfile.NamedTemporaryFile("w", dir=hp.parent, delete=False, encoding="utf-8") as tf:
+                    tmp_name = tf.name
+                    json.dump(history, tf, indent=2, ensure_ascii=False)
+                    tf.flush()
+                    os.fsync(tf.fileno())
+                last_err: Exception | None = None
+                for _ in range(5):
+                    try:
+                        os.replace(tmp_name, hp)
+                        tmp_name = None
+                        break
+                    except PermissionError as e:
+                        last_err = e
+                        time.sleep(0.1)
+                    except OSError as e:
+                        if getattr(e, "winerror", None) == 32:
+                            last_err = e
+                            time.sleep(0.1)
+                        else:
+                            raise
+                else:
+                    if last_err is not None:
+                        raise last_err
+            finally:
+                if tmp_name is not None:
+                    try:
+                        os.unlink(tmp_name)
+                    except OSError:
+                        pass
     finally:
-        try:
-            os.rmdir(lock_dir)
-        except OSError:
-            pass
+        if acquired_dir_lock:
+            try:
+                os.rmdir(lock_dir)
+            except OSError:
+                pass
 
 
 def load_run_history(results_dir: str = "results") -> list[dict]:

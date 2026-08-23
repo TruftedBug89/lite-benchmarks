@@ -102,7 +102,7 @@ def test_load_records_filter_stats(monkeypatch):
     ]
     monkeypatch.setattr(
         "lite_bench.benchmarks.load_questions",
-        lambda cfg, st, row_filter=None, filter_stats=None: _fake_load(rows, row_filter, filter_stats),
+        lambda cfg, st, row_filter=None, filter_stats=None, bench_key=None: _fake_load(rows, row_filter, filter_stats),
     )
     bench = _bench(HumanEvalBenchmark)
     qs = bench.load()
@@ -117,7 +117,7 @@ def test_no_filter_means_no_exclusions(monkeypatch):
     rows = [{"answer": "A"}]
     monkeypatch.setattr(
         "lite_bench.benchmarks.load_questions",
-        lambda cfg, st, row_filter=None, filter_stats=None: _fake_load(rows, row_filter, filter_stats),
+        lambda cfg, st, row_filter=None, filter_stats=None, bench_key=None: _fake_load(rows, row_filter, filter_stats),
     )
 
     class NoFilter(BenchmarkBase):

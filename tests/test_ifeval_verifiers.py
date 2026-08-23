@@ -68,5 +68,64 @@ class IFEvalVerifierTests(unittest.TestCase):
         )
 
 
+class OfficialSemanticsTests(unittest.TestCase):
+    """Verifiers aligned with the official reference evaluator."""
+
+    def test_case_verifiers_fail_on_letterless_text(self) -> None:
+        # No letters => cannot demonstrate case compliance.
+        self.assertFalse(verify_instruction("change_case:english_lowercase", "12345 !!?", {}))
+        self.assertFalse(verify_instruction("change_case:english_capital", "12345 !!?", {}))
+        # Actual cased text still verifies normally.
+        self.assertTrue(verify_instruction("change_case:english_lowercase", "all lower case", {}))
+        self.assertTrue(verify_instruction("change_case:english_capital", "ALL CAPS", {}))
+
+    def test_repeat_prompt_matches_case_insensitively(self) -> None:
+        self.assertTrue(
+            verify_instruction(
+                "combination:repeat_prompt",
+                "  REPEAT THIS  then explain.",
+                {"prompt_to_repeat": "repeat this"},
+            )
+        )
+        self.assertFalse(
+            verify_instruction(
+                "combination:repeat_prompt",
+                "First something else. Repeat this.",
+                {"prompt_to_repeat": "repeat this"},
+            )
+        )
+
+    def test_end_checker_matches_case_insensitively(self) -> None:
+        self.assertTrue(
+            verify_instruction(
+                "startend:end_checker",
+                "Any content you like.  Is there anything else I can help with? ",
+                {"end_phrase": "Is there anything else I can help with?"},
+            )
+        )
+        self.assertFalse(
+            verify_instruction(
+                "startend:end_checker",
+                "Is there anything else I can help with? No, that was all.",
+                {"end_phrase": "Is there anything else I can help with?"},
+            )
+        )
+
+    def test_json_format_requires_raw_json(self) -> None:
+        # Official semantics: markdown fences are NOT stripped.
+        self.assertTrue(verify_instruction("detectable_format:json_format", '{"a": 1}', {}))
+        self.assertFalse(verify_instruction("detectable_format:json_format", '```json\n{"a": 1}\n```', {}))
+        self.assertFalse(verify_instruction("detectable_format:json_format", "not json at all", {}))
+
+    def test_language_detection_is_deterministic(self) -> None:
+        # With DetectorFactory.seed fixed, repeated detection of the same text
+        # must agree (previously could flip between runs).
+        results = {
+            verify_instruction("language:response_language", "This is clearly an English sentence.", {"language": "en"})
+            for _ in range(5)
+        }
+        self.assertEqual(results, {True})
+
+
 if __name__ == "__main__":
     unittest.main()

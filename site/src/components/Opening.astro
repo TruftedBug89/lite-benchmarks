@@ -4,7 +4,11 @@ import { fmtDate, pct, summary } from "../lib/data";
 const nModels = summary.models.length;
 const nBench = summary.benchmarks.length;
 const nQuestions = summary.benchmarks.reduce((a, b) => a + b.sampled, 0);
-const champ = summary.models.find((m) => m.overall != null);
+const champ = summary.models.reduce<(typeof summary.models)[number] | null>((best, m) => {
+  if (m.overall == null) return best;
+  if (!best || (m.overall as number) > (best.overall as number)) return m;
+  return best;
+}, null);
 
 const stats = [
   { label: "Models tested", value: String(nModels), count: nModels, int: true },

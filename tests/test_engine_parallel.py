@@ -55,6 +55,7 @@ def _fake_bench(questions: list[dict]):
     bench = MagicMock()
     bench.requires_code_execution = False
     bench.display_name = "FakeBench"
+    bench.exclusion_note = lambda: None
     bench.load.return_value = questions
     return bench
 
@@ -63,14 +64,14 @@ def _detail(qi: int) -> dict:
     return {"question_id": qi, "status": "success", "score": 1.0}
 
 
-def test_models_run_in_parallel_but_benchmarks_sequential():
+def test_models_run_in_parallel_but_benchmarks_sequential(tmp_path):
     """Up to max_concurrent_models models run at once; each model does its
     benchmarks strictly one after another."""
-    settings = Settings(max_concurrency=1, max_concurrent_models=4)
+    settings = Settings(max_concurrency=1, max_concurrent_models=4, results_dir=str(tmp_path))
     config = _make_config(n_models=6, n_benches=2, settings=settings)
     cb = RecordingCallbacks()
 
-    def slow_question(qi, q, bench, model, settings_, should_stop=None, on_retry=None):
+    def slow_question(qi, q, bench, model, settings_, should_stop=None, *rest):
         time.sleep(0.2)
         return _detail(qi)
 
@@ -99,18 +100,21 @@ def test_models_run_in_parallel_but_benchmarks_sequential():
         assert m.name in results
         assert set(results[m.name]) >= {"b0", "b1"}
 
+    # Checkpoint journals are cleaned up once a benchmark is fully persisted.
+    assert not list((tmp_path / "checkpoints").glob("*.jsonl")) if (tmp_path / "checkpoints").exists() else True
 
-def test_force_stop_cancels_queued_models_fast():
+
+def test_force_stop_cancels_queued_models_fast(tmp_path):
     """Stop must cancel queued models/questions and return quickly without
     waiting for hung in-flight requests."""
-    settings = Settings(max_concurrency=2, max_concurrent_models=2)
+    settings = Settings(max_concurrency=2, max_concurrent_models=2, results_dir=str(tmp_path))
     config = _make_config(n_models=3, n_benches=2, settings=settings)
     cb = RecordingCallbacks()
     stop_event = threading.Event()
     calls = {"n": 0}
     calls_lock = threading.Lock()
 
-    def hung_question(qi, q, bench, model, settings_, should_stop=None, on_retry=None):
+    def hung_question(qi, q, bench, model, settings_, should_stop=None, *rest):
         if should_stop and should_stop():
             return {"question_id": qi, "status": "cancelled", "score": 0.0}
         with calls_lock:
@@ -148,3 +152,45 @@ def test_force_stop_cancels_queued_models_fast():
     model_dones = [e[1] for e in cb.events if e[0] == "model_done"]
     assert sorted(model_dones) == sorted(m.name for m in config.models)
     assert set(results) == {m.name for m in config.models}
+
+
+def test_force_stop_cancels_long_running_fast(tmp_path):
+    """Stop must cancel queued questions and return immediately (< 1s)
+    without waiting for hung in-flight requests that take 60s."""
+    settings = Settings(max_concurrency=2, max_concurrent_models=2, results_dir=str(tmp_path))
+    config = _make_config(n_models=3, n_benches=2, settings=settings)
+    cb = RecordingCallbacks()
+    stop_event = threading.Event()
+
+    def hung_question(qi, q, bench, model, settings_, should_stop=None, *rest):
+        if should_stop and should_stop():
+            return {"question_id": qi, "status": "cancelled", "score": 0.0}
+
+        # Check every 0.1s for 60 seconds. This simulates a block but lets us eventually exit.
+        for _ in range(600):
+            if should_stop and should_stop():
+                return {"question_id": qi, "status": "cancelled", "score": 0.0}
+            time.sleep(0.1)
+        return _detail(qi)
+
+    started = time.monotonic()
+    with (
+        patch("lite_bench.engine.create_benchmark", side_effect=lambda *a, **k: _fake_bench([{"i": i} for i in range(4)])),
+        patch("lite_bench.engine.process_question", side_effect=hung_question),
+        patch("lite_bench.engine.aggregate", lambda *a, **k: None),
+        patch("lite_bench.engine.save_results", lambda *a, **k: None),
+    ):
+        timer = threading.Timer(0.5, stop_event.set)
+        timer.start()
+        _results = run_engine(
+            config,
+            config.models,
+            config.benchmarks,
+            callbacks=cb,
+            should_stop=stop_event.is_set,
+        )
+        timer.cancel()
+    elapsed = time.monotonic() - started
+
+    assert elapsed < 1.0, f"stop took too long: {elapsed:.2f}s"
+

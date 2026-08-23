@@ -7,18 +7,38 @@ platforms). Kept offline and fast: no real network, no long sleeps.
 from __future__ import annotations
 
 import os
+import sys
+import time
+from pathlib import Path
 
 import pytest
 
 if os.name != "nt":
     pytest.skip("windows_sandbox requires a Windows host", allow_module_level=True)
 
+# windows_sandbox.py lives at the repo root (not inside the lite_bench
+# package), and plain `pytest` (unlike `python -m pytest`) does not put the
+# rootdir on sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from windows_sandbox import (  # noqa: E402 (import after the allow_module_level skip)
     SandboxPolicy,
     SandboxSecurityError,
+    confinement_support_reason,
     create_child_job,
     run_in_sandbox,
     run_source_in_sandbox,
+    spawn_confined_child,
+)
+
+_CHILD_ENV = {
+    "SystemRoot": os.environ.get("SystemRoot", ""),
+    "PYTHONIOENCODING": "utf-8",
+}
+
+_spawn_skip = pytest.mark.skipif(
+    confinement_support_reason() is not None,
+    reason="OS-level child confinement unavailable in this environment",
 )
 
 
@@ -115,3 +135,94 @@ def test_self_escape_import_is_blocked(tmp_path):
     res = run_in_sandbox(evil, timeout=10, policy=_policy(str(tmp_path)))
     assert not res.ok
     assert isinstance(res.exception, SandboxSecurityError)
+
+
+# ---------------------------------------------------------------------------
+# spawn_confined_child: OS-level confinement of sandboxed subprocesses
+# ---------------------------------------------------------------------------
+
+
+def _run_child_until_exit(code: str, cwd: str):
+    """Spawn a confined child running ``code``; return (exit_code, stdout)."""
+    child = spawn_confined_child(
+        [sys.executable, "-c", code], cwd=cwd, env=_CHILD_ENV
+    )
+    try:
+        rc = None
+        deadline = time.time() + 60
+        while rc is None and time.time() < deadline:
+            rc = child.wait(0.2)
+        out = b""
+        while True:
+            try:
+                chunk = os.read(child.stdout_fd, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            out += chunk
+        return rc, out
+    finally:
+        child.close()
+
+
+def test_confinement_supported_here():
+    assert confinement_support_reason() is None
+
+
+@_spawn_skip
+def test_spawn_confined_child_runs_and_reports_stdout(tmp_path):
+    rc, out = _run_child_until_exit("print('hello-confined')", str(tmp_path))
+    assert rc == 0
+    assert b"hello-confined" in out
+
+
+@_spawn_skip
+def test_spawn_confined_child_blocks_grandchildren(tmp_path):
+    """The Job Object's ActiveProcessLimit denies any CreateProcess the child
+    attempts, even without any Python-level hooks (raw python -c child)."""
+    rc, _ = _run_child_until_exit(
+        "import subprocess, sys\n"
+        "try:\n"
+        "    subprocess.run(['cmd', '/c', 'echo x'])\n"
+        "    sys.exit(1)\n"  # spawn "succeeded": confinement failed
+        "except OSError:\n"
+        "    sys.exit(0)\n",  # spawn denied by the job: expected
+        str(tmp_path),
+    )
+    assert rc == 0
+
+
+@_spawn_skip
+def test_spawn_confined_child_cannot_write_outside_root(tmp_path, tmp_path_factory):
+    """Low integrity + No-Write-Up: the kernel denies writes anywhere outside
+    the labeled sandbox root, independent of Python-level hooks."""
+    outside = tmp_path_factory.mktemp("outside")
+    target = outside / "pwned.txt"
+
+    rc, _ = _run_child_until_exit(
+        "import sys\n"
+        f"try:\n"
+        f"    open(r'{target}', 'w').write('pwned')\n"
+        f"    sys.exit(1)\n"  # write "succeeded": confinement failed
+        f"except OSError:\n"
+        f"    sys.exit(0)\n",  # denied by Low IL: expected
+        str(tmp_path),
+    )
+    assert rc == 0
+    assert not target.exists()
+
+
+@_spawn_skip
+def test_spawn_confined_child_writes_inside_root(tmp_path):
+    rc, _ = _run_child_until_exit(
+        "import sys\n"
+        "try:\n"
+        "    open('inside.txt', 'w').write('ok')\n"
+        "    sys.exit(0)\n"
+        "except OSError:\n"
+        "    sys.exit(1)\n",
+        str(tmp_path),
+    )
+    assert rc == 0
+    assert (tmp_path / "inside.txt").exists()

@@ -122,11 +122,10 @@ def test_process_question_permanent_error_never_waits():
         assert result["score"] == 0.0
 
 
-def test_process_question_persistent_connection_error_never_scores_zero():
-    """Regression: identical transient errors (e.g. litellm.APIError connection
-    errors) must keep retrying forever with max_retries=0 — the "same error 3x
-    in a row" bailout only applies to the engine's own semantic RuntimeErrors
-    (empty completion, no text content), never to provider/network failures."""
+def test_process_question_persistent_connection_error_circuit_breaker():
+    """The circuit breaker applies to provider exceptions too: the SAME
+    transient error repeating 3 times in a row gives up instead of burning
+    retries forever (a hard-down upstream must not stall an unattended run)."""
     bench = MagicMock()
     bench.name = "mock_bench"
     bench.format_prompt.return_value = "Test prompt"
@@ -149,10 +148,36 @@ def test_process_question_persistent_connection_error_never_scores_zero():
             on_retry=lambda m, b, info: retries.append(info),
         )
 
-        assert mock_generate.call_count == 5  # 4 identical connection errors, never bailed
-        assert result["status"] == "success"
-        assert result["score"] == 1.0
-        assert len(retries) == 4
+        assert mock_generate.call_count == 3  # bailed after 3 identical provider errors
+        assert result["status"] == "error"
+        assert result["score"] == 0.0
+        assert len(retries) == 2
+
+
+def test_process_question_truncated_no_content_is_not_retried():
+    """An empty CoT-truncated completion that already failed a doubled-budget
+    retry raises 'truncated: no content generated' — deterministic, so the
+    engine must mark it a permanent error on the FIRST failure."""
+    bench = MagicMock()
+    bench.name = "mock_bench"
+    bench.format_prompt.return_value = "Test prompt"
+
+    model = ModelConfig(id="test/model", name="Test Model")
+    settings = Settings(max_retries=10)
+
+    with (
+        patch(
+            "lite_bench.engine.generate",
+            side_effect=RuntimeError("truncated: no content generated"),
+        ) as mock_generate,
+        patch("lite_bench.engine._interruptible_sleep", return_value=False) as mock_sleep,
+    ):
+        result = process_question(0, {"q": 1}, bench, model, settings)
+
+        assert mock_generate.call_count == 1
+        assert mock_sleep.call_count == 0
+        assert result["status"] == "error"
+        assert "truncated" in result["error_msg"]
 
 
 def test_process_question_same_runtime_error_three_times_gives_up():
@@ -264,3 +289,35 @@ def test_process_question_evaluates_exactly_once():
     assert result["expected_answer"] == "gold"
     assert result["extracted_answer"] == "pred"
     assert result["judge_response"] == "single pass"
+
+
+def test_self_judging_is_warned():
+    """The judge being one of the models under test (or sharing its endpoint)
+    must produce a loud warning — self-judging biases scores."""
+    from lite_bench.engine import _warn_if_judge_matches_model
+
+    class Recorder:
+        def __init__(self):
+            self.events = []
+
+        def on_event(self, model_name, message):
+            self.events.append((model_name, message))
+
+    cb = Recorder()
+    models = [
+        ModelConfig(id="openai/gpt-4o", name="GPT-4o"),  # same id as the judge
+        ModelConfig(id="provider/other", name="Other",
+                    api_base="https://judge.example.com/v1"),  # same endpoint
+        ModelConfig(id="provider/unrelated", name="Unrelated",
+                    api_base="https://elsewhere.example.com/v1"),
+    ]
+    identities = [
+        {"model": "openai/gpt-4o", "api_base": None, "api_key_env": "X"},
+        {"model": "judge/fb", "api_base": "https://judge.example.com/v1", "api_key_env": "Y"},
+    ]
+    with patch("lite_bench.llm_verifier.GLOBAL_JUDGE.identity", return_value=identities):
+        _warn_if_judge_matches_model(models, cb)
+
+    warned = {name for name, _ in cb.events}
+    assert warned == {"GPT-4o", "Other"}
+    assert all("self-judging" in msg.lower() for _, msg in cb.events)

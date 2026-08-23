@@ -10,6 +10,10 @@ from typing import Any
 
 import yaml
 
+from .logging_utils import get_logger
+
+_config_log = get_logger("config")
+
 # Documented thinking_effort values (see config.yaml). Validated so a typo like
 # "hig" fails fast at load time instead of being retried per-question per-benchmark.
 _VALID_THINKING_EFFORTS = frozenset(
@@ -88,10 +92,12 @@ class Settings:
     temperature: float = 0.0
     request_timeout: int = 120
     code_exec_timeout: int = 15
-    # Attempts per question for transient provider errors. 0 (default) = wait
-    # for a good response indefinitely (until Force Stop); a positive value caps
-    # attempts. Permanent errors (context length, content filter) never retry.
-    max_retries: int = 0
+    # Attempts per question for transient provider errors. The default (10)
+    # caps attempts with exponential backoff; 0 = wait indefinitely (until
+    # Force Stop) — not recommended for unattended runs. A circuit breaker
+    # additionally gives up after the same error repeats 3x in a row.
+    # Permanent errors (context length, content filter) never retry.
+    max_retries: int = 10
     max_concurrency: int = 5
     max_concurrent_models: int = 4
     results_dir: str = "results"
@@ -165,7 +171,12 @@ def _nonnegative_int(value: Any, label: str) -> int:
 def _number(value: Any, label: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{label} must be a number.")
-    return float(value)
+    v = float(value)
+    import math as _math
+
+    if not _math.isfinite(v):
+        raise ValueError(f"{label} must be a finite number.")
+    return v
 
 
 def load_config(path: str | Path = "config.yaml") -> Config:
@@ -209,9 +220,20 @@ def load_config(path: str | Path = "config.yaml") -> Config:
         api_base_val = item.get("api_base")
         if api_base_val is not None:
             api_base_val = _string(api_base_val, f"models[{index}].api_base")
+            if not (api_base_val.startswith("http://") or api_base_val.startswith("https://")):
+                raise ValueError(
+                    f"models[{index}].api_base must be an http(s) URL (got {api_base_val!r})."
+                )
         api_key_env_val = item.get("api_key_env")
         if api_key_env_val is not None:
             api_key_env_val = _string(api_key_env_val, f"models[{index}].api_key_env")
+            import re as _re
+
+            if not _re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", api_key_env_val):
+                raise ValueError(
+                    f"models[{index}].api_key_env must be a valid environment variable name "
+                    f"(got {api_key_env_val!r})."
+                )
         quantization_val = item.get("quantization") or item.get("quant")
         if quantization_val is not None:
             quantization_val = _string(quantization_val, f"models[{index}].quantization")
@@ -222,7 +244,19 @@ def load_config(path: str | Path = "config.yaml") -> Config:
         if flash_attn_val is None:
             flash_attn_val = item.get("flash_attn")
         if flash_attn_val is not None:
-            flash_attn_val = bool(flash_attn_val)
+            if isinstance(flash_attn_val, str):
+                low = flash_attn_val.strip().lower()
+                if low in ("1", "true", "yes"):
+                    flash_attn_val = True
+                elif low in ("0", "false", "no", ""):
+                    flash_attn_val = False
+                else:
+                    raise ValueError(
+                        f"models[{index}].flash_attention must be a boolean "
+                        f"(got {flash_attn_val!r})."
+                    )
+            else:
+                flash_attn_val = bool(flash_attn_val)
         extra_params = item.get("extra_params", {})
         if not isinstance(extra_params, Mapping):
             raise ValueError(f"models[{index}].extra_params must be a mapping.")
@@ -308,6 +342,13 @@ def load_config(path: str | Path = "config.yaml") -> Config:
     allow_unsafe = raw_settings.get("allow_unsafe_code_execution", False)
     if not isinstance(allow_unsafe, bool):
         raise ValueError("settings.allow_unsafe_code_execution must be a boolean.")
+    # Guard results_dir / charts_dir against absolute path / directory traversal
+    _defaults = {"results_dir": "results", "charts_dir": "charts"}
+    for _k in ("results_dir", "charts_dir"):
+        _v = str(raw_settings.get(_k, _defaults[_k]))
+        if ".." in _v.split("/") or ".." in _v.split(chr(92)) or _v.startswith("/") or (len(_v) > 1 and _v[1] == ":"):
+            raise ValueError(f"settings.{_k} must be a relative path without traversal (got {_v!r}).")
+
     settings = Settings(
         seed=_nonnegative_int(raw_settings.get("seed", 42), "settings.seed"),
         max_tokens=_positive_int(raw_settings.get("max_tokens", 4096), "settings.max_tokens"),
@@ -318,7 +359,7 @@ def load_config(path: str | Path = "config.yaml") -> Config:
         code_exec_timeout=_positive_int(
             raw_settings.get("code_exec_timeout", 15), "settings.code_exec_timeout"
         ),
-        max_retries=_nonnegative_int(raw_settings.get("max_retries", 0), "settings.max_retries"),
+        max_retries=_nonnegative_int(raw_settings.get("max_retries", Settings.max_retries), "settings.max_retries"),
         max_concurrency=_positive_int(raw_settings.get("max_concurrency", 5), "settings.max_concurrency"),
         max_concurrent_models=_positive_int(
             raw_settings.get("max_concurrent_models", 4),
@@ -329,5 +370,36 @@ def load_config(path: str | Path = "config.yaml") -> Config:
         hf_token_env=_string(raw_settings.get("hf_token_env", "HF_TOKEN"), "settings.hf_token_env"),
         allow_unsafe_code_execution=allow_unsafe,
     )
+    import re as _re2
+
+    for _env_label, _env_val in (
+        ("settings.hf_token_env", settings.hf_token_env),
+    ):
+        if not _re2.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", _env_val):
+            raise ValueError(f"{_env_label} must be a valid environment variable name (got {_env_val!r}).")
+
+    # Validate benchmark names against the registry at load time so a typo
+    # fails here, not as a one-line "Skipping benchmark" hours into a run.
+    # Lazy import: benchmarks.py imports config.py at module level.
+    from .benchmarks import BENCHMARK_CLASSES
+
+    unknown_benchmarks = sorted(set(benchmarks) - set(BENCHMARK_CLASSES))
+    if unknown_benchmarks:
+        raise ValueError(
+            f"Unknown benchmark name(s): {unknown_benchmarks}. "
+            f"Valid benchmark names: {sorted(BENCHMARK_CLASSES)}"
+        )
+
+    # An enabled benchmark that belongs to no category silently drops out of
+    # overall_score — warn loudly instead.
+    uncategorized = sorted(
+        name for name, bench in benchmarks.items() if bench.enabled and name not in assigned
+    )
+    if uncategorized:
+        _config_log.warning(
+            "Enabled benchmark(s) %s belong to no category and will NOT count "
+            "toward overall_score; add them to 'categories' in the config.",
+            uncategorized,
+        )
 
     return Config(models=models, benchmarks=benchmarks, categories=categories, settings=settings)

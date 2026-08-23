@@ -104,16 +104,50 @@
     .fleet-item select { background: rgba(9,13,22,0.9); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-main); font-size: 0.72rem; padding: 0.2rem 0.3rem; }
     .fleet-item .fi-remove { cursor: pointer; color: var(--accent-rose); font-weight: 700; font-size: 1rem; line-height: 1; opacity: 0.6; transition: opacity 0.15s; }
     .fleet-item .fi-remove:hover { opacity: 1; }
-    .saved-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-    .chip {
-      display: inline-flex; align-items: center; gap: 0.35rem;
-      padding: 0.3rem 0.6rem; border-radius: 20px; font-size: 0.75rem; font-weight: 500;
-      background: rgba(99, 102, 241, 0.12); border: 1px solid rgba(99, 102, 241, 0.25);
-      color: var(--accent-primary); cursor: pointer; transition: all 0.15s;
+    /* --- Saved Models picker (modernized) --- */
+    .saved-picker { margin-top: 0.35rem; border: 1px solid var(--border-color); border-radius: 10px; background: rgba(9,13,22,0.55); overflow: hidden; }
+    .sp-search-wrap { position: relative; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--border-color); }
+    .sp-search-icon { position:absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); color: var(--text-dim); font-size: 0.9rem; pointer-events:none; }
+    .sp-search { width: 100%; box-sizing: border-box; padding-left: 1.7rem !important; font-size: 0.78rem; border-radius: 8px; background: rgba(255,255,255,0.04); }
+    .sp-list { max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
+    .sp-group-h {
+      display:flex; align-items:center; justify-content:space-between;
+      padding: 0.32rem 0.6rem; position: sticky; top: 0; z-index: 2;
+      background: rgba(16,21,32,0.96); backdrop-filter: blur(4px);
+      border-bottom: 1px solid var(--border-color);
+      font-size: 0.66rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim);
     }
-    .chip:hover { background: rgba(99, 102, 241, 0.25); transform: translateY(-1px); }
-    .chip .chip-x { font-size: 0.85rem; opacity: 0.5; }
-    .chip .chip-x:hover { opacity: 1; color: var(--accent-rose); }
+    .sp-group-add {
+      all: unset; cursor: pointer; font-size: 0.62rem; font-weight: 700; letter-spacing: 0.04em;
+      color: var(--accent-primary); padding: 0.12rem 0.45rem; border-radius: 10px;
+      border: 1px solid rgba(99,102,241,0.35); background: rgba(99,102,241,0.1); transition: all 0.15s;
+    }
+    .sp-group-add:hover { background: rgba(99,102,241,0.28); transform: translateY(-1px); }
+    .sp-row {
+      display:flex; align-items:center; gap: 0.5rem; width:100%; box-sizing: border-box;
+      padding: 0.42rem 0.6rem; border: none; background: transparent; cursor: pointer;
+      text-align: left; border-bottom: 1px solid rgba(255,255,255,0.04); transition: background 0.12s;
+      font-family: inherit;
+    }
+    .sp-row:last-child { border-bottom: none; }
+    .sp-row:hover { background: rgba(99,102,241,0.1); }
+    .sp-row.in-fleet { opacity: 0.55; cursor: default; }
+    .sp-row.in-fleet:hover { background: transparent; }
+    .sp-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: var(--accent-primary); box-shadow: 0 0 6px currentColor; }
+    .sp-main { flex: 1; min-width: 0; }
+    .sp-name { font-size: 0.76rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sp-id { font-size: 0.64rem; color: var(--text-dim); font-family:'JetBrains Mono',monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sp-badges { display:flex; gap: 0.22rem; flex-shrink: 0; }
+    .sp-badge { font-size: 0.58rem; font-weight: 700; padding: 0.08rem 0.34rem; border-radius: 8px; letter-spacing: 0.02em;
+      background: rgba(99,102,241,0.14); color: #a5b4fc; border: 1px solid rgba(99,102,241,0.25); white-space: nowrap; }
+    .sp-badge.fa-on { background: rgba(16,185,129,0.14); color: #6ee7b7; border-color: rgba(16,185,129,0.3); }
+    .sp-badge.effort { background: rgba(245,158,11,0.14); color: #fcd34d; border-color: rgba(245,158,11,0.3); }
+    .sp-infleet { font-size: 0.62rem; font-weight: 700; color: var(--accent-green); flex-shrink: 0; }
+    .sp-x { all: unset; cursor: pointer; font-size: 0.95rem; line-height: 1; opacity: 0.4; flex-shrink: 0; padding: 0 0.15rem; transition: all 0.12s; }
+    .sp-x:hover { opacity: 1; color: var(--accent-rose); }
+    .sp-empty { font-size: 0.75rem; color: var(--text-dim); padding: 0.6rem; }
+    .sp-count { display:inline-block; min-width: 1.3rem; text-align:center; font-size: 0.64rem; font-weight: 800; padding: 0.06rem 0.38rem; border-radius: 10px; background: rgba(99,102,241,0.18); color:#a5b4fc; vertical-align: middle; }
+    .sp-addall { font-size: 0.66rem !important; padding: 0.15rem 0.55rem !important; }
     .checkbox-grid { display: flex; flex-direction: column; gap: 0.4rem; max-height: 180px; overflow-y: auto; padding-right: 0.25rem; }
     .checkbox-item {
       display: flex; align-items: center; gap: 0.6rem; font-size: 0.83rem;
@@ -304,6 +338,179 @@
     .toggle-switch input:checked + .toggle-slider { background: var(--accent-primary); }
     .toggle-switch input:checked + .toggle-slider::before { transform: translateX(16px); }
     .empty-state { grid-column: 1 / -1; padding: 3rem; text-align: center; color: var(--text-dim); }
+
+    /* Visualizer embedded styling */
+    .nav-tabs-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.85rem;
+    }
+    .nav-tab-btn {
+      padding: 0.55rem 1.15rem; border-radius: 10px; font-family: 'Outfit', sans-serif;
+      font-weight: 700; font-size: 0.9rem; border: 1px solid var(--border-color);
+      background: rgba(255,255,255,0.04); color: var(--text-muted); cursor: pointer;
+      transition: all 0.2s; display: inline-flex; align-items: center; gap: 0.4rem;
+    }
+    .nav-tab-btn:hover { background: rgba(255,255,255,0.08); color: var(--text-main); }
+    .nav-tab-btn.active {
+      background: linear-gradient(135deg, rgba(99,102,241,0.28), rgba(6,182,212,0.2));
+      border-color: var(--accent-primary); color: #fff; box-shadow: 0 0 16px rgba(99,102,241,0.25);
+    }
+    .visualizer-container {
+      display: grid; grid-template-columns: 340px 1fr; gap: 1.25rem; min-height: 720px;
+    }
+    .vis-sidebar {
+      background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 14px;
+      display: flex; flex-direction: column; overflow: hidden; max-height: 800px;
+    }
+    .vis-sidebar-header {
+      padding: 0.8rem 1rem; border-bottom: 1px solid var(--border-color);
+      font-size: 0.82rem; font-weight: 700; color: var(--text-muted);
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(15, 23, 42, 0.85);
+    }
+    .vis-question-list { display: flex; flex-direction: column; overflow-y: auto; flex: 1; }
+    .vis-q-item {
+      padding: 0.75rem 1rem; border-bottom: 1px solid rgba(255,255,255,0.04);
+      cursor: pointer; transition: all 0.15s; display: flex; flex-direction: column; gap: 0.3rem;
+    }
+    .vis-q-item:hover { background: rgba(255,255,255,0.05); }
+    .vis-q-item.active {
+      background: rgba(99, 102, 241, 0.18); border-left: 3px solid var(--accent-primary);
+    }
+    .vis-q-top { display: flex; justify-content: space-between; align-items: center; }
+    .vis-q-title { font-weight: 700; font-size: 0.84rem; }
+    .vis-q-snippet { font-size: 0.76rem; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .score-badge {
+      font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 12px; display: inline-flex; align-items: center; gap: 0.25rem;
+    }
+    .score-badge.pass { background: rgba(16, 185, 129, 0.18); color: var(--accent-green); border: 1px solid rgba(16, 185, 129, 0.35); }
+    .score-badge.fail { background: rgba(244, 63, 94, 0.18); color: var(--accent-rose); border: 1px solid rgba(244, 63, 94, 0.35); }
+    .score-badge.eval_error { background: rgba(245, 158, 11, 0.18); color: var(--accent-amber); border: 1px solid rgba(245, 158, 11, 0.35); }
+    .vis-main-panel { display: flex; flex-direction: column; gap: 1rem; overflow-y: auto; max-height: 800px; }
+    .vis-card {
+      background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px;
+      padding: 1.25rem; display: flex; flex-direction: column; gap: 0.85rem; box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+    }
+    .vis-card-title {
+      font-family: 'Outfit', sans-serif; font-size: 0.95rem; font-weight: 700;
+      display: flex; align-items: center; justify-content: space-between;
+      color: var(--text-main); text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .vis-meta-strip {
+      display: flex; flex-wrap: wrap; gap: 0.75rem; padding: 0.6rem 0.9rem;
+      background: rgba(15, 23, 42, 0.8); border: 1px solid var(--border-color); border-radius: 10px; font-size: 0.78rem;
+    }
+    .vis-meta-item { display: flex; align-items: center; gap: 0.35rem; }
+    .vis-meta-label { color: var(--text-dim); }
+    .vis-meta-val { font-weight: 600; color: var(--text-main); font-family: 'JetBrains Mono', monospace; }
+    .vis-view-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .vis-view-grid.stacked { grid-template-columns: 1fr; }
+    .vis-code-box {
+      background: rgba(9, 13, 22, 0.95); border: 1px solid var(--border-color); border-radius: 10px;
+      padding: 0.85rem 1rem; font-family: 'JetBrains Mono', monospace; font-size: 0.82rem;
+      line-height: 1.5; color: #e2e8f0; white-space: pre-wrap; word-break: break-word;
+      max-height: 360px; overflow-y: auto;
+    }
+    .vis-compare-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.4rem;
+    }
+    .vis-compare-box {
+      padding: 0.65rem 0.85rem; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
+      display: flex; flex-direction: column; gap: 0.25rem;
+    }
+    .vis-compare-box.target { background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); color: #a7f3d0; }
+    .vis-compare-box.extracted { background: rgba(6, 182, 212, 0.08); border: 1px solid rgba(6, 182, 212, 0.25); color: #bae6fd; }
+
+    /* ── Compute Forge Visualizer ── */
+    .forge-toolbar {
+      background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px;
+      padding: 0.85rem 1.1rem; display: flex; align-items: center; justify-content: space-between;
+      gap: 1rem; flex-wrap: wrap; backdrop-filter: blur(12px);
+    }
+    .forge-stat-row { display: flex; gap: 1.1rem; flex-wrap: wrap; align-items: center; }
+    .forge-stat { display: flex; flex-direction: column; gap: 0.1rem; }
+    .forge-stat-val { font-family: 'Outfit', sans-serif; font-size: 1.15rem; font-weight: 800; line-height: 1; }
+    .forge-stat-lbl { font-size: 0.68rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+    .forge-controls { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+    .forge-range { accent-color: var(--accent-primary); width: 90px; }
+    .forge-stage {
+      position: relative; background:
+        radial-gradient(at 20% 10%, rgba(99,102,241,0.18) 0px, transparent 55%),
+        radial-gradient(at 80% 15%, rgba(6,182,212,0.14) 0px, transparent 50%),
+        radial-gradient(at 50% 85%, rgba(16,185,129,0.08) 0px, transparent 60%),
+        linear-gradient(180deg, rgba(9,13,22,0.95) 0%, rgba(15,23,42,0.92) 100%);
+      border: 1px solid var(--border-color); border-radius: 16px; overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+    .forge-stage::before {
+      content: ''; position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 28px 28px; pointer-events: none; opacity: 0.6;
+    }
+    .forge-canvas { display: block; width: 100%; height: 520px; position: relative; z-index: 1; }
+    .forge-overlay-top {
+      position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      padding: 0.75rem 1rem; pointer-events: none; gap: 0.75rem;
+    }
+    .forge-legend { display: flex; flex-wrap: wrap; gap: 0.4rem; pointer-events: auto; }
+    .forge-legend-item {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      font-size: 0.72rem; font-weight: 600; padding: 0.3rem 0.6rem; border-radius: 20px;
+      background: rgba(15,23,42,0.85); border: 1px solid var(--border-color); color: var(--text-muted);
+      backdrop-filter: blur(8px);
+    }
+    .forge-legend-dot { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 8px currentColor; }
+    .forge-right-hud { display: flex; flex-direction: column; gap: 0.4rem; align-items: flex-end; pointer-events: none; }
+    .forge-mini-card {
+      background: rgba(9,13,22,0.88); border: 1px solid var(--border-color); border-radius: 10px;
+      padding: 0.5rem 0.75rem; min-width: 148px; backdrop-filter: blur(10px);
+    }
+    .forge-mini-val { font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; font-weight: 700; }
+    .forge-mini-lbl { font-size: 0.68rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
+    .forge-workers-panel {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.75rem;
+    }
+    .forge-worker-card {
+      background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px;
+      padding: 0.85rem 1rem; display: flex; flex-direction: column; gap: 0.55rem;
+      position: relative; overflow: hidden;
+    }
+    .forge-worker-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--worker-color, var(--accent-primary)); opacity: 0.9; }
+    .forge-worker-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+    .forge-worker-name { font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 0.9rem; }
+    .forge-worker-bench { font-size: 0.72rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+    .forge-worker-metrics { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; }
+    .forge-worker-metric { text-align: center; background: rgba(15,23,42,0.6); border-radius: 8px; padding: 0.35rem; border: 1px solid rgba(255,255,255,0.04); }
+    .forge-worker-metric-val { font-weight: 800; font-size: 0.88rem; font-family: 'JetBrains Mono', monospace; }
+    .forge-worker-metric-lbl { font-size: 0.65rem; color: var(--text-dim); text-transform: uppercase; }
+    .forge-ticker {
+      background: rgba(9,13,22,0.9); border: 1px solid var(--border-color); border-radius: 10px;
+      padding: 0.6rem 0.85rem; font-family: 'JetBrains Mono', monospace; font-size: 0.76rem;
+      color: var(--text-muted); height: 92px; overflow: hidden; position: relative;
+    }
+    .forge-ticker-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.9; animation: forgeTickerIn 0.35s ease-out; }
+    @keyframes forgeTickerIn { from { transform: translateY(6px); opacity: 0; } to { transform: translateY(0); opacity: 0.9; } }
+    .forge-util-bar { width: 100%; height: 6px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; position: relative; }
+    .forge-util-fill { height: 100%; border-radius: 4px; transition: width 0.4s ease-out; position: relative; overflow: hidden; }
+    .forge-util-fill::after {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+      animation: forgeShimmer 1.2s infinite; transform: translateX(-100%);
+    }
+    @keyframes forgeShimmer { to { transform: translateX(100%); } }
+    @keyframes forgePulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.7; transform: scale(1.06); } }
+    @keyframes forgeGlow { 0% { box-shadow: 0 0 10px currentColor; } 50% { box-shadow: 0 0 22px currentColor; } 100% { box-shadow: 0 0 10px currentColor; } }
+
+    @media (max-width: 820px) {
+      .app-container { grid-template-columns: 1fr; }
+      .sidebar { border-right: none; border-bottom: 1px solid var(--border-color); max-height: none; overflow-y: visible; }
+      .visualizer-container { grid-template-columns: 1fr; }
+      .stat-group { gap: 0.75rem; flex-wrap: wrap; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
     }
@@ -322,6 +529,7 @@
 
     <div style="display: flex; gap: 0.5rem;">
       <button class="btn btn-primary" id="start-btn" style="flex: 1;" onclick="startRun()">🚀 Launch Run</button>
+      <button class="btn btn-secondary" id="continue-btn" style="flex: 1;" title="Resume a partial run under the same conditions" onclick="showContinuePlan()">⏩ Continue</button>
       <button class="btn btn-danger" id="stop-btn" style="display: none;" onclick="stopRun()">⛔ Force Stop</button>
     </div>
 
@@ -351,8 +559,17 @@
       <div class="fleet-list" id="fleet-list">
         <div style="font-size: 0.8rem; color: var(--text-dim); padding: 0.5rem;">No models in fleet. Add one below.</div>
       </div>
-      <div class="form-label" style="margin-top: 0.3rem;">Saved Models (click to add)</div>
-      <div class="saved-chips" id="saved-chips"></div>
+      <div class="form-label" style="margin-top: 0.3rem; display:flex; align-items:center; justify-content:space-between;">
+        <span>Saved Models <span class="sp-count" id="saved-count-badge"></span></span>
+        <button class="btn btn-secondary btn-sm sp-addall" id="saved-add-all-btn" type="button">⤓ Add All</button>
+      </div>
+      <div class="saved-picker">
+        <div class="sp-search-wrap">
+          <span class="sp-search-icon">⌕</span>
+          <input type="text" class="form-input sp-search" id="saved-search-input" placeholder="Search models… (name, id, provider)" autocomplete="off">
+        </div>
+        <div class="sp-list" id="saved-picker-list"></div>
+      </div>
     </div>
 
     <div class="section-card">
@@ -392,83 +609,226 @@
       </div>
     </div>
 
-    <div class="top-bar">
-      <div class="stat-group">
-        <div class="stat-box">
-          <div class="stat-value" id="elapsed-time-stat" style="color: var(--accent-cyan);">00:00</div>
-          <div class="stat-label">Elapsed</div>
-        </div>
-        <div class="stat-box" title="Active models being evaluated">
-          <div class="stat-value" id="active-models-stat" style="color: var(--accent-primary);">0</div>
-          <div class="stat-label">Active Models</div>
-        </div>
-        <div class="stat-box" title="Total Tokens Per Second across all concurrent workers">
-          <div class="stat-value" id="fleet-tps-stat" style="color: var(--accent-cyan); font-weight:800;">0.0/s</div>
-          <div class="stat-label">⚡ Fleet Speed</div>
-        </div>
-        <div class="stat-box" title="Total active in-flight benchmark questions currently processing">
-          <div class="stat-value" id="in-flight-stat" style="color: var(--accent-green);">0</div>
-          <div class="stat-label">⏳ In-Flight Qs</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-value" id="total-tokens-stat" style="color: var(--accent-amber);">0</div>
-          <div class="stat-label">Tokens</div>
-        </div>
-        <div class="stat-box" title="API 429 Rate Limit backoff count">
-          <div class="stat-value" id="rate-limit-stat" style="color: var(--accent-amber);">0</div>
-          <div class="stat-label">Rate Limits</div>
-        </div>
-        <div class="stat-box" title="Responses truncated at max_tokens">
-          <div class="stat-value" id="truncated-stat" style="color: #a855f7;">0</div>
-          <div class="stat-label">Truncated</div>
-        </div>
-        <div class="stat-box" title="Evaluator/scorer code errors">
-          <div class="stat-value" id="eval-error-stat" style="color: var(--accent-rose);">0</div>
-          <div class="stat-label">Scorer Errs</div>
-        </div>
+    <!-- Navigation Tabs Bar -->
+    <div class="nav-tabs-bar">
+      <div style="display:flex; gap:0.6rem; align-items:center;">
+        <button class="nav-tab-btn active" id="tab-btn-dashboard" onclick="switchViewTab('dashboard')">📊 Live Dashboard</button>
+        <button class="nav-tab-btn" id="tab-btn-visualizer" onclick="switchViewTab('visualizer')">🎯 AI Response &amp; Judge Visualizer <span id="vis-live-badge" style="font-size:0.7rem; padding:0.12rem 0.45rem; border-radius:10px; background:rgba(99,102,241,0.25); color:var(--accent-primary); margin-left:0.25rem;">Live</span></button>
+        <button class="nav-tab-btn" id="tab-btn-compute" onclick="switchViewTab('compute')">⚡ Compute Forge <span id="compute-live-badge" style="font-size:0.68rem; padding:0.12rem 0.45rem; border-radius:10px; background:rgba(6,182,212,0.18); color:var(--accent-cyan); margin-left:0.2rem; border:1px solid rgba(6,182,212,0.25);">TOKENS / S</span></button>
       </div>
-      <div class="throughput-chart-container"><canvas id="throughput-canvas"></canvas></div>
-      <button class="btn btn-secondary btn-sm" onclick="generateReports()">📊 Reports</button>
-      <a href="/visualizer.html" target="_blank" class="btn btn-primary btn-sm" style="text-decoration:none;">🎯 Visualizer ↗</a>
-    </div>
-
-    <div>
-      <div class="grid-header" style="margin-bottom: 1rem;">
-        <div class="grid-title">📊 Live Execution Grid</div>
-      </div>
-      <div class="models-grid" id="live-cards-grid">
-        <div class="empty-state" id="empty-cards-notice">
-          No benchmark run active. Build your fleet and click <strong>🚀 Launch Run</strong>.
-        </div>
+      <div style="display:flex; gap:0.5rem; align-items:center;">
+        <button class="btn btn-secondary btn-sm" onclick="generateReports()">📊 Generate Reports</button>
+        <a href="/visualizer.html" target="_blank" class="btn btn-secondary btn-sm" style="text-decoration:none;" title="Open visualizer in new window">🎯 Popout ↗</a>
+        <a href="/compute.html" target="_blank" class="btn btn-secondary btn-sm" style="text-decoration:none; border-color:rgba(6,182,212,0.35); color:var(--accent-cyan);" title="Open Compute Forge in new window">⚡ Forge ↗</a>
       </div>
     </div>
 
-    <div class="leaderboard-card">
-      <div class="leaderboard-header">
-        <div class="grid-title">
-          <span>🏅 Live Leaderboard</span>
-          <span id="leaderboard-counts-badge" style="font-size: 0.75rem; font-weight: 500; color: var(--text-dim); background: rgba(255,255,255,0.06); padding: 0.25rem 0.6rem; border-radius: 12px; border: 1px solid var(--border-color);">0 Models</span>
+    <!-- 1. Live Dashboard Tab View -->
+    <div id="dashboard-view" style="display:flex; flex-direction:column; gap:1.5rem;">
+      <div class="top-bar">
+        <div class="stat-group">
+          <div class="stat-box">
+            <div class="stat-value" id="elapsed-time-stat" style="color: var(--accent-cyan);">00:00</div>
+            <div class="stat-label">Elapsed</div>
+          </div>
+          <div class="stat-box" title="Active models being evaluated">
+            <div class="stat-value" id="active-models-stat" style="color: var(--accent-primary);">0</div>
+            <div class="stat-label">Active Models</div>
+          </div>
+          <div class="stat-box" title="Total Tokens Per Second across all concurrent workers">
+            <div class="stat-value" id="fleet-tps-stat" style="color: var(--accent-cyan); font-weight:800;">0.0/s</div>
+            <div class="stat-label">⚡ Fleet Speed</div>
+          </div>
+          <div class="stat-box" title="Total active in-flight benchmark questions currently processing">
+            <div class="stat-value" id="in-flight-stat" style="color: var(--accent-green);">0</div>
+            <div class="stat-label">⏳ In-Flight Qs</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value" id="total-tokens-stat" style="color: var(--accent-amber);">0</div>
+            <div class="stat-label">Tokens</div>
+          </div>
+          <div class="stat-box" title="API 429 Rate Limit backoff count">
+            <div class="stat-value" id="rate-limit-stat" style="color: var(--accent-amber);">0</div>
+            <div class="stat-label">Rate Limits</div>
+          </div>
+          <div class="stat-box" title="Responses truncated at max_tokens">
+            <div class="stat-value" id="truncated-stat" style="color: #a855f7;">0</div>
+            <div class="stat-label">Truncated</div>
+          </div>
+          <div class="stat-box" title="Evaluator/scorer code errors">
+            <div class="stat-value" id="eval-error-stat" style="color: var(--accent-rose);">0</div>
+            <div class="stat-label">Scorer Errs</div>
+          </div>
         </div>
-        <div class="filter-pills">
-          <button class="filter-pill active" id="filter-all" onclick="setLeaderboardFilter('all')">All Models</button>
-          <button class="filter-pill" id="filter-live" onclick="setLeaderboardFilter('live')">⚡ Live Active</button>
-          <button class="filter-pill" id="filter-saved" onclick="setLeaderboardFilter('saved')">🏛️ Saved</button>
+        <div class="throughput-chart-container"><canvas id="throughput-canvas"></canvas></div>
+      </div>
+
+      <div>
+        <div class="grid-header" style="margin-bottom: 1rem;">
+          <div class="grid-title">📊 Live Execution Grid</div>
+        </div>
+        <div class="models-grid" id="live-cards-grid">
+          <div class="empty-state" id="empty-cards-notice">
+            No benchmark run active. Build your fleet and click <strong>🚀 Launch Run</strong>.
+          </div>
         </div>
       </div>
-      <table class="custom-table">
-        <thead>
-          <tr><th>Rank</th><th>Model</th><th>Accuracy</th><th>Questions</th><th>Tokens</th><th>Speed</th><th>Status</th></tr>
-        </thead>
-        <tbody id="leaderboard-tbody">
-          <tr id="empty-leaderboard-notice"><td colspan="7" style="text-align: center; color: var(--text-dim); padding: 2rem;">No model data available.</td></tr>
-        </tbody>
-      </table>
+
+      <div class="leaderboard-card">
+        <div class="leaderboard-header">
+          <div class="grid-title">
+            <span>🏅 Live Leaderboard</span>
+            <span id="leaderboard-counts-badge" style="font-size: 0.75rem; font-weight: 500; color: var(--text-dim); background: rgba(255,255,255,0.06); padding: 0.25rem 0.6rem; border-radius: 12px; border: 1px solid var(--border-color);">0 Models</span>
+          </div>
+          <div class="filter-pills">
+            <button class="filter-pill active" id="filter-all" onclick="setLeaderboardFilter('all')">All Models</button>
+            <button class="filter-pill" id="filter-live" onclick="setLeaderboardFilter('live')">⚡ Live Active</button>
+            <button class="filter-pill" id="filter-saved" onclick="setLeaderboardFilter('saved')">🏛️ Saved</button>
+          </div>
+        </div>
+        <table class="custom-table">
+          <thead>
+            <tr><th>Rank</th><th>Model</th><th>Accuracy</th><th>Questions</th><th>Tokens</th><th>Speed</th><th>Status</th></tr>
+          </thead>
+          <tbody id="leaderboard-tbody">
+            <tr id="empty-leaderboard-notice"><td colspan="7" style="text-align: center; color: var(--text-dim); padding: 2rem;">No model data available.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="section-card">
+        <div class="section-title">📜 System Log</div>
+        <div id="system-log-box" style="font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; color: var(--text-muted); max-height: 130px; overflow-y: auto;">
+          <div class="log-line">[System Ready] Dashboard connected.</div>
+        </div>
+      </div>
     </div>
 
-    <div class="section-card">
-      <div class="section-title">📜 System Log</div>
-      <div id="system-log-box" style="font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; color: var(--text-muted); max-height: 130px; overflow-y: auto;">
-        <div class="log-line">[System Ready] Dashboard connected.</div>
+    <!-- 2. Embedded AI Response & Judge Visualizer Tab View -->
+    <div id="visualizer-view" style="display:none; flex-direction:column; gap:1.25rem;">
+      <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:14px; padding:0.85rem 1.25rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
+          <select class="form-input" id="vis-model-select" style="width:auto; min-width:210px; padding:0.45rem 0.75rem;" onchange="loadVisualizerQuestions()"><option value="">Loading models...</option></select>
+          <select class="form-input" id="vis-bench-select" style="width:auto; min-width:160px; padding:0.45rem 0.75rem;" onchange="filterAndRenderVisualizer()"><option value="">All Benchmarks</option></select>
+          <div class="filter-pills">
+            <button class="filter-pill active" id="vis-filter-all" onclick="setVisualizerFilter('all')">All</button>
+            <button class="filter-pill" id="vis-filter-pass" onclick="setVisualizerFilter('pass')">✅ Pass (1.0)</button>
+            <button class="filter-pill" id="vis-filter-fail" onclick="setVisualizerFilter('fail')">❌ Fail (0.0)</button>
+            <button class="filter-pill" id="vis-filter-err" onclick="setVisualizerFilter('err')">⚠️ Scorer Errs</button>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
+          <input type="text" class="form-input" id="vis-search-box" placeholder="Search prompt, response, judge..." oninput="filterAndRenderVisualizer()" style="width:210px; padding:0.45rem 0.75rem;">
+          <button class="btn btn-secondary btn-sm" id="vis-layout-btn" onclick="toggleVisualizerLayout()">🥞 Stacked View</button>
+          <button class="btn btn-secondary btn-sm" onclick="loadVisualizerQuestions(true)">🔄 Refresh</button>
+        </div>
+      </div>
+
+      <div class="visualizer-container">
+        <div class="vis-sidebar">
+          <div class="vis-sidebar-header">
+            <span>Evaluated Questions</span>
+            <span id="vis-question-count-badge" style="font-size:0.75rem; color:var(--text-dim); background:rgba(255,255,255,0.06); padding:0.15rem 0.5rem; border-radius:10px;">0 items</span>
+          </div>
+          <div class="vis-question-list" id="vis-question-list">
+            <div class="empty-state" style="padding:2rem 1rem;">No questions evaluated yet.</div>
+          </div>
+        </div>
+
+        <div class="vis-main-panel" id="vis-main-panel">
+          <div class="empty-state">Select an evaluated question from the left sidebar to inspect prompt, model output, and judge reasoning.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Compute Forge — Parallel Token Generation Visualizer -->
+    <div id="compute-view" style="display:none; flex-direction:column; gap:1.25rem;">
+      <!-- Forge Toolbar: live global compute stats -->
+      <div class="forge-toolbar">
+        <div class="forge-stat-row">
+          <div class="forge-stat">
+            <div class="forge-stat-val" id="forge-tps-val" style="color:var(--accent-cyan);">0.0 tok/s</div>
+            <div class="forge-stat-lbl">⚡ Fleet Throughput</div>
+          </div>
+          <div class="forge-stat">
+            <div class="forge-stat-val" id="forge-workers-val" style="color:var(--accent-green);">0</div>
+            <div class="forge-stat-lbl">⏳ Parallel Workers</div>
+          </div>
+          <div class="forge-stat">
+            <div class="forge-stat-val" id="forge-tokens-val" style="color:var(--accent-amber);">0</div>
+            <div class="forge-stat-lbl">Tokens Forged</div>
+          </div>
+          <div class="forge-stat">
+            <div class="forge-stat-val" id="forge-tps-peak" style="color:#a78bfa;">0.0</div>
+            <div class="forge-stat-lbl">Peak tok/s</div>
+          </div>
+          <div class="forge-stat" style="min-width:140px;">
+            <div style="display:flex; align-items:center; gap:0.4rem;"><span class="forge-stat-lbl" style="margin:0;">Compute Util</span><span id="forge-util-pct" style="font-family:'JetBrains Mono',monospace; font-size:0.78rem; font-weight:700; color:var(--accent-primary);">0%</span></div>
+            <div class="forge-util-bar" style="margin-top:0.25rem;"><div class="forge-util-fill" id="forge-util-fill" style="width:0%; background: linear-gradient(90deg, var(--accent-primary), var(--accent-cyan));"></div></div>
+          </div>
+          <div class="forge-stat">
+            <div class="forge-stat-val" id="forge-tokens-per-q" style="color:var(--text-main); font-size:1rem;">—</div>
+            <div class="forge-stat-lbl">Avg tok / Q</div>
+          </div>
+        </div>
+        <div class="forge-controls">
+          <label style="font-size:0.75rem; color:var(--text-muted); display:flex; align-items:center; gap:0.35rem;">Warp <input type="range" class="forge-range" id="forge-speed" min="0.3" max="3" step="0.1" value="1" oninput="setForgeSpeed(this.value)"><span id="forge-speed-lbl" style="font-family:'JetBrains Mono',monospace; color:var(--accent-cyan);">1.0×</span></label>
+          <button class="btn btn-secondary btn-sm" id="forge-pause-btn" onclick="toggleForgePause()">⏸ Pause</button>
+          <button class="btn btn-secondary btn-sm" onclick="forgeBurst()">💥 Burst</button>
+          <label class="toggle-row" style="font-size:0.75rem; gap:0.35rem; margin:0;">
+            <span class="toggle-switch" style="width:32px; height:18px;"><input type="checkbox" id="forge-trail-toggle" checked onchange="setForgeTrail(this.checked)"><span class="toggle-slider"></span></span> Trails
+          </label>
+          <label class="toggle-row" style="font-size:0.75rem; gap:0.35rem; margin:0;">
+            <span class="toggle-switch" style="width:32px; height:18px;"><input type="checkbox" id="forge-thinking-toggle" checked><span class="toggle-slider"></span></span> Thinking
+          </label>
+        </div>
+      </div>
+
+      <!-- Main forge stage: canvas + HUD overlay -->
+      <div class="forge-stage" id="forge-stage">
+        <canvas class="forge-canvas" id="forge-canvas" width="1200" height="520"></canvas>
+        <div class="forge-overlay-top">
+          <div class="forge-legend" id="forge-legend">
+            <span style="font-size:0.72rem; color:var(--text-dim); background:rgba(9,13,22,0.85); padding:0.3rem 0.6rem; border-radius:20px; border:1px solid var(--border-color);">No active models — launch a run to forge tokens →</span>
+          </div>
+          <div class="forge-right-hud">
+            <div class="forge-mini-card">
+              <div class="forge-mini-lbl">KV Cache Pressure</div>
+              <div style="display:flex; align-items:center; gap:0.5rem; margin-top:0.2rem;">
+                <div class="forge-util-bar" style="flex:1; height:5px;"><div class="forge-util-fill" id="forge-kv-fill" style="width: 22%; background: linear-gradient(90deg, #10b981, #06b6d4);"></div></div>
+                <span class="forge-mini-val" id="forge-kv-val" style="font-size:0.72rem; color:var(--accent-green);">22%</span>
+              </div>
+            </div>
+            <div class="forge-mini-card">
+              <div class="forge-mini-lbl">Decode / Prefill Ratio</div>
+              <div class="forge-mini-val" id="forge-ratio-val" style="color:var(--accent-amber);">—</div>
+            </div>
+            <div class="forge-mini-card" id="forge-judge-ticker-card" style="min-width:180px;">
+              <div class="forge-mini-lbl">Last Judge Verdict</div>
+              <div id="forge-judge-ticker" style="font-family:'JetBrains Mono',monospace; font-size:0.72rem; color:var(--text-muted); margin-top:0.2rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Awaiting tokens…</div>
+            </div>
+          </div>
+        </div>
+        <!-- bottom pipeline labels -->
+        <div style="position:absolute; bottom:0; left:0; right:0; z-index:2; display:flex; justify-content:space-between; padding:0.45rem 1rem; font-size:0.68rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--text-dim); pointer-events:none; background: linear-gradient(180deg, transparent, rgba(9,13,22,0.85)); border-top:1px solid rgba(255,255,255,0.06);">
+          <span>◀ Prompt Ingest</span>
+          <span style="color:var(--accent-primary);">⟡ LLM Cores — Parallel Workers Generating Tokens ⟡</span>
+          <span>Judge Gate ▶</span>
+        </div>
+      </div>
+
+      <!-- Per-worker lanes detail -->
+      <div class="forge-workers-panel" id="forge-workers-panel">
+        <div class="forge-worker-card" style="grid-column:1/-1; text-align:center; color:var(--text-dim); padding:1.5rem;">No workers active. Click <strong style="color:var(--text-main)">🚀 Launch Run</strong> to ignite the forge.</div>
+      </div>
+
+      <!-- Token ticker + decode timeline -->
+      <div style="display:grid; grid-template-columns: 1fr 320px; gap:0.75rem;">
+        <div class="forge-ticker" id="forge-ticker"><div style="color:var(--text-dim);">Token stream idle — awaiting generation…</div></div>
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:0.6rem 0.75rem; display:flex; flex-direction:column; gap:0.35rem;">
+          <div style="font-size:0.72rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; display:flex; justify-content:space-between;"><span>Throughput History</span><span id="forge-tps-spark-lbl" style="font-family:'JetBrains Mono',monospace; color:var(--accent-cyan);">0 tok/s</span></div>
+          <canvas id="forge-spark" width="300" height="56" style="width:100%; height:56px; display:block;"></canvas>
+        </div>
       </div>
     </div>
   </div>
@@ -567,6 +927,10 @@
         <label class="form-label">API Key Env Var Name (e.g. VERIFIER_API_KEY, OPENAI_API_KEY)</label>
         <input type="text" class="form-input" id="v-primary-key-env" placeholder="VERIFIER_API_KEY">
         <div style="font-size: 0.72rem; color: var(--text-dim);" id="v-primary-key-status">Checking env key...</div>
+        <label class="form-label" style="display:flex; align-items:center; gap:0.4rem; margin-top:0.4rem; cursor:pointer;">
+          <input type="checkbox" id="v-primary-no-key" onchange="togglePrimaryKeyField()" style="width:auto; accent-color:var(--accent-cyan);">
+          No API key — keyless endpoint (e.g. local rig / LM Studio)
+        </label>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <button class="btn btn-secondary btn-sm" onclick="testJudgeEndpoint('primary')">🩺 Test Primary Connection</button>
@@ -664,8 +1028,35 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="continue-modal">
+  <div class="modal-content" style="width: 640px; max-width: 95vw;">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+      <div>
+        <div class="section-title" style="font-size: 1.1rem; color: var(--text-main);">⏩ Continue Run</div>
+        <div style="font-size: 0.75rem; color: var(--text-dim); margin-top: 0.2rem;">
+          Resume the selected models &amp; benchmarks under the <strong>same conditions</strong> as before
+          (same provider, endpoint, thinking effort, token caps, temperature, seed).
+          Completed benchmarks are skipped; partial ones finish only the remaining questions.
+          If conditions changed, that benchmark is re-run cleanly instead of mixed.
+        </div>
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="closeContinueModal()">✕</button>
+    </div>
+
+    <div id="continue-plan-box" style="background:rgba(15,23,42,0.9); border:1px solid var(--border-color); border-radius:10px; padding:0.85rem; max-height:46vh; overflow-y:auto; font-size:0.8rem;">
+      <span style="color:var(--text-muted);">Loading plan…</span>
+    </div>
+
+    <div style="display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 0.75rem;">
+      <button class="btn btn-secondary" onclick="closeContinueModal()">Cancel</button>
+      <button class="btn btn-primary" id="continue-go-btn" onclick="launchContinue()" disabled>⏩ Continue Run</button>
+    </div>
+  </div>
+</div>
+
 <script>
   let configData = null;
+  let totalBenchmarkCount = 12; // replaced with the enabled count from /api/config
   let savedModels = [];
   let savedResults = {};
   let runHistory = [];
@@ -724,7 +1115,13 @@
     if (fbLabel) fbLabel.textContent = 'Fallback: ' + fbModel;
     const ind = document.getElementById('verifier-health-indicator');
     if (ind && verifierConfig.primary) {
-      if (verifierConfig.primary.key_found) {
+      const keyEnv = verifierConfig.primary.api_key_env;
+      if (!keyEnv) {
+        // Keyless endpoint (local rig / LM Studio) — not an error.
+        ind.textContent = 'Keyless';
+        ind.style.color = 'var(--accent-green)';
+        ind.style.background = 'rgba(16,185,129,0.15)';
+      } else if (verifierConfig.primary.key_found) {
         ind.textContent = 'Key Found';
         ind.style.color = 'var(--accent-green)';
         ind.style.background = 'rgba(16,185,129,0.15)';
@@ -740,10 +1137,15 @@
     if (verifierConfig) {
       document.getElementById('v-primary-model').value = verifierConfig.primary.model || '';
       document.getElementById('v-primary-base').value = verifierConfig.primary.api_base || '';
-      document.getElementById('v-primary-key-env').value = verifierConfig.primary.api_key_env || 'VERIFIER_API_KEY';
-      document.getElementById('v-primary-key-status').innerHTML = verifierConfig.primary.key_found
-        ? '<span style="color:var(--accent-green)">✓ Value found in Windows environment</span>'
-        : '<span style="color:var(--accent-rose)">✗ Variable not set or empty in environment</span>';
+      const primNoKey = !verifierConfig.primary.api_key_env;
+      document.getElementById('v-primary-no-key').checked = primNoKey;
+      document.getElementById('v-primary-key-env').value = verifierConfig.primary.api_key_env || '';
+      document.getElementById('v-primary-key-env').disabled = primNoKey;
+      document.getElementById('v-primary-key-status').innerHTML = primNoKey
+        ? '<span style="color:var(--accent-cyan)">Keyless — no API key will be sent</span>'
+        : (verifierConfig.primary.key_found
+          ? '<span style="color:var(--accent-green)">✓ Value found in Windows environment</span>'
+          : '<span style="color:var(--accent-rose)">✗ Variable not set or empty in environment</span>');
 
       if (verifierConfig.fallback) {
         document.getElementById('v-fallback-model').value = verifierConfig.fallback.model || '';
@@ -756,11 +1158,36 @@
     }
     const resumeBtn = document.getElementById('v-modal-resume-btn');
     if (resumeBtn) resumeBtn.style.display = isFixing || isPaused ? 'inline-flex' : 'none';
+    // Keep the keyless field's disabled state in sync if the config loaded late.
+    if (verifierConfig && verifierConfig.primary) {
+      togglePrimaryKeyField();
+    }
     document.getElementById('verifier-modal').classList.add('active');
   }
 
   function closeVerifierModal() {
     document.getElementById('verifier-modal').classList.remove('active');
+  }
+
+  // Escape closes any open modal; click on the dark overlay also dismisses.
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-overlay.active').forEach((m) => m.classList.remove('active'));
+    }
+  });
+  document.querySelectorAll('.modal-overlay').forEach((overlay) => {
+    overlay.addEventListener('mousedown', (e) => {
+      if (e.target === overlay) overlay.classList.remove('active');
+    });
+  });
+
+  function togglePrimaryKeyField() {
+    const noKey = document.getElementById('v-primary-no-key').checked;
+    const input = document.getElementById('v-primary-key-env');
+    input.disabled = noKey;
+    document.getElementById('v-primary-key-status').innerHTML = noKey
+      ? '<span style="color:var(--accent-cyan)">Keyless — no API key will be sent</span>'
+      : 'Enter an env var name, or tick "No API key" for keyless endpoints.';
   }
 
   async function testJudgeEndpoint(which) {
@@ -772,7 +1199,10 @@
 
     const model = document.getElementById(`v-${which}-model`).value.trim();
     const apiBase = document.getElementById(`v-${which}-base`).value.trim();
-    const apiKeyEnv = document.getElementById(`v-${which}-key-env`).value.trim();
+    let apiKeyEnv = document.getElementById(`v-${which}-key-env`).value.trim();
+    if (which === 'primary' && document.getElementById('v-primary-no-key').checked) {
+      apiKeyEnv = '';
+    }
 
     try {
       const res = await fetch('/api/verifier/check', {
@@ -781,8 +1211,14 @@
         body: JSON.stringify({ provider: which, model, api_base: apiBase, api_key_env: apiKeyEnv })
       });
       const data = await res.json();
+      const keyStatusEl = document.getElementById(`v-${which}-key-status`);
+      if (keyStatusEl && apiKeyEnv) {
+        keyStatusEl.innerHTML = data.key_found
+          ? `<span style="color:var(--accent-green)">✓ Variable '${escapeHtml(apiKeyEnv)}' found in Windows environment</span>`
+          : `<span style="color:var(--accent-rose)">✗ Variable '${escapeHtml(apiKeyEnv)}' not set or empty in environment</span>`;
+      }
       if (data.ok) {
-        badge.textContent = `Online (${data.latency_ms}ms)`;
+        badge.textContent = `Online (${data.latency_ms ? data.latency_ms.toFixed(0) : ''}ms)`;
         badge.style.color = 'var(--accent-green)';
         badge.style.background = 'rgba(16,185,129,0.15)';
         resDiv.innerHTML = `<span style="color:var(--accent-green)">✓ Success: ${escapeHtml(data.sample_response || 'Model connected.')}</span>`;
@@ -790,11 +1226,11 @@
         badge.textContent = 'Failed';
         badge.style.color = 'var(--accent-rose)';
         badge.style.background = 'rgba(244,63,94,0.15)';
-        resDiv.innerHTML = `<span style="color:var(--accent-rose)">✗ ${escapeHtml(data.status_message || data.error_details || 'Connection error')}</span>`;
+        resDiv.innerHTML = `<span style="color:var(--accent-rose)">✗ ${escapeHtml(data.status_message || data.error || 'Connection error')}</span>`;
       }
     } catch (e) {
       badge.textContent = 'Error';
-      resDiv.innerHTML = `<span style="color:var(--accent-rose)">Failed to contact server: ${e}</span>`;
+      resDiv.innerHTML = `<span style="color:var(--accent-rose)">Failed to contact server: ${escapeHtml(String(e))}</span>`;
     }
   }
 
@@ -835,6 +1271,7 @@
     const primModel = document.getElementById('v-primary-model').value.trim();
     const primBase = document.getElementById('v-primary-base').value.trim();
     const primKeyEnv = document.getElementById('v-primary-key-env').value.trim();
+    const primNoKey = document.getElementById('v-primary-no-key').checked;
     const fbModel = document.getElementById('v-fallback-model').value.trim();
     const fbBase = document.getElementById('v-fallback-base').value.trim();
     const fbKeyEnv = document.getElementById('v-fallback-key-env').value.trim();
@@ -844,19 +1281,23 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          primary_model: primModel || undefined,
-          primary_api_base: primBase || undefined,
-          primary_key_env: primKeyEnv || undefined,
-          fallback_model: fbModel || undefined,
-          fallback_api_base: fbBase || undefined,
-          fallback_key_env: fbKeyEnv || undefined,
+          primary_model: primModel || 'openai/gpt-4o',
+          primary_api_base: primBase,
+          primary_key_env: primNoKey ? '' : (primKeyEnv || 'VERIFIER_API_KEY'),
+          fallback_model: fbModel,
+          fallback_api_base: fbBase,
+          fallback_key_env: fbKeyEnv || 'VERIFIER_API_KEY',
         })
       });
       if (res.ok) {
         await loadVerifierConfig();
         closeVerifierModal();
+      } else {
+        alert('Failed to save verifier settings.');
       }
-    } catch (e) { alert("Failed to save verifier config: " + e); }
+    } catch (e) {
+      alert(`Error saving verifier config: ${e}`);
+    }
   }
 
   async function saveVerifierAndResume() {
@@ -921,7 +1362,10 @@
       resBox.style.display = 'flex';
 
       if (data.ok) {
-        document.getElementById('st-ttft-val').textContent = data.ttft_ms ? `${data.ttft_ms} ms` : (data.total_time_ms ? `${Math.round(data.total_time_ms * 0.4)} ms` : '—');
+        const ttft = (data.ttft_ms !== null && data.ttft_ms !== undefined) ? `${data.ttft_ms} ms` : '—';
+        const ttftTitle = (data.ttft_ms !== null && data.ttft_ms !== undefined) ? '' : 'TTFT not reported (non-streaming / buffered endpoint)';
+        document.getElementById('st-ttft-val').textContent = ttft;
+        document.getElementById('st-ttft-val').title = ttftTitle;
         document.getElementById('st-tps-val').textContent = `${data.tokens_per_second || 0} tok/s`;
         document.getElementById('st-total-val').textContent = `${data.total_time_ms || 0} ms (${data.output_tokens || 0} tok)`;
         document.getElementById('st-output-preview').textContent = data.output_text || '';
@@ -929,7 +1373,7 @@
         document.getElementById('st-ttft-val').textContent = 'ERR';
         document.getElementById('st-tps-val').textContent = '0 tok/s';
         document.getElementById('st-total-val').textContent = 'Failed';
-        document.getElementById('st-output-preview').textContent = `Error: ${data.error_msg || 'Speed test failed.'}`;
+        document.getElementById('st-output-preview').textContent = `Error: ${data.error_msg || data.error || data.message || 'Speed test failed.'}`;
       }
     } catch (e) {
       btn.disabled = false;
@@ -987,6 +1431,8 @@
     try {
       const res = await fetch('/api/config');
       configData = await res.json();
+      const benches = (configData && configData.benchmarks) || {};
+      totalBenchmarkCount = Object.values(benches).filter(b => b && b.enabled).length || 12;
       renderBenchmarks();
     } catch (e) {
       console.error("Failed to load config:", e);
@@ -1076,34 +1522,118 @@
     container.innerHTML = entries.map(([key, b]) => `
       <label class="checkbox-item">
         <input type="checkbox" class="bench-check" value="${key}" ${b.enabled ? 'checked' : ''}>
-        <span>${b.display || b.name} <small style="color:var(--text-dim)">(${b.category})</small></span>
+        <span>${escapeHtml(b.display || b.name)} <small style="color:var(--text-dim)">(${escapeHtml(b.category || 'Other')})</small></span>
       </label>
     `).join('');
   }
 
+  // Saved Models picker state: search text filters the grouped model list.
+  let savedSearchText = '';
+
+  function savedProviderOf(m) {
+    const idPart = String(m.id || '').split('/')[0];
+    if (idPart && idPart !== String(m.id)) return idPart;
+    try {
+      const host = m.api_base ? new URL(m.api_base).hostname : '';
+      if (host) return host;
+    } catch (e) { /* not a URL — fall through */ }
+    return 'other';
+  }
+
+  function savedInFleet(m) {
+    const eff = m.thinking_effort || '';
+    return fleet.some(f => f.id === m.id && (f.thinking_effort || '') === eff);
+  }
+
+  function addAllSavedToFlleet(list) {
+    let added = 0;
+    list.forEach(m => { if (addFromSaved(m.id, true)) added++; });
+    renderFleet();
+    const btn = document.getElementById('saved-add-all-btn');
+    if (btn && added > 0) {
+      const prev = btn.textContent;
+      btn.textContent = `✓ +${added}`;
+      setTimeout(() => { btn.textContent = prev; }, 1200);
+    }
+  }
+
   function renderSavedChips() {
-    const container = document.getElementById('saved-chips');
+    const container = document.getElementById('saved-picker-list');
+    if (!container) return;
+    const countBadge = document.getElementById('saved-count-badge');
+    if (countBadge) countBadge.textContent = savedModels.length;
+    const addAllBtn = document.getElementById('saved-add-all-btn');
+    if (addAllBtn) addAllBtn.onclick = () => addAllSavedToFlleet(savedModels);
     container.innerHTML = '';
     if (savedModels.length === 0) {
-      container.innerHTML = '<span style="font-size:0.75rem; color:var(--text-dim);">No saved models yet.</span>';
+      container.innerHTML = '<div class="sp-empty">No saved models yet. Use “+ Add Model” to register one.</div>';
       return;
     }
-    // Build chips via the DOM (not inline onclick with string interpolation) so
-    // a crafted model id can never inject script.
-    savedModels.forEach(m => {
-      const chip = document.createElement('span');
-      chip.className = 'chip';
-      chip.textContent = m.name;
-      chip.addEventListener('click', () => addFromSaved(m.id));
-      const x = document.createElement('span');
-      x.className = 'chip-x';
-      x.innerHTML = '&times;';
-      x.addEventListener('click', (e) => { e.stopPropagation(); deleteSavedModel(m.id); });
-      chip.appendChild(x);
-      container.appendChild(chip);
+    // Group by provider (id prefix or api_base host), filter by search text.
+    const q = savedSearchText.trim().toLowerCase();
+    const filtered = savedModels.filter(m =>
+      !q || `${m.name} ${m.id} ${savedProviderOf(m)}`.toLowerCase().includes(q));
+    if (filtered.length === 0) {
+      container.innerHTML = '<div class="sp-empty">No models match your search.</div>';
+      return;
+    }
+    const groups = new Map();
+    filtered.forEach(m => {
+      const p = savedProviderOf(m);
+      if (!groups.has(p)) groups.set(p, []);
+      groups.get(p).push(m);
+    });
+    // Build rows via the DOM (never inline onclick with string interpolation)
+    // so a crafted model id can never inject script.
+    Array.from(groups.entries()).sort((x, y) => x[0].localeCompare(y[0])).forEach(([provider, models]) => {
+      const head = document.createElement('div');
+      head.className = 'sp-group-h';
+      const label = document.createElement('span');
+      label.textContent = `${provider} · ${models.length}`;
+      const gAdd = document.createElement('button');
+      gAdd.type = 'button'; gAdd.className = 'sp-group-add'; gAdd.textContent = '+ all';
+      gAdd.addEventListener('click', () => addAllSavedToFlleet(models));
+      head.appendChild(label); head.appendChild(gAdd);
+      container.appendChild(head);
+      models.forEach(m => {
+        const inFleet = savedInFleet(m);
+        const row = document.createElement('div');
+        row.className = 'sp-row' + (inFleet ? ' in-fleet' : '');
+        row.title = inFleet ? 'Already in the fleet' : `Add ${m.name} to the Test Fleet`;
+        const dot = document.createElement('span'); dot.className = 'sp-dot';
+        const main = document.createElement('div'); main.className = 'sp-main';
+        const nm = document.createElement('div'); nm.className = 'sp-name'; nm.textContent = m.name;
+        const idv = document.createElement('div'); idv.className = 'sp-id'; idv.textContent = m.id + (m.max_tokens ? ` · ${m.max_tokens} tok` : '');
+        main.appendChild(nm); main.appendChild(idv);
+        const badges = document.createElement('div'); badges.className = 'sp-badges';
+        if (m.thinking_effort) { const b = document.createElement('span'); b.className = 'sp-badge effort'; b.textContent = m.thinking_effort.toUpperCase(); badges.appendChild(b); }
+        if (m.quantization) { const b = document.createElement('span'); b.className = 'sp-badge'; b.textContent = m.quantization; badges.appendChild(b); }
+        if (m.flash_attention) { const b = document.createElement('span'); b.className = 'sp-badge fa-on'; b.textContent = '⚡FA'; badges.appendChild(b); }
+        row.appendChild(dot); row.appendChild(main); row.appendChild(badges);
+        if (inFleet) {
+          const ok = document.createElement('span'); ok.className = 'sp-infleet'; ok.textContent = '✓';
+          row.appendChild(ok);
+        } else {
+          row.addEventListener('click', () => { addFromSaved(m.id); renderSavedChips(); });
+          const x = document.createElement('button'); x.type = 'button'; x.className = 'sp-x'; x.innerHTML = '&times;';
+          x.title = 'Delete this saved model';
+          x.addEventListener('click', (e) => { e.stopPropagation(); deleteSavedModel(m.id); });
+          row.appendChild(x);
+        }
+        container.appendChild(row);
+      });
     });
   }
 
+
+  const spSearchInput = document.getElementById('saved-search-input');
+  if (spSearchInput) {
+    let spDebounce = null;
+    spSearchInput.addEventListener('input', () => {
+      clearTimeout(spDebounce);
+      spDebounce = setTimeout(() => { savedSearchText = spSearchInput.value; renderSavedChips(); }, 120);
+    });
+  }
   // The same model id may appear multiple times with different thinking
   // efforts. Duplicates are exact id+effort matches. Display names must stay
   // unique because backend results are keyed by model name.
@@ -1149,6 +1679,7 @@
     const container = document.getElementById('fleet-list');
     if (fleet.length === 0) {
       container.innerHTML = '<div style="font-size: 0.8rem; color: var(--text-dim); padding: 0.5rem;">No models in fleet. Add one above.</div>';
+      renderSavedChips();
       return;
     }
     container.innerHTML = fleet.map((m, i) => {
@@ -1176,22 +1707,25 @@
       </div>
     `;
     }).join('');
+    renderSavedChips();
   }
 
-  function addFromSaved(id) {
+  function addFromSaved(id, quiet) {
     const m = savedModels.find(s => s.id === id);
-    if (!m) return;
-    addToFleet({
+    if (!m) return false;
+    const added = addToFleet({
       id: m.id,
       name: m.name,
       thinking_effort: m.thinking_effort || '',
+      max_tokens: m.max_tokens || null,
       api_base: m.api_base || '',
       api_key_env: m.api_key_env || '',
       quantization: m.quantization || '',
       kv_quant: m.kv_quant || '',
       flash_attention: m.flash_attention != null ? m.flash_attention : null,
     });
-    renderFleet();
+    if (!quiet) renderFleet();
+    return added;
   }
 
   function removeFromFleet(idx) {
@@ -1288,27 +1822,8 @@
 
   async function startRun() {
     if (fleet.length === 0) { alert("Add at least one model to the fleet."); return; }
-    const selectedBench = Array.from(document.querySelectorAll('.bench-check:checked')).map(cb => cb.value);
-    if (selectedBench.length === 0) { alert("Select at least one benchmark."); return; }
-
-    const payload = {
-      models: fleet.map(m => ({
-        id: m.id, name: m.name,
-        thinking_effort: m.thinking_effort || null,
-        quantization: m.quantization || null,
-        kv_quant: m.kv_quant || null,
-        flash_attention: m.flash_attention != null ? m.flash_attention : null,
-        api_base: m.api_base || null,
-        api_key_env: m.api_key_env || null,
-      })),
-      benchmarks: selectedBench,
-      settings: {
-        num_samples: parseInt(document.getElementById('num-samples-input').value) || 50,
-        max_concurrency: parseInt(document.getElementById('concurrency-input').value) || 4,
-        max_concurrent_models: parseInt(document.getElementById('parallel-models-input').value) || 4,
-        allow_unsafe_code_execution: document.getElementById('unsafe-code-checkbox').checked,
-      }
-    };
+    const payload = _buildRunPayload();
+    if (payload.benchmarks.length === 0) { alert("Select at least one benchmark."); return; }
 
     const startBtn = document.getElementById('start-btn');
     startBtn.disabled = true;
@@ -1326,10 +1841,109 @@
     startBtn.disabled = false;
   }
 
+  function _buildRunPayload() {
+    const selectedBench = Array.from(document.querySelectorAll('.bench-check:checked')).map(cb => cb.value);
+    return {
+      models: fleet.map(m => ({
+        id: m.id, name: m.name,
+        thinking_effort: m.thinking_effort || null,
+        quantization: m.quantization || null,
+        kv_quant: m.kv_quant || null,
+        flash_attention: m.flash_attention != null ? m.flash_attention : null,
+        max_tokens: m.max_tokens || null,
+        api_base: m.api_base || null,
+        api_key_env: m.api_key_env || null,
+      })),
+      benchmarks: selectedBench,
+      settings: {
+        num_samples: parseInt(document.getElementById('num-samples-input').value) || 50,
+        max_concurrency: parseInt(document.getElementById('concurrency-input').value) || 4,
+        max_concurrent_models: parseInt(document.getElementById('parallel-models-input').value) || 4,
+        allow_unsafe_code_execution: document.getElementById('unsafe-code-checkbox').checked,
+      }
+    };
+  }
+
+  function _escHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  async function showContinuePlan() {
+    if (fleet.length === 0) { alert("Add at least one model to the fleet."); return; }
+    const payload = _buildRunPayload();
+    if (payload.benchmarks.length === 0) { alert("Select at least one benchmark."); return; }
+
+    document.getElementById('continue-modal').classList.add('active');
+    const box = document.getElementById('continue-plan-box');
+    const goBtn = document.getElementById('continue-go-btn');
+    goBtn.disabled = true;
+    box.innerHTML = '<span style="color:var(--text-muted);">Computing continue plan…</span>';
+
+    try {
+      const res = await fetch('/api/continue-plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const data = await res.json();
+      if (!res.ok) { box.innerHTML = '<span style="color:#f87171;">' + _escHtml(data.error || 'Failed to compute plan.') + '</span>'; return; }
+
+      const icons = { skip_complete: '✅', resume_partial: '⏩', rerun_condition_drift: '🔄', run_new: '🆕' };
+      const labels = { skip_complete: 'Skip (already complete)', resume_partial: 'Resume remaining', rerun_condition_drift: 'Re-run (conditions changed)', run_new: 'Run fresh' };
+      const colors = { skip_complete: 'var(--accent-green)', resume_partial: 'var(--accent-cyan)', rerun_condition_drift: 'var(--accent-amber)', run_new: 'var(--text-main)' };
+      let html = '';
+      const order = ['resume_partial', 'rerun_condition_drift', 'run_new', 'skip_complete'];
+      for (const action of order) {
+        const group = (data.plans || []).filter(pl => pl.action === action);
+        if (!group.length) continue;
+        html += '<div style="margin-bottom:0.6rem;"><div style="font-weight:700; color:' + colors[action] + '; margin-bottom:0.3rem;">' + icons[action] + ' ' + labels[action] + ' — ' + group.length + '</div>';
+        for (const pl of group) {
+          const prog = pl.total ? (pl.done + '/' + pl.total) : '—';
+          html += '<div style="display:flex; justify-content:space-between; gap:0.5rem; padding:0.15rem 0; border-bottom:1px solid rgba(255,255,255,0.04);">'
+            + '<span>' + _escHtml(pl.model) + ' :: <strong>' + _escHtml(pl.benchmark) + '</strong></span>'
+            + '<span style="color:var(--text-dim); white-space:nowrap;">[' + _escHtml(prog) + '] ' + _escHtml(pl.reason) + '</span></div>';
+        }
+        html += '</div>';
+      }
+      if (!html) html = '<span style="color:var(--text-muted);">Nothing selected.</span>';
+      const s = data.summary || {};
+      html += '<div style="margin-top:0.5rem; color:var(--text-dim); font-size:0.75rem;">Totals: '
+        + Object.entries(s).map(([k, v]) => _escHtml(k) + '=' + v).join(', ') + '</div>';
+      box.innerHTML = html;
+      goBtn.disabled = !data.has_work;
+      if (!data.has_work) {
+        box.innerHTML += '<div style="margin-top:0.6rem; color:var(--accent-green); font-weight:700;">Everything is already complete — nothing to run.</div>';
+      }
+    } catch (e) {
+      box.innerHTML = '<span style="color:#f87171;">Failed to contact the server. Is it running?</span>';
+      console.error(e);
+    }
+  }
+
+  function closeContinueModal() { document.getElementById('continue-modal').classList.remove('active'); }
+
+  async function launchContinue() {
+    const payload = _buildRunPayload();
+    payload.mode = 'continue';
+    const goBtn = document.getElementById('continue-go-btn');
+    goBtn.disabled = true;
+    try {
+      const res = await fetch('/api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (res.ok) {
+        closeContinueModal();
+        document.getElementById('start-btn').style.display = 'none';
+        document.getElementById('continue-btn').style.display = 'none';
+        document.getElementById('stop-btn').style.display = 'inline-flex';
+        isRunning = true;
+      } else {
+        const err = await res.json();
+        alert(err.error || "Failed to start continue run.");
+        goBtn.disabled = false;
+      }
+    } catch (e) { alert("Failed to contact the server. Is it running?"); console.error(e); goBtn.disabled = false; }
+  }
+
   async function stopRun() {
     // Instant client-side reset — the backend cancels queued work immediately
     // and discards in-flight requests; SSE will reconcile shortly after.
     document.getElementById('start-btn').style.display = 'inline-flex';
+    document.getElementById('continue-btn').style.display = 'inline-flex';
     document.getElementById('stop-btn').style.display = 'none';
     isRunning = false;
     try {
@@ -1338,20 +1952,33 @@
   }
 
   async function generateReports() {
+    const btn = document.querySelector('button[onclick="generateReports()"]');
+    const original = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Generating…'; }
     try {
       const res = await fetch('/api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       const data = await res.json();
       if (res.ok) alert("Reports generated successfully!");
       else alert(data.error || "Error generating reports.");
     } catch (e) { alert("Failed to contact the server. Is it running?"); console.error(e); }
+    if (btn) { btn.disabled = false; btn.textContent = original; }
   }
 
+  let eventSource = null;
+
   function initStream() {
-    const es = new EventSource('/api/events');
-    es.onmessage = (event) => {
+    if (eventSource) {
+      eventSource.close();
+    }
+    eventSource = new EventSource('/api/events');
+    eventSource.onmessage = (event) => {
       try { updateDashboard(JSON.parse(event.data)); } catch (err) { console.error("SSE parse error:", err); }
     };
-    es.onerror = () => {};
+    eventSource.onerror = () => {
+      console.warn("SSE connection lost. Reconnecting in 3s...");
+      eventSource.close();
+      setTimeout(initStream, 3000);
+    };
   }
 
   function updateDashboard(status) {
@@ -1366,6 +1993,7 @@
     lastIsRunning = status.is_running;
     isRunning = status.is_running;
     document.getElementById('start-btn').style.display = isRunning ? 'none' : 'inline-flex';
+    document.getElementById('continue-btn').style.display = isRunning ? 'none' : 'inline-flex';
     document.getElementById('stop-btn').style.display = isRunning ? 'inline-flex' : 'none';
 
     isPaused = !!status.is_paused;
@@ -1440,9 +2068,20 @@
 
     renderModelCards(states);
     renderLeaderboard(states);
+
+    // Auto-refresh Visualizer tab in real-time as responses evaluate
+    if (activeViewTab === 'visualizer') {
+      loadVisualizerQuestions(false);
+    }
+    // Feed Compute Forge
+    if (typeof updateForgeFromStatus === 'function') {
+      try { updateForgeFromStatus(status, states); } catch(e) { console.error('forge status err', e); }
+    }
   }
 
   function escapeHtml(str) { return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+  function escapeJs(str) { return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"').replace(/\n/g, '\\n'); }
 
   function renderModelCards(states) {
     const grid = document.getElementById('live-cards-grid');
@@ -1466,7 +2105,7 @@
         <div><div class="model-name">${escapeHtml(name)}</div><div class="model-id">${escapeHtml(id)}</div></div>
         <div style="display:flex; align-items:center; gap:0.5rem;">
           <div class="status-badge">Idle</div>
-          <button class="btn btn-secondary btn-sm" onclick="openInspector('${escapeHtml(name)}')">Inspect</button>
+          <button class="btn btn-secondary btn-sm" onclick="openVisualizerFor('${escapeJs(name)}')">🎯 Inspect</button>
         </div>
       </div>
       <div class="card-top-section">
@@ -1483,7 +2122,7 @@
       </div>
       <div class="card-metrics">
         <div class="metric-item"><div class="metric-val scored-val">0/0</div><div class="metric-lbl">Scored</div></div>
-        <div class="metric-item"><div class="metric-val tps-val" style="color:var(--accent-cyan)">—</div><div class="metric-lbl">Tokens/s</div></div>
+        <div class="metric-item"><div class="metric-val tps-val" style="color:var(--accent-cyan)" title="Smoothed tokens/s (EWMA over recent questions)">—</div><div class="metric-lbl">Tokens/s</div></div>
         <div class="metric-item"><canvas class="sparkline-canvas" width="90" height="24"></canvas><div class="metric-lbl">Speed</div></div>
       </div>
       <div class="output-box">Awaiting response...</div>
@@ -1505,11 +2144,11 @@
     const circumference = 201;
     card.querySelector('.gauge-fill').style.strokeDashoffset = circumference - (accFloat / 100 * circumference);
     card.querySelector('.gauge-text').innerText = accStr;
+    const statusKey = String(st.status || '').toLowerCase();
+    const isTerminal = st.is_finished || st.is_failed || statusKey === 'completed' || statusKey === 'stopped' || statusKey === 'failed';
     const isActivelyProcessing = !isTerminal && (st.in_flight > 0 || (st.active_question_id !== null && st.active_question_id !== undefined));
     const activeQText = isActivelyProcessing ? ` <span style="color:var(--accent-cyan); font-weight:700;">(⏳ Q#${(st.active_question_id || 0) + 1})</span>` : '';
     card.querySelector('.bench-label').innerHTML = escapeHtml(st.current_benchmark_display || st.current_benchmark || 'Benchmarking') + activeQText;
-    const statusKey = String(st.status || '').toLowerCase();
-    const isTerminal = st.is_finished || st.is_failed || statusKey === 'completed' || statusKey === 'stopped' || statusKey === 'failed';
     card.querySelector('.q-counter').innerText = `${st.q_index}/${st.q_total} (${pct.toFixed(0)}%)`;
     card.querySelector('.progress-bar-fill').style.width = `${isTerminal ? 100 : pct}%`;
     const failedHtml = st.failed > 0
@@ -1561,6 +2200,7 @@
     const rect = canvas.getBoundingClientRect();
     canvas.width = rect.width; canvas.height = rect.height;
     const w = canvas.width, h = canvas.height;
+    if (w === 0 || h === 0) return;
     ctx.clearRect(0, 0, w, h);
     if (throughputHistory.length < 2) return;
     const rates = [];
@@ -1600,7 +2240,7 @@
       const score = (typeof summary.overall_score === 'number') ? summary.overall_score : null;
       const isOutdated = !!(mdata && (mdata.outdated || (mdata.metadata && mdata.metadata.outdated)));
       const completedCount = typeof summary.completed_benchmarks === 'number' ? summary.completed_benchmarks : (summary.completed || 0);
-      const totalExpected = typeof summary.total_benchmarks === 'number' ? summary.total_benchmarks : 12;
+      const totalExpected = typeof summary.total_benchmarks === 'number' ? summary.total_benchmarks : totalBenchmarkCount;
       const isComplete = (completedCount >= totalExpected && totalExpected > 0);
       const scoredText = isComplete ? `${totalExpected}/${totalExpected} Completed` : `${completedCount}/${totalExpected} Benches (Partial)`;
 
@@ -1640,7 +2280,7 @@
         outdated: false,
         is_complete: isComplete,
         completed_benchmarks: Object.keys(st.benchmark_scores || {}).length,
-        total_benchmarks: 12,
+        total_benchmarks: totalBenchmarkCount,
         accuracy: st.accuracy,
         scored: st.scored != null ? `${st.scored}/${st.q_total}` : '0/0',
         q_total: st.q_total,
@@ -1745,11 +2385,11 @@
       // Status badge
       let badgeHtml = '';
       if (st.outdated) {
-        const partialNote = !st.is_complete ? ` (${st.completed_benchmarks}/${st.total_benchmarks || 12} Benches)` : '';
+        const partialNote = !st.is_complete ? ` (${st.completed_benchmarks}/${st.total_benchmarks || totalBenchmarkCount} Benches)` : '';
         badgeHtml = `<span class="status-badge" style="background:rgba(239,68,68,0.15); color:var(--accent-rose); border:1px solid rgba(239,68,68,0.3);" title="Run was performed before engine v2 update${partialNote}">⚠️ Outdated${partialNote}</span>`;
       } else if (!st.is_live) {
         if (!st.is_complete) {
-          badgeHtml = `<span class="status-badge" style="background:rgba(234,179,8,0.15); color:var(--accent-amber); border:1px solid rgba(234,179,8,0.3);" title="Partial run: only ${st.completed_benchmarks}/${st.total_benchmarks || 12} benchmarks completed">⚠️ Partial (${st.completed_benchmarks}/${st.total_benchmarks || 12})</span>`;
+          badgeHtml = `<span class="status-badge" style="background:rgba(234,179,8,0.15); color:var(--accent-amber); border:1px solid rgba(234,179,8,0.3);" title="Partial run: only ${st.completed_benchmarks}/${st.total_benchmarks || totalBenchmarkCount} benchmarks completed">⚠️ Partial (${st.completed_benchmarks}/${st.total_benchmarks || totalBenchmarkCount})</span>`;
         } else {
           badgeHtml = '<span class="status-badge saved">🏛️ Complete</span>';
         }
@@ -1757,16 +2397,16 @@
         badgeHtml = '<span class="status-badge failed">❌ Failed</span>';
       } else if (st.is_finished) {
         if (!st.is_complete) {
-          badgeHtml = `<span class="status-badge" style="background:rgba(234,179,8,0.15); color:var(--accent-amber); border:1px solid rgba(234,179,8,0.3);" title="Partial run: only ${st.completed_benchmarks}/${st.total_benchmarks || 12} benchmarks completed">⚠️ Partial (${st.completed_benchmarks}/${st.total_benchmarks || 12})</span>`;
+          badgeHtml = `<span class="status-badge" style="background:rgba(234,179,8,0.15); color:var(--accent-amber); border:1px solid rgba(234,179,8,0.3);" title="Partial run: only ${st.completed_benchmarks}/${st.total_benchmarks || totalBenchmarkCount} benchmarks completed">⚠️ Partial (${st.completed_benchmarks}/${st.total_benchmarks || totalBenchmarkCount})</span>`;
         } else {
-          badgeHtml = '<span class="status-badge finished">✅ Complete (12/12)</span>';
+          badgeHtml = `<span class="status-badge finished" title="All ${st.total_benchmarks || totalBenchmarkCount} enabled benchmarks completed">✅ Complete (${st.total_benchmarks || totalBenchmarkCount}/${st.total_benchmarks || totalBenchmarkCount})</span>`;
         }
       } else {
         badgeHtml = '<span class="status-badge live">⚡ LIVE</span>';
       }
 
       const thinkingBadge = st.thinking_effort
-        ? `<span style="font-size:0.7rem; opacity:0.75; background:rgba(99,102,241,0.2); color:var(--accent-primary); padding:0.1rem 0.35rem; border-radius:4px; margin-left:0.35rem;" title="Thinking effort: ${st.thinking_effort}">🧠 ${st.thinking_effort}</span>`
+        ? `<span style="font-size:0.7rem; opacity:0.75; background:rgba(99,102,241,0.2); color:var(--accent-primary); padding:0.1rem 0.35rem; border-radius:4px; margin-left:0.35rem;" title="Thinking effort: ${escapeHtml(st.thinking_effort)}">🧠 ${escapeHtml(st.thinking_effort)}</span>`
         : '';
 
       let metaBadges = '';
@@ -1797,7 +2437,7 @@
         </td>
         <td>${st.scored}</td>
         <td>${(st.total_tokens || 0).toLocaleString()}</td>
-        <td>${st.avg_tps ? st.avg_tps + '/s' : '—'}</td>
+        <td title="Smoothed tokens/s (EWMA over recent questions)">${st.avg_tps ? st.avg_tps + '/s' : '—'}</td>
         <td>${badgeHtml}</td>`;
 
       tbody.appendChild(row);
@@ -1831,12 +2471,289 @@
     }
   }
 
+  /* =========================================================================
+     EMBEDDED VISUALIZER LOGIC (SAME TAB / PESTAÑA WITH REAL-TIME UPDATES)
+     ========================================================================= */
+  let activeViewTab = 'dashboard';
+  let visQuestions = [];
+  let visFilteredQuestions = [];
+  let visFilter = 'all';
+  let visSelectedIndex = 0;
+  let visIsStacked = false;
+
+  function switchViewTab(tab) {
+    activeViewTab = tab;
+    const dashBtn = document.getElementById('tab-btn-dashboard');
+    const visBtn = document.getElementById('tab-btn-visualizer');
+    const computeBtn = document.getElementById('tab-btn-compute');
+    const dashView = document.getElementById('dashboard-view');
+    const visView = document.getElementById('visualizer-view');
+    const computeView = document.getElementById('compute-view');
+    [dashBtn, visBtn, computeBtn].forEach(b=>b&&b.classList.remove('active'));
+    [dashView, visView, computeView].forEach(v=>v&&(v.style.display='none'));
+    if (tab === 'dashboard') {
+      dashBtn.classList.add('active');
+      dashView.style.display = 'flex';
+    } else if (tab === 'visualizer') {
+      visBtn.classList.add('active');
+      visView.style.display = 'flex';
+      loadVisualizerModels();
+    } else if (tab === 'compute') {
+      computeBtn.classList.add('active');
+      computeView.style.display = 'flex';
+      // trigger forge resize + ensure animation running
+      requestAnimationFrame(()=>{ forgeResize(); forgeEnsureRunning(); });
+    }
+  }
+
+  async function loadVisualizerModels(preserveSelection = true) {
+    const sel = document.getElementById('vis-model-select');
+    const prev = sel ? sel.value : '';
+    try {
+      // 1. Fetch live models from active status
+      let liveModelNames = [];
+      try {
+        const resStatus = await fetch('/api/status');
+        if (resStatus.ok) {
+          const statusData = await resStatus.json();
+          liveModelNames = Object.keys(statusData.models || {});
+        }
+      } catch (e) {}
+
+      // 2. Fetch saved models from results
+      let savedModelNames = [];
+      try {
+        const resResults = await fetch('/api/results');
+        if (resResults.ok) {
+          const data = await resResults.json();
+          const modelsMap = (data && data.models) ? data.models : {};
+          savedModelNames = Object.keys(modelsMap);
+        }
+      } catch (e) {}
+
+      const allModelNames = Array.from(new Set([...liveModelNames, ...savedModelNames]));
+
+      if (allModelNames.length === 0) {
+        if (sel) sel.innerHTML = '<option value="">No evaluated models found</option>';
+        return;
+      }
+
+      if (sel) {
+        sel.innerHTML = allModelNames.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+        if (preserveSelection && prev && allModelNames.includes(prev)) {
+          sel.value = prev;
+        } else if (allModelNames.length > 0) {
+          sel.value = allModelNames[0];
+        }
+      }
+      await loadVisualizerQuestions();
+    } catch (e) {
+      console.error("Failed to load models for visualizer:", e);
+    }
+  }
+
+  async function loadVisualizerQuestions(isManual = false) {
+    const sel = document.getElementById('vis-model-select');
+    const model = sel ? sel.value : '';
+    if (!model) return;
+
+    try {
+      const res = await fetch(`/api/model-questions?model=${encodeURIComponent(model)}`);
+      const data = await res.json();
+      visQuestions = data.questions || [];
+
+      // Populate unique benchmark dropdown
+      const benches = Array.from(new Set(visQuestions.map(q => q.benchmark).filter(Boolean)));
+      const benchSel = document.getElementById('vis-bench-select');
+      if (benchSel) {
+        const currentBench = benchSel.value;
+        benchSel.innerHTML = '<option value="">All Benchmarks</option>' + benches.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+        if (currentBench && benches.includes(currentBench)) {
+          benchSel.value = currentBench;
+        }
+      }
+
+      filterAndRenderVisualizer();
+    } catch (e) {
+      const listEl = document.getElementById('vis-question-list');
+      if (listEl) listEl.innerHTML = `<div class="empty-state" style="color:var(--accent-rose); padding:1.5rem;">Failed to load questions: ${escapeHtml(String(e))}</div>`;
+    }
+  }
+
+  function setVisualizerFilter(filter) {
+    visFilter = filter;
+    document.querySelectorAll('#visualizer-view .filter-pills .filter-pill').forEach(p => p.classList.remove('active'));
+    const btn = document.getElementById(`vis-filter-${filter}`);
+    if (btn) btn.classList.add('active');
+    filterAndRenderVisualizer();
+  }
+
+  function filterAndRenderVisualizer() {
+    const benchSel = document.getElementById('vis-bench-select');
+    const bench = benchSel ? benchSel.value : '';
+    const searchEl = document.getElementById('vis-search-box');
+    const query = (searchEl ? searchEl.value : '').toLowerCase().trim();
+
+    visFilteredQuestions = visQuestions.filter(q => {
+      if (bench && q.benchmark !== bench) return false;
+      if (visFilter === 'pass' && q.score < 1.0) return false;
+      if (visFilter === 'fail' && (q.score >= 1.0 || q.status === 'eval_error')) return false;
+      if (visFilter === 'err' && q.status !== 'eval_error') return false;
+      if (query) {
+        const text = ((q.prompt || '') + ' ' + (q.response_text || q.response || '') + ' ' + (q.judge_response || '') + ' ' + (q.expected_answer || '')).toLowerCase();
+        if (!text.includes(query)) return false;
+      }
+      return true;
+    });
+
+    const badge = document.getElementById('vis-question-count-badge');
+    if (badge) badge.textContent = `${visFilteredQuestions.length} items`;
+    renderVisualizerSidebar();
+
+    if (visFilteredQuestions.length > 0) {
+      if (visSelectedIndex >= visFilteredQuestions.length) visSelectedIndex = 0;
+      selectVisualizerQuestion(visSelectedIndex);
+    } else {
+      const panel = document.getElementById('vis-main-panel');
+      if (panel) panel.innerHTML = '<div class="empty-state">No matching evaluated questions for current filters.</div>';
+    }
+  }
+
+  function renderVisualizerSidebar() {
+    const list = document.getElementById('vis-question-list');
+    if (!list) return;
+    if (visFilteredQuestions.length === 0) {
+      list.innerHTML = '<div class="empty-state" style="padding:2rem 1rem">No questions match filter</div>';
+      return;
+    }
+
+    list.innerHTML = visFilteredQuestions.map((q, idx) => {
+      const isPass = q.score >= 1.0;
+      let badgeClass = isPass ? 'pass' : 'fail';
+      let badgeText = isPass ? `1.0 PASS` : `${q.score} FAIL`;
+      if (q.status === 'eval_error') { badgeClass = 'eval_error'; badgeText = '0.0 ERR'; }
+
+      const activeClass = idx === visSelectedIndex ? 'active' : '';
+      return `
+        <div class="vis-q-item ${activeClass}" onclick="selectVisualizerQuestion(${idx})">
+          <div class="vis-q-top">
+            <span class="vis-q-title">Q#${escapeHtml(String(q.index != null ? q.index : (q.question_id ?? '')))} ${q.benchmark ? '[' + escapeHtml(q.benchmark) + ']' : ''}</span>
+            <span class="score-badge ${badgeClass}">${escapeHtml(badgeText)}</span>
+          </div>
+          <div class="vis-q-snippet">${escapeHtml(q.prompt || 'No prompt text')}</div>
+        </div>`;
+    }).join('');
+  }
+
+  function selectVisualizerQuestion(idx) {
+    visSelectedIndex = idx;
+    renderVisualizerSidebar();
+
+    const q = visFilteredQuestions[idx];
+    if (!q) return;
+
+    const main = document.getElementById('vis-main-panel');
+    if (!main) return;
+    const isPass = q.score >= 1.0;
+    const scoreColor = isPass ? 'var(--accent-green)' : (q.status === 'eval_error' ? 'var(--accent-amber)' : 'var(--accent-rose)');
+    const pointsBadge = `<span class="score-badge ${isPass ? 'pass' : 'fail'}" style="font-size:0.88rem; padding:0.35rem 0.85rem; border-radius:10px;">🌟 Points Earned: ${escapeHtml(String(q.score))} / 1.0</span>`;
+
+    main.innerHTML = `
+      <div class="vis-card">
+        <div class="vis-card-title">
+          <span>🎯 Question #${escapeHtml(String(q.index != null ? q.index : (q.question_id ?? '')))} ${q.benchmark ? '— ' + escapeHtml(q.benchmark) : ''}</span>
+          ${pointsBadge}
+        </div>
+        <div class="vis-meta-strip">
+          <div class="vis-meta-item"><span class="vis-meta-label">Status:</span> <span class="vis-meta-val" style="color:${scoreColor}">${escapeHtml(String(q.status ?? ''))}</span></div>
+          <div class="vis-meta-item"><span class="vis-meta-label">Tokens:</span> <span class="vis-meta-val">${(q.total_tokens || 0).toLocaleString()} (in:${q.input_tokens || 0}, out:${q.output_tokens || 0})</span></div>
+          <div class="vis-meta-item"><span class="vis-meta-label">Speed:</span> <span class="vis-meta-val">${q.tps ? q.tps + ' tps' : '—'}</span></div>
+          <div class="vis-meta-item"><span class="vis-meta-label">Time:</span> <span class="vis-meta-val">${q.time_ms ? q.time_ms.toFixed(0) + ' ms' : '—'}</span></div>
+          ${q.cost_usd ? `<div class="vis-meta-item"><span class="vis-meta-label">Cost:</span> <span class="vis-meta-val">$${q.cost_usd.toFixed(6)}</span></div>` : ''}
+          ${q.is_truncated ? `<div class="vis-meta-item"><span class="vis-meta-val" style="color:#a855f7">✂️ Truncated (${escapeHtml(String(q.finish_reason || 'length'))})</span></div>` : ''}
+        </div>
+      </div>
+
+      <div class="vis-view-grid ${visIsStacked ? 'stacked' : ''}">
+        <div class="vis-card">
+          <div class="vis-card-title">
+            <span>📝 Prompt &amp; Problem Statement</span>
+            <button class="btn btn-secondary btn-sm" onclick="copySnippet('vis-prompt-code')">Copy</button>
+          </div>
+          <div class="vis-code-box" id="vis-prompt-code">${escapeHtml(q.prompt || 'No prompt recorded')}</div>
+        </div>
+
+        <div class="vis-card">
+          <div class="vis-card-title">
+            <span>🤖 AI Model Response</span>
+            <button class="btn btn-secondary btn-sm" onclick="copySnippet('vis-response-code')">Copy</button>
+          </div>
+          <div class="vis-code-box" id="vis-response-code" style="border-color:${isPass ? 'rgba(16, 185, 129, 0.35)' : 'rgba(244, 63, 94, 0.35)'}">${escapeHtml(q.response_text || q.response || 'No response recorded')}</div>
+        </div>
+      </div>
+
+      <div class="vis-card">
+        <div class="vis-card-title">
+          <span>⚖️ Judge Response &amp; Deterministic Verification Output</span>
+        </div>
+        <div class="vis-compare-row">
+          <div class="vis-compare-box target">
+            <span style="font-weight:700; color:var(--accent-green); font-size:0.75rem; text-transform:uppercase;">🎯 Expected Target Answer / Test Suite:</span>
+            <div>${escapeHtml(q.expected_answer || 'N/A (Evaluated via unit assertions)')}</div>
+          </div>
+          <div class="vis-compare-box extracted">
+            <span style="font-weight:700; color:var(--accent-cyan); font-size:0.75rem; text-transform:uppercase;">🔍 Extracted Answer from Response:</span>
+            <div>${escapeHtml(q.extracted_answer || 'N/A')}</div>
+          </div>
+        </div>
+        <div class="vis-code-box" style="margin-top:0.6rem; color:#cbd5e1; background:rgba(15,23,42,0.9); border:1px solid var(--border-glow);">
+          <strong>Judge Output / Log:</strong>\n${escapeHtml(q.judge_response || `Evaluated score: ${q.score}`)}
+          ${q.error_msg ? `\n\n❌ Error Details: ${escapeHtml(q.error_msg)}` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  function toggleVisualizerLayout() {
+    visIsStacked = !visIsStacked;
+    const btn = document.getElementById('vis-layout-btn');
+    if (btn) btn.textContent = visIsStacked ? '🥞 Side-by-Side View' : '🥞 Stacked View';
+    if (visFilteredQuestions.length > 0) selectVisualizerQuestion(visSelectedIndex);
+  }
+
+  function copySnippet(elemId) {
+    const el = document.getElementById(elemId);
+    if (el) navigator.clipboard.writeText(el.textContent);
+  }
+
+  function openVisualizerFor(modelName, benchName, questionIndex = null) {
+    switchViewTab('visualizer');
+    setTimeout(async () => {
+      const sel = document.getElementById('vis-model-select');
+      if (sel) {
+        sel.value = modelName;
+        await loadVisualizerQuestions();
+        if (benchName) {
+          const benchSel = document.getElementById('vis-bench-select');
+          if (benchSel) {
+            benchSel.value = benchName;
+            filterAndRenderVisualizer();
+          }
+        }
+        if (questionIndex != null) {
+          const match = visFilteredQuestions.findIndex(q => (q.index === questionIndex || q.question_id === questionIndex));
+          if (match !== -1) selectVisualizerQuestion(match);
+        }
+      }
+    }, 50);
+  }
+
   async function openInspector(modelName, benchName) {
     const modal = document.getElementById('inspector-modal');
     const title = document.getElementById('inspector-title');
     const body = document.getElementById('inspector-body');
     modal.style.display = 'flex';
-    title.innerHTML = `Question Inspector — ${escapeHtml(modelName)} ${benchName ? '(' + escapeHtml(benchName) + ')' : ''} <a href="/visualizer.html?model=${encodeURIComponent(modelName)}${benchName ? '&benchmark=' + encodeURIComponent(benchName) : ''}" target="_blank" class="btn btn-primary btn-sm" style="text-decoration:none; margin-left:0.75rem;">Open Full Visualizer ↗</a>`;
+    title.innerHTML = `Question Inspector — ${escapeHtml(modelName)} ${benchName ? '(' + escapeHtml(benchName) + ')' : ''} <button class="btn btn-primary btn-sm" style="margin-left:0.75rem;" onclick="closeInspector(); openVisualizerFor('${escapeJs(modelName)}', '${escapeJs(benchName || '')}')">Open in Visualizer Tab 🎯</button>`;
     body.innerHTML = '<div style="color:var(--text-dim); padding:1rem;">Loading question details...</div>';
 
     try {
@@ -1859,7 +2776,7 @@
               <div style="display:flex; gap:0.5rem; align-items:center;">
                 ${statusBadge}
                 <span style="font-weight:700; color:${isPass ? 'var(--accent-green)' : 'var(--accent-rose)'}; background:rgba(255,255,255,0.05); padding:0.2rem 0.5rem; border-radius:6px;">🌟 Points: ${q.score} / 1.0</span>
-                <a href="/visualizer.html?model=${encodeURIComponent(modelName)}&benchmark=${encodeURIComponent(q.benchmark || '')}&q=${q.index}" target="_blank" class="btn btn-secondary btn-sm" style="text-decoration:none;">Inspect ↗</a>
+                <button class="btn btn-secondary btn-sm" onclick="closeInspector(); openVisualizerFor('${escapeJs(modelName)}', '${escapeJs(q.benchmark || '')}', ${q.index})">Inspect 🎯</button>
               </div>
             </div>
             <div style="font-size:0.8rem; color:var(--text-muted);"><strong>Prompt:</strong> ${escapeHtml(q.prompt || '')}</div>
@@ -1876,13 +2793,448 @@
           </div>`;
       }).join('');
     } catch (e) {
-      body.innerHTML = `<div style="color:var(--accent-rose); padding:1rem;">Failed to load question details: ${e}</div>`;
+      body.innerHTML = `<div style="color:var(--accent-rose); padding:1rem;">Failed to load question details: ${escapeHtml(String(e))}</div>`;
     }
   }
 
   function closeInspector() {
     document.getElementById('inspector-modal').style.display = 'none';
   }
+
+  /* =========================================================================
+     ⚡ COMPUTE FORGE — Parallel Token Generation Visualizer
+     Fascinating particle forge expressing compute across all workers
+     ========================================================================= */
+  let forgeCanvas = null, forgeCtx = null, forgeStage = null, forgeSparkCanvas = null, forgeSparkCtx = null;
+  let forgeRunning = false, forgePaused = false, forgeTrail = true, forgeWarp = 1;
+  let forgeParticles = [], forgePulses = [], forgeTickerLines = [];
+  let forgeSparkHistory = [], forgePeakTps = 0, forgeTotalSpawned = 0;
+  let forgeLastFrame = performance.now(), forgeRaf = null;
+  let forgeModelColors = new Map();
+  let forgeLanesCache = [];
+  const FORGE_PALETTE = ['#06b6d4','#6366f1','#10b981','#f59e0b','#f43f5e','#a855f7','#14b8a6','#eab308','#ec4899','#3b82f6','#84cc16','#f97316'];
+  const FORGE_TOKENS_GLYPHS = ['▮','◉','⬢','⬣','⧉','⟡','◆','▰','⬔','⬥'];
+  let forgeGridOffset = 0;
+
+  function forgeGetColor(name) {
+    if (forgeModelColors.has(name)) return forgeModelColors.get(name);
+    let h=0; for(let i=0;i<name.length;i++) h=(h*31+name.charCodeAt(i))>>>0;
+    const c = FORGE_PALETTE[h % FORGE_PALETTE.length];
+    forgeModelColors.set(name, c);
+    return c;
+  }
+  function setForgeSpeed(v){ forgeWarp=parseFloat(v)||1; const l=document.getElementById('forge-speed-lbl'); if(l) l.textContent=forgeWarp.toFixed(1)+'×'; }
+  function setForgeTrail(v){ forgeTrail=!!v; }
+  function toggleForgePause(){
+    forgePaused=!forgePaused;
+    const b=document.getElementById('forge-pause-btn');
+    if(b) b.textContent=forgePaused ? '▶ Resume' : '⏸ Pause';
+  }
+  function forgeBurst(){
+    // spawn 40 burst particles across lanes
+    for(let i=0;i<40;i++){
+      const lane = forgeLanesCache[Math.floor(Math.random()*Math.max(1,forgeLanesCache.length))];
+      const y = lane ? lane.y + lane.h/2 + (Math.random()-0.5)*lane.h*0.5 : 100+Math.random()*300;
+      const col = lane ? lane.color : FORGE_PALETTE[Math.floor(Math.random()*FORGE_PALETTE.length)];
+      forgeParticles.push({
+        x: 88 + Math.random()*120, y, vx: 180+Math.random()*220, vy: (Math.random()-0.5)*18,
+        life: 1, decay: 0.006+Math.random()*0.01, r: 5+Math.random()*4, col, glyph: FORGE_TOKENS_GLYPHS[Math.floor(Math.random()*FORGE_TOKENS_GLYPHS.length)],
+        laneName: lane? lane.name : 'burst', isThinking: Math.random()<0.2, alpha:1
+      });
+    }
+  }
+  function forgeResize(){
+    forgeCanvas = document.getElementById('forge-canvas');
+    forgeStage = document.getElementById('forge-stage');
+    forgeSparkCanvas = document.getElementById('forge-spark');
+    if(forgeSparkCanvas) forgeSparkCtx = forgeSparkCanvas.getContext('2d');
+    if(!forgeCanvas || !forgeStage) return;
+    const rect = forgeStage.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio||1, 2);
+    const w = Math.max(800, Math.floor(rect.width));
+    const h = 520;
+    forgeCanvas.width = Math.floor(w*dpr);
+    forgeCanvas.height = Math.floor(h*dpr);
+    forgeCanvas.style.width = w+'px';
+    forgeCanvas.style.height = h+'px';
+    forgeCtx = forgeCanvas.getContext('2d');
+    forgeCtx.setTransform(dpr,0,0,dpr,0,0);
+    forgeCtx._dprW = w; forgeCtx._dprH = h;
+  }
+  function forgeEnsureRunning(){
+    forgeResize();
+    if(forgeRunning) return;
+    forgeRunning = true;
+    forgeLastFrame = performance.now();
+    const loop = (now)=>{
+      forgeRaf = requestAnimationFrame(loop);
+      if(forgePaused) { forgeLastFrame = now; return; }
+      const dt = Math.min(0.05, (now - forgeLastFrame)/1000) * forgeWarp;
+      forgeLastFrame = now;
+      forgeTick(dt);
+    };
+    forgeRaf = requestAnimationFrame(loop);
+    window.addEventListener('resize', forgeResize);
+  }
+  function hexToRgb(hex){
+    const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+    return [r,g,b];
+  }
+  function forgeTick(dt){
+    if(!forgeCtx) return;
+    const W = forgeCtx._dprW, H = forgeCtx._dprH;
+    const lanes = forgeLanesCache;
+    const numLanes = Math.max(1, lanes.length);
+    // trail fade vs clear
+    if(forgeTrail){
+      forgeCtx.fillStyle = 'rgba(9,13,22,0.22)';
+      forgeCtx.fillRect(0,0,W,H);
+    } else {
+      forgeCtx.clearRect(0,0,W,H);
+      // subtle bg
+      forgeCtx.fillStyle = 'rgba(9,13,22,0.55)';
+      forgeCtx.fillRect(0,0,W,H);
+    }
+    forgeGridOffset = (forgeGridOffset + dt*38*forgeWarp) % 28;
+    // grid
+    forgeCtx.save();
+    forgeCtx.strokeStyle = 'rgba(255,255,255,0.035)';
+    forgeCtx.lineWidth = 1;
+    for(let x = -28 + forgeGridOffset; x < W; x+=28){
+      forgeCtx.beginPath(); forgeCtx.moveTo(x, 0); forgeCtx.lineTo(x, H); forgeCtx.stroke();
+    }
+    for(let y=0;y<H;y+=28){
+      forgeCtx.beginPath(); forgeCtx.moveTo(0,y); forgeCtx.lineTo(W,y); forgeCtx.stroke();
+    }
+    forgeCtx.restore();
+    // pipeline zones
+    const laneH = Math.min(56, Math.max(28, (H-80) / Math.max(1,numLanes) * 0.88));
+    const gap = 10;
+    const topPad = 62;
+    // draw lanes
+    lanes.forEach((lane, idx)=>{
+      lane.y = topPad + idx*(laneH+gap);
+      lane.h = laneH;
+      lane.x0 = 82; lane.x1 = W - 92;
+      // lane bg pipe
+      const [r,g,b] = hexToRgb(lane.color);
+      // outer glow pipe
+      forgeCtx.fillStyle = `rgba(${r},${g},${b},0.07)`;
+      forgeCtx.strokeStyle = `rgba(${r},${g},${b},0.22)`;
+      forgeCtx.lineWidth = 1;
+      // rounded rect pipe
+      const x=lane.x0, y=lane.y, w=lane.x1-lane.x0, h=lane.h, rad= h/2;
+      forgeCtx.beginPath();
+      if(forgeCtx.roundRect) { forgeCtx.roundRect(x,y,w,h,rad); } else {
+        forgeCtx.moveTo(x+rad,y); forgeCtx.arcTo(x+w,y,x+w,y+h,rad); forgeCtx.arcTo(x+w,y+h,x,y+h,rad); forgeCtx.arcTo(x,y+h,x,y,rad); forgeCtx.arcTo(x,y,x+w,y,rad);
+      }
+      forgeCtx.fill(); forgeCtx.stroke();
+      // inner track dashed flow
+      forgeCtx.save();
+      forgeCtx.strokeStyle = `rgba(${r},${g},${b},0.28)`;
+      forgeCtx.setLineDash([8,8]);
+      forgeCtx.lineDashOffset = -forgeGridOffset*1.4;
+      forgeCtx.lineWidth = 1;
+      forgeCtx.beginPath(); forgeCtx.moveTo(x+12, y+h/2); forgeCtx.lineTo(x+w-12, y+h/2); forgeCtx.stroke();
+      forgeCtx.restore();
+      // left ingest portal
+      forgeCtx.fillStyle = `rgba(${r},${g},${b},0.9)`;
+      forgeCtx.shadowColor = lane.color; forgeCtx.shadowBlur = 10;
+      forgeCtx.beginPath(); forgeCtx.arc(x+8, y+h/2, 6, 0, Math.PI*2); forgeCtx.fill();
+      forgeCtx.shadowBlur = 0;
+      // right judge portal
+      const judgeActive = lane.tps>0 && !lane.isFinished;
+      forgeCtx.fillStyle = judgeActive ? lane.color : 'rgba(255,255,255,0.25)';
+      forgeCtx.strokeStyle = judgeActive ? '#fff' : 'rgba(255,255,255,0.2)';
+      forgeCtx.lineWidth = judgeActive?1.5:1;
+      forgeCtx.beginPath(); forgeCtx.arc(lane.x1-8, y+h/2, 7, 0, Math.PI*2); forgeCtx.fill(); forgeCtx.stroke();
+      if(judgeActive){
+        forgeCtx.strokeStyle = `rgba(${r},${g},${b},0.5)`; forgeCtx.lineWidth=1;
+        forgeCtx.beginPath(); forgeCtx.arc(lane.x1-8, y+h/2, 11, 0, Math.PI*2); forgeCtx.stroke();
+        forgeCtx.beginPath(); forgeCtx.arc(lane.x1-8, y+h/2, 15, 0, Math.PI*2); forgeCtx.stroke();
+      }
+      // lane label left
+      forgeCtx.fillStyle = 'rgba(255,255,255,0.9)';
+      forgeCtx.font = '700 11px Outfit, Inter, sans-serif';
+      forgeCtx.textBaseline = 'middle';
+      // truncate name
+      let nm = lane.name; if(nm.length>18) nm=nm.slice(0,17)+'…';
+      forgeCtx.fillText(nm, x+20, y+10);
+      forgeCtx.fillStyle = 'rgba(148,163,184,0.9)';
+      forgeCtx.font = '500 10px JetBrains Mono, monospace';
+      let bench = lane.bench || 'idle';
+      if(bench.length>22) bench=bench.slice(0,22);
+      forgeCtx.fillText(bench, x+20, y+h-9);
+      // lane right stats
+      forgeCtx.fillStyle = lane.color;
+      forgeCtx.font = '700 11px JetBrains Mono, monospace';
+      forgeCtx.textAlign = 'right';
+      forgeCtx.fillText(lane.tps ? lane.tps.toFixed(1)+' tok/s' : '—', x+w-28, y+11);
+      forgeCtx.fillStyle = 'rgba(226,232,240,0.9)';
+      forgeCtx.font = '500 10px JetBrains Mono, monospace';
+      forgeCtx.fillText(lane.inFlight ? `⏳ ${lane.inFlight} Q • ${lane.scored}/${lane.qTotal}` : (lane.isFinished? '✓ done' : '◌ queued'), x+w-28, y+h-9);
+      forgeCtx.textAlign = 'left';
+      // core hexagon in middle
+      const cx = x + w*0.46, cy = y+h/2;
+      const corePulse = 0.85 + Math.sin(performance.now()*0.004 + idx)*0.15 + (lane.tps? Math.min(0.35, lane.tps/120):0);
+      forgeCtx.save();
+      forgeCtx.translate(cx, cy);
+      forgeCtx.rotate(performance.now()*0.00025*(lane.tps?1:0.2));
+      const hexR = (h*0.42)*corePulse;
+      forgeCtx.fillStyle = `rgba(${r},${g},${b},${lane.tps?0.18:0.06})`;
+      forgeCtx.strokeStyle = `rgba(${r},${g},${b},${lane.tps?0.85:0.3})`;
+      forgeCtx.lineWidth = lane.tps?1.6:1;
+      forgeCtx.shadowColor = lane.color; forgeCtx.shadowBlur = lane.tps?14:0;
+      forgeCtx.beginPath();
+      for(let a=0;a<6;a++){ const ang = (Math.PI/3)*a - Math.PI/6; const px=Math.cos(ang)*hexR, py=Math.sin(ang)*hexR; if(a===0) forgeCtx.moveTo(px,py); else forgeCtx.lineTo(px,py); }
+      forgeCtx.closePath(); forgeCtx.fill(); forgeCtx.stroke();
+      forgeCtx.shadowBlur=0;
+      // inner hex
+      forgeCtx.strokeStyle = `rgba(255,255,255,${lane.tps?0.5:0.15})`; forgeCtx.lineWidth=1;
+      forgeCtx.beginPath(); for(let a=0;a<6;a++){ const ang=(Math.PI/3)*a - Math.PI/6; const px=Math.cos(ang)*hexR*0.52, py=Math.sin(ang)*hexR*0.52; if(a===0) forgeCtx.moveTo(px,py); else forgeCtx.lineTo(px,py); } forgeCtx.closePath(); forgeCtx.stroke();
+      forgeCtx.restore();
+      // inner core dot
+      forgeCtx.fillStyle = lane.tps? '#fff' : 'rgba(255,255,255,0.4)';
+      forgeCtx.beginPath(); forgeCtx.arc(cx, cy, lane.tps?2.5:1.6,0,Math.PI*2); forgeCtx.fill();
+    });
+    if(lanes.length===0){
+      forgeCtx.fillStyle='rgba(148,163,184,0.9)'; forgeCtx.font='600 14px Outfit, sans-serif'; forgeCtx.textAlign='center';
+      forgeCtx.fillText('No active workers — launch a benchmark run to forge tokens', W/2, H/2);
+      forgeCtx.font='500 12px Inter, sans-serif'; forgeCtx.fillStyle='rgba(100,116,139,0.9)';
+      forgeCtx.fillText('Each parallel worker will appear as a lane with live token particles streaming at its tok/s', W/2, H/2+22);
+      forgeCtx.textAlign='left';
+    }
+    // spawn tokens per lane based on TPS
+    lanes.forEach(lane=>{
+      if(lane.isFinished && lane.tps===0) return;
+      let rate = lane.tps || 0;
+      if(rate===0 && !lane.isFinished){
+        // idle workers shimmer occasionally
+        rate = 0.8 + Math.random()*0.7;
+      }
+      // scale rate: tokens per second -> spawn probability per dt
+      // For visual density, 10 tok/s ≈ 4 particles/sec
+      const particlesPerSec = Math.max(0, rate * 0.42);
+      const expected = particlesPerSec * dt;
+      let n = Math.floor(expected);
+      if(Math.random() < (expected - n)) n++;
+      // clamp burst
+      n = Math.min(n, 6);
+      const showThinking = document.getElementById('forge-thinking-toggle')?.checked !== false;
+      for(let k=0;k<n;k++){
+        const isThinking = showThinking && lane.thinkingTokens>0 && Math.random() < 0.18;
+        const col = isThinking ? '#a78bfa' : lane.color;
+        const jitterY = (Math.random()-0.5)* (lane.h*0.32);
+        const speed = 88 + rate*3.2 + Math.random()*42;
+        forgeParticles.push({
+          x: lane.x0 + 16 + Math.random()*10,
+          y: lane.y + lane.h/2 + jitterY,
+          vx: speed, vy: (Math.random()-0.5)*10,
+          life: 1, decay: 0.0025+Math.random()*0.004,
+          r: isThinking? 4+Math.random()*2 : 5+Math.random()*3.2,
+          col, glyph: FORGE_TOKENS_GLYPHS[Math.floor(Math.random()*FORGE_TOKENS_GLYPHS.length)],
+          laneName: lane.name, isThinking, alpha:1, wobble: Math.random()*Math.PI*2, wobbleSpeed: 2+Math.random()*3
+        });
+        forgeTotalSpawned++;
+        if(forgeTickerLines.length<80 && Math.random()<0.22){
+          const g = FORGE_TOKENS_GLYPHS[Math.floor(Math.random()*FORGE_TOKENS_GLYPHS.length)];
+          forgeTickerLines.push(`<span style="color:${col}">${g}</span> <span style="color:#e2e8f0">${escapeHtml(lane.name)}</span> <span style="opacity:0.6">Q#${(lane.activeQ!=null?lane.activeQ+1:'?')} • ${rate.toFixed(1)} tok/s</span>`);
+          if(forgeTickerLines.length>12) forgeTickerLines.shift();
+          const tick = document.getElementById('forge-ticker');
+          if(tick) tick.innerHTML = forgeTickerLines.slice(-6).map(l=>`<div class="forge-ticker-line">${l}</div>`).join('');
+        }
+      }
+    });
+    // occasional idle sparkle even with no lanes
+    if(lanes.length===0 && Math.random()<0.08){
+      forgeParticles.push({
+        x: 120+Math.random()* (W-240), y: 120+Math.random()*200, vx: 60+Math.random()*80, vy: (Math.random()-0.5)*12,
+        life:1, decay:0.008, r:3+Math.random()*2, col: FORGE_PALETTE[Math.floor(Math.random()*FORGE_PALETTE.length)], glyph:'⟡', laneName:'idle', isThinking:false, alpha:1, wobble:0, wobbleSpeed:0
+      });
+    }
+    // update + draw particles
+    for(let i=forgeParticles.length-1;i>=0;i--){
+      const p = forgeParticles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt + Math.sin(performance.now()*0.002 * p.wobbleSpeed + p.wobble)*0.18;
+      p.life -= p.decay * dt*60;
+      if(p.x > W-92){
+        // judge gate impact
+        forgePulses.push({x: W-92, y: p.y, r:3, maxR: 18+Math.random()*12, alpha:0.9, col: p.col, life:1});
+        const judgeEl = document.getElementById('forge-judge-ticker');
+        if(judgeEl && Math.random()<0.35){
+          const verdict = Math.random()<0.72 ? '<span style="color:#10b981">✓ PASS</span>' : (Math.random()<0.5? '<span style="color:#f43f5e">✗ FAIL</span>':'<span style="color:#f59e0b">⚠ ERR</span>');
+          judgeEl.innerHTML = `${verdict} <span style="color:#e2e8f0">${escapeHtml(p.laneName)}</span> <span style="opacity:0.6">${escapeHtml(p.glyph)} token</span>`;
+        }
+        forgeParticles.splice(i,1);
+        continue;
+      }
+      if(p.life<=0 || p.x<0 || p.y<0 || p.y>H){ forgeParticles.splice(i,1); continue; }
+      // draw trail
+      if(forgeTrail){
+        const [r,g,b]=hexToRgb(p.col);
+        forgeCtx.strokeStyle=`rgba(${r},${g},${b},${0.22 * p.life})`;
+        forgeCtx.lineWidth = 2;
+        forgeCtx.beginPath(); forgeCtx.moveTo(p.x - p.vx*0.04, p.y); forgeCtx.lineTo(p.x, p.y); forgeCtx.stroke();
+      }
+      // glow
+      const [r,g,b]=hexToRgb(p.col);
+      forgeCtx.save();
+      forgeCtx.shadowColor = p.col; forgeCtx.shadowBlur = p.isThinking? 14 : 10;
+      forgeCtx.fillStyle = p.isThinking ? `rgba(${r},${g},${b},${0.95*p.life})` : `rgba(${r},${g},${b},${0.92*p.life})`;
+      // token shape: rounded pill + glyph
+      forgeCtx.beginPath();
+      const pr = p.r;
+      if(p.isThinking){
+        forgeCtx.arc(p.x, p.y, pr, 0, Math.PI*2); forgeCtx.fill();
+        forgeCtx.fillStyle='rgba(255,255,255,0.9)'; forgeCtx.font='700 7px JetBrains Mono, monospace'; forgeCtx.textAlign='center'; forgeCtx.textBaseline='middle';
+        forgeCtx.fillText('◐', p.x, p.y+0.5);
+      } else {
+        // pill horizontal
+        forgeCtx.beginPath();
+        if(forgeCtx.roundRect) forgeCtx.roundRect(p.x-pr*1.35, p.y-pr*0.65, pr*2.7, pr*1.3, pr*0.6);
+        else { forgeCtx.rect(p.x-pr*1.35, p.y-pr*0.65, pr*2.7, pr*1.3); }
+        forgeCtx.fill();
+        forgeCtx.fillStyle='rgba(255,255,255,0.96)'; forgeCtx.font='700 '+Math.max(7, pr*1.1)+'px JetBrains Mono, monospace'; forgeCtx.textAlign='center'; forgeCtx.textBaseline='middle';
+        forgeCtx.fillText(p.glyph, p.x, p.y+0.7);
+      }
+      forgeCtx.restore();
+      // inner highlight
+      forgeCtx.fillStyle=`rgba(255,255,255,${0.45*p.life})`;
+      forgeCtx.beginPath(); forgeCtx.arc(p.x-pr*0.3, p.y-pr*0.25, 1.2, 0, Math.PI*2); forgeCtx.fill();
+    }
+    // pulses
+    for(let i=forgePulses.length-1;i>=0;i--){
+      const pul=forgePulses[i];
+      pul.r += dt*62;
+      pul.alpha -= dt*2.2;
+      if(pul.alpha<=0 || pul.r>pul.maxR){ forgePulses.splice(i,1); continue; }
+      const [r,g,b]=hexToRgb(pul.col);
+      forgeCtx.strokeStyle=`rgba(${r},${g},${b},${pul.alpha})`;
+      forgeCtx.lineWidth=1.5;
+      forgeCtx.beginPath(); forgeCtx.arc(pul.x, pul.y, pul.r, 0, Math.PI*2); forgeCtx.stroke();
+      forgeCtx.fillStyle=`rgba(${r},${g},${b},${pul.alpha*0.14})`;
+      forgeCtx.beginPath(); forgeCtx.arc(pul.x, pul.y, pul.r, 0, Math.PI*2); forgeCtx.fill();
+    }
+    // bottom scanline
+    forgeCtx.fillStyle='rgba(99,102,241,0.06)';
+    forgeCtx.fillRect(0, H-1, W* ((performance.now()%3000)/3000), 1);
+    // draw sparkline
+    drawForgeSpark();
+  }
+  function drawForgeSpark(){
+    if(!forgeSparkCtx) return;
+    const c=forgeSparkCanvas, ctx=forgeSparkCtx;
+    const w=c.width, h=c.height;
+    ctx.clearRect(0,0,w,h);
+    if(forgeSparkHistory.length<2) return;
+    const max = Math.max(...forgeSparkHistory, 8);
+    ctx.strokeStyle='rgba(6,182,212,0.9)'; ctx.lineWidth=1.6; ctx.beginPath();
+    forgeSparkHistory.forEach((v,i)=>{
+      const x=(i/(forgeSparkHistory.length-1))*w;
+      const y=h - (v/max)*(h-10) -5;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    ctx.lineTo(w,h); ctx.lineTo(0,h); ctx.closePath();
+    const grad=ctx.createLinearGradient(0,0,0,h); grad.addColorStop(0,'rgba(6,182,212,0.22)'); grad.addColorStop(1,'rgba(6,182,212,0)');
+    ctx.fillStyle=grad; ctx.fill();
+  }
+  function updateForgeFromStatus(status, states){
+    if(!states) states = Object.values(status.models||{});
+    const activeModels = states.filter(s=> !s.is_finished && !s.is_failed);
+    const fleetTps = activeModels.reduce((a,s)=>a+(s.avg_tps||0),0);
+    const totalTokens = states.reduce((a,s)=>a+(s.total_tokens||0),0);
+    const inFlight = states.reduce((a,s)=>a+(s.in_flight||0),0);
+    const totalScored = states.reduce((a,s)=>a+(s.scored||0),0);
+    if(fleetTps>forgePeakTps) forgePeakTps=fleetTps;
+    forgeSparkHistory.push(fleetTps);
+    if(forgeSparkHistory.length>42) forgeSparkHistory.shift();
+    // HUD numbers
+    const tpsEl=document.getElementById('forge-tps-val');
+    if(tpsEl) tpsEl.textContent = fleetTps>0? fleetTps.toFixed(1)+' tok/s' : '0.0 tok/s';
+    const wEl=document.getElementById('forge-workers-val'); if(wEl) wEl.textContent = inFlight || activeModels.length || 0;
+    const tokEl=document.getElementById('forge-tokens-val'); if(tokEl) tokEl.textContent = totalTokens.toLocaleString();
+    const peakEl=document.getElementById('forge-tps-peak'); if(peakEl) peakEl.textContent = forgePeakTps.toFixed(1);
+    const avgTokPerQ = totalScored>0? (totalTokens/totalScored).toFixed(1) : '—';
+    const avgEl=document.getElementById('forge-tokens-per-q'); if(avgEl) avgEl.textContent = avgTokPerQ;
+    // util bar: fleetTps scaled + inFlight
+    const maxTheoretical = Math.max(12, (states.length||1)*28);
+    let util = Math.min(98, Math.round((fleetTps / maxTheoretical * 62) + (inFlight*7) + (totalTokens? Math.min(18, totalScored*0.6):0) ));
+    if(!status.is_running && fleetTps===0) util = Math.min(util, 8);
+    const utilFill=document.getElementById('forge-util-fill'); if(utilFill) utilFill.style.width=util+'%';
+    const utilPct=document.getElementById('forge-util-pct'); if(utilPct) utilPct.textContent=util+'%';
+    const badge=document.getElementById('compute-live-badge'); if(badge) badge.textContent = fleetTps>0? fleetTps.toFixed(0)+' TOK/S' : 'IDLE';
+    // kv pressure mock: based on output tokens ratio + inFlight
+    const avgOut = activeModels.length? activeModels.reduce((a,s)=>a+(s.output_tokens||0),0)/activeModels.length : 0;
+    const kvPct = Math.min(96, Math.round(18 + (avgOut/2200)*38 + inFlight*6 + Math.random()*4));
+    const kvFill=document.getElementById('forge-kv-fill'); if(kvFill) kvFill.style.width=kvPct+'%';
+    const kvVal=document.getElementById('forge-kv-val'); if(kvVal) kvVal.textContent=kvPct+'%';
+    // decode/prefill ratio mock
+    const ratioEl=document.getElementById('forge-ratio-val');
+    if(ratioEl){
+      if(fleetTps>0) ratioEl.textContent = (0.72+Math.random()*0.18).toFixed(2)+' decode';
+      else ratioEl.textContent='—';
+    }
+    const sparkLbl=document.getElementById('forge-tps-spark-lbl'); if(sparkLbl) sparkLbl.textContent=fleetTps.toFixed(1)+' tok/s';
+    // build lanes: one lane per model that is not fully removed? Keep all models that have states entry, sorted active first
+    const sorted = [...states].sort((a,b)=>{
+      const aAct = !a.is_finished && !a.is_failed ? 0:1;
+      const bAct = !b.is_finished && !b.is_failed ? 0:1;
+      if(aAct!==bAct) return aAct-bAct;
+      return (b.avg_tps||0)-(a.avg_tps||0);
+    });
+    // if no states, keep empty but maybe show saved? don't—only live matters
+    forgeLanesCache = sorted.slice(0, 8).map(s=>({
+      name: s.name, color: forgeGetColor(s.name),
+      bench: s.current_benchmark_display || s.current_benchmark || (s.is_finished? 'completed' : 'queued'),
+      tps: s.avg_tps || 0, inFlight: s.in_flight || 0,
+      scored: s.scored||0, qTotal: s.q_total||0, isFinished: !!s.is_finished, isFailed: !!s.is_failed,
+      activeQ: s.active_question_id, thinkingTokens: s.thinking_tokens||0, y:0, h:0, x0:0, x1:0
+    }));
+    // legend
+    const legend=document.getElementById('forge-legend');
+    if(legend){
+      if(forgeLanesCache.length===0){
+        legend.innerHTML='<span style="font-size:0.72rem; color:var(--text-dim); background:rgba(9,13,22,0.85); padding:0.3rem 0.6rem; border-radius:20px; border:1px solid var(--border-color);">No active models — launch a run to forge tokens →</span>';
+      } else {
+        legend.innerHTML = forgeLanesCache.map(l=>{
+          const dot = `<span class="forge-legend-dot" style="background:${l.color}; color:${l.color}"></span>`;
+          const tpsTxt = l.tps? l.tps.toFixed(1)+'/s' : 'idle';
+          return `<span class="forge-legend-item" style="border-color:${l.color}40; box-shadow: 0 0 10px ${l.color}22">${dot} ${escapeHtml(l.name)} <span style="opacity:0.7; font-family:'JetBrains Mono',monospace;">${tpsTxt}</span></span>`;
+        }).join('');
+      }
+    }
+    // workers panel
+    const panel=document.getElementById('forge-workers-panel');
+    if(panel){
+      if(forgeLanesCache.length===0){
+        panel.innerHTML='<div class="forge-worker-card" style="grid-column:1/-1; text-align:center; color:var(--text-dim); padding:1.5rem;">No workers active. Click <strong style="color:var(--text-main)">🚀 Launch Run</strong> to ignite the forge.</div>';
+      } else {
+        panel.innerHTML = forgeLanesCache.map(l=>{
+          const [r,g,b]=hexToRgb(l.color);
+          const progPct = l.qTotal? Math.round(l.scored/l.qTotal*100):0;
+          const utilW = Math.min(100, Math.round((l.tps||0)*2.2 + (l.inFlight?18:0)));
+          return `<div class="forge-worker-card" style="--worker-color:${l.color}">
+            <div class="forge-worker-head">
+              <div><div class="forge-worker-name">${escapeHtml(l.name)}</div><div class="forge-worker-bench">${escapeHtml(l.bench)}</div></div>
+              <span style="font-size:0.7rem; font-weight:700; padding:0.2rem 0.5rem; border-radius:20px; background:rgba(${r},${g},${b},0.14); color:${l.color}; border:1px solid rgba(${r},${g},${b},0.3);">${l.isFinished?'✓ done': l.inFlight? '⚡ '+l.inFlight+' active' : '◌ queued'}</span>
+            </div>
+            <div class="forge-util-bar"><div class="forge-util-fill" style="width:${progPct}%; background: linear-gradient(90deg, ${l.color}, #06b6d4);"></div></div>
+            <div style="display:flex; justify-content:space-between; font-size:0.68rem; color:var(--text-dim);"><span>${l.scored}/${l.qTotal} scored • ${progPct}%</span><span style="color:${l.color}; font-weight:700;">${l.tps? l.tps.toFixed(1)+' tok/s' : 'idle'}</span></div>
+            <div class="forge-worker-metrics">
+              <div class="forge-worker-metric"><div class="forge-worker-metric-val" style="color:${l.color}">${l.inFlight||0}</div><div class="forge-worker-metric-lbl">In-Flight</div></div>
+              <div class="forge-worker-metric"><div class="forge-worker-metric-val">${l.tps? l.tps.toFixed(1): '0.0'}</div><div class="forge-worker-metric-lbl">tok/s</div></div>
+              <div class="forge-worker-metric"><div class="forge-worker-metric-val" style="color:var(--accent-green)">${utilW}%</div><div class="forge-worker-metric-lbl">Core Util</div></div>
+            </div>
+          </div>`;
+        }).join('');
+      }
+    }
+  }
+
+  // init forge on load if compute tab maybe not visible — prepare canvas
+  setTimeout(()=>{ try{ forgeResize(); updateForgeFromStatus({models:{}, is_running:false, elapsed_seconds:0}, []); }catch(e){} }, 600);
 
   loadConfig();
   loadVerifierConfig();

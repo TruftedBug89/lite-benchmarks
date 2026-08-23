@@ -49,7 +49,7 @@ const runDate = fmtDate(summary.run_timestamp);
         href="https://github.com/TruftedBug89/lite-benchmarks"
         aria-label="GitHub repository"
         target="_blank"
-        rel="noopener"
+        rel="noopener noreferrer"
         class="grid size-8 place-items-center rounded-md border border-edge text-muted transition-colors hover:border-edge-strong hover:text-fg"
       >
         <svg viewBox="0 0 24 24" class="size-4" fill="currentColor" aria-hidden="true">
@@ -61,6 +61,8 @@ const runDate = fmtDate(summary.run_timestamp);
         id="mobile-menu-toggle"
         type="button"
         aria-label="Toggle mobile menu"
+        aria-expanded="false"
+        aria-controls="mobile-menu"
         class="grid size-8 place-items-center rounded-md border border-edge text-muted transition-colors hover:border-edge-strong hover:text-fg lg:hidden"
       >
         <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">

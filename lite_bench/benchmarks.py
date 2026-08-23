@@ -122,11 +122,28 @@ def _extract_number(text: str) -> str | None:
 # ("I think", "I believe", ...), which is nearly never an option letter.
 _PRONOUN_I = re.compile(r"\bI\b(?=\s+[a-z])")
 
+# Negation words that invalidate an option letter stated right after them.
+_NEGATION_HINTS = re.compile(r"\b(?:not|isn't|is not|except)\b", re.IGNORECASE)
 
-def _candidate_letters(text: str) -> list[str]:
-    """Single-letter option candidates in ``text``, minus prose false positives:
-    the article "a"/"i" (always lowercase) and the pronoun "I" ("I think")."""
-    out: list[str] = []
+
+def _negation_before(text: str, pos: int, window: int = 40) -> bool:
+    """True when a negation word sits within ~``window`` chars before ``pos``.
+
+    The window is cut at clause boundaries (.,;:!? and newlines) so a negated
+    earlier clause does not leak into a later one: "It is not A, it is B" keeps
+    B, while "The answer is not C" rejects C."""
+    prefix = text[max(0, pos - window) : pos]
+    cut = max(prefix.rfind(c) for c in ".,;:!?\n")
+    if cut != -1:
+        prefix = prefix[cut + 1 :]
+    return bool(_NEGATION_HINTS.search(prefix))
+
+
+def _candidate_letter_matches(text: str) -> list[tuple[str, int]]:
+    """Single-letter option candidates as (token, start), minus prose false
+    positives: the article "a"/"i" (always lowercase) and the pronoun "I"
+    ("I think")."""
+    out: list[tuple[str, int]] = []
     cleaned_text = _clean_latex(text)
     for m in re.finditer(r"\b([A-Ja-j])\b", cleaned_text):
         tok = m.group(1)
@@ -134,8 +151,12 @@ def _candidate_letters(text: str) -> list[str]:
             continue
         if tok == "I" and _PRONOUN_I.match(cleaned_text, m.start()):
             continue
-        out.append(tok)
+        out.append((tok, m.start()))
     return out
+
+
+def _candidate_letters(text: str) -> list[str]:
+    return [tok for tok, _ in _candidate_letter_matches(text)]
 
 
 def _extract_letter(response: str, valid: set[str] | None = None) -> str | None:
@@ -152,13 +173,19 @@ def _extract_letter(response: str, valid: set[str] | None = None) -> str | None:
         if cands_boxed and cands_boxed[-1].upper() in valid_upper:
             return cands_boxed[-1].upper()
 
+    # (?![A-Za-z]) anchors the captured letter so the first word of a longer
+    # token ("indeed", "is") can never be read as an option letter.
     strong = list(
-        re.finditer(r"(?:answer|choice)\s*(?:is|:)\s*\(?([A-Ja-j])\)?", response, flags=re.IGNORECASE)
+        re.finditer(
+            r"(?:answer|choice)\s*(?:is|:)\s*\(?([A-Ja-j])\)?(?![A-Za-z])",
+            response,
+            flags=re.IGNORECASE,
+        )
     )
-    if strong:
-        last_match = strong[-1].group(1).upper()
-        if last_match in valid_upper:
-            return last_match
+    for m in reversed(strong):
+        letter = m.group(1).upper()
+        if letter in valid_upper and not _negation_before(response, m.start(1)):
+            return letter
 
     lines = [ln for ln in response.strip().splitlines() if ln.strip()]
 
@@ -172,21 +199,31 @@ def _extract_letter(response: str, valid: set[str] | None = None) -> str | None:
         return standalone
 
     weak = list(
-        re.finditer(r"(?:answer|choice|option)\s*(?:is|:)?\s*\(?([A-Ja-j])\)?", response, flags=re.IGNORECASE)
+        re.finditer(
+            r"(?:answer|choice|option)\s*(?:is|:)?\s*\(?([A-Ja-j])\)?(?![A-Za-z])",
+            response,
+            flags=re.IGNORECASE,
+        )
     )
-    if weak:
-        last_match = weak[-1].group(1).upper()
-        if last_match in valid_upper:
-            return last_match
+    for m in reversed(weak):
+        letter = m.group(1).upper()
+        if letter == "I":
+            continue  # pronoun ("... answer is I think ...") — never a weak match
+        if letter in valid_upper and not _negation_before(response, m.start(1)):
+            return letter
 
     if lines:
-        cands = _candidate_letters(lines[-1])
-        if cands and cands[-1].upper() in valid_upper:
-            return cands[-1].upper()
+        cleaned_last = _clean_latex(lines[-1])
+        for tok, pos in reversed(_candidate_letter_matches(cleaned_last)):
+            letter = tok.upper()
+            if letter in valid_upper and not _negation_before(cleaned_last, pos):
+                return letter
 
-    for letter in reversed(_candidate_letters(response)):
-        if letter.upper() in valid_upper:
-            return letter.upper()
+    cleaned_full = _clean_latex(response)
+    for tok, pos in reversed(_candidate_letter_matches(cleaned_full)):
+        letter = tok.upper()
+        if letter in valid_upper and not _negation_before(cleaned_full, pos):
+            return letter
 
     return None
 
@@ -285,8 +322,8 @@ def _execute_code_with_details(
     ok, violations = execute_sandboxed(
         untrusted_code, trusted_code, timeout, allow_execution=allow_execution
     )
-    if violations:
-        reason = f"Sandbox test execution rejected: {'; '.join(violations)}"
+    if not ok:
+        reason = f"Sandbox test execution failed: {'; '.join(violations)}" if violations else "Sandbox execution failed: unit tests or assertions failed."
         console.print(f"[yellow]{reason}[/yellow]")
         return False, reason
     return True, "Sandboxed execution succeeded. All assertions and unit tests passed cleanly."
@@ -301,6 +338,11 @@ class BenchmarkBase(ABC):
     name: str = ""
     display_name: str = ""
     requires_code_execution = False
+    # LLM-as-judge scoring is strictly opt-in. The default evaluation path is
+    # the deterministic evaluate() verifier so scores are reproducible and
+    # never depend on (or pay for) a judge model. A subclass that genuinely
+    # needs the judge must set ``uses_judge = True`` explicitly.
+    uses_judge = False
 
     def __init__(self, config: BenchmarkConfig, settings: Settings):
         self.config = config
@@ -339,10 +381,18 @@ class BenchmarkBase(ABC):
     def load(self) -> list[dict]:
         if self._questions is None:
             # Only pass a filter when a subclass actually overrides row_filter,
-            # so unrestricted benchmarks skip the full-dataset scan.
+            # so unrestricted benchmarks skip the full-dataset scan. The cache
+            # key uses the class qualname (stable per benchmark), never the
+            # bound method's id().
             rf = None if type(self).row_filter is BenchmarkBase.row_filter else self.row_filter
             stats: dict | None = {} if rf is not None else None
-            raw_qs = load_questions(self.config, self.settings, row_filter=rf, filter_stats=stats)
+            raw_qs = load_questions(
+                self.config,
+                self.settings,
+                row_filter=rf,
+                filter_stats=stats,
+                bench_key=type(self).__qualname__,
+            )
             self._filter_stats = stats
             prepared = [self.prepare(q) for q in raw_qs]
             self._questions = [q for q in prepared if not q.get("_skip", False)]
@@ -364,7 +414,30 @@ class BenchmarkBase(ABC):
         )
 
     def evaluate_detailed(self, question: dict, response: str) -> dict:
-        """Detailed evaluation routing through the LLM Judge for professional, trustworthy scoring."""
+        """Detailed evaluation. Default: wrap the deterministic ``evaluate()``
+        verifier. The LLM judge is only used when a subclass opts in via
+        ``uses_judge = True`` — it is non-deterministic, costs money per
+        question, and must never silently replace a programmatic grader."""
+        if self.uses_judge:
+            return self._judge_evaluate_detailed(question, response)
+        score = float(self.evaluate(question, response))
+        expected = str(
+            question.get("gold_letter")
+            or question.get("answer_letter")
+            or question.get("answer")
+            or question.get("answer_number")
+            or question.get("target")
+            or "N/A"
+        )
+        return {
+            "score": score,
+            "expected_answer": expected,
+            "extracted_answer": "N/A",
+            "judge_response": f"Deterministic verifier ({self.name}): score {score}",
+        }
+
+    def _judge_evaluate_detailed(self, question: dict, response: str) -> dict:
+        """Opt-in LLM-judge path (``uses_judge = True``)."""
         from .llm_verifier import GLOBAL_JUDGE
 
         prompt = self.format_prompt(question)
@@ -383,6 +456,10 @@ class BenchmarkBase(ABC):
             "judge_response": f"[{judge_res.provider_used}] {judge_res.judge_response} | {judge_res.reasoning}",
             "is_correct": judge_res.is_correct,
             "eval_time_ms": judge_res.time_ms,
+            "judge_input_tokens": judge_res.input_tokens,
+            "judge_output_tokens": judge_res.output_tokens,
+            "judge_total_tokens": judge_res.total_tokens,
+            "judge_used": True,
         }
 
     def evaluate(self, question: dict, response: str) -> float:
@@ -637,7 +714,10 @@ class GPQABenchmark(BenchmarkBase):
                     indices = list(range(4))
                     rng.shuffle(indices)
                     options = [raw_choices[i] for i in indices]
-                    gold_letter = chr(65 + options.index(correct))
+                    # Track the gold via the shuffle mapping, not text lookup: if
+                    # a wrong choice is identical to the correct one, .index() on
+                    # the text would pin the wrong slot.
+                    gold_letter = chr(65 + indices.index(0))
 
         if not options and "Correct Answer" in q:
             correct = q["Correct Answer"]
@@ -649,11 +729,8 @@ class GPQABenchmark(BenchmarkBase):
             indices = list(range(4))
             rng.shuffle(indices)
             options = [raw_choices[i] for i in indices]
-            try:
-                gold_idx = options.index(correct)
-                gold_letter = chr(65 + gold_idx)
-            except ValueError:
-                pass
+            # gold = raw_choices[0]; map via the shuffle, not text .index().
+            gold_letter = chr(65 + indices.index(0))
 
         if not gold_letter:
             solution = str(q.get("solution") or q.get("answer") or "")
@@ -1247,6 +1324,13 @@ class SuperGPQABenchmark(BenchmarkBase):
         gold_letter = str(q.get("answer_letter") or q.get("answer") or q.get("gold") or "").strip().upper()
         q["options"] = options or []
         q["gold_letter"] = gold_letter
+        # A gold letter beyond the option count (e.g. "J" with 3 options) is
+        # ungradeable — scoring it would poll the pool with a permanent 0, so
+        # drop it from the sample like MMLU-Pro's out-of-range gold handling.
+        n_opts = len(q["options"]) or 10
+        valid = {chr(65 + i) for i in range(min(n_opts, 10))}
+        if gold_letter and gold_letter not in valid:
+            q["_skip"] = True
         return q
 
     def format_prompt(self, q: dict) -> str:

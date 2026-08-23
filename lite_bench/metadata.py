@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import json
+import re
+import subprocess
+from pathlib import Path
+
 CATEGORY_LABELS: dict[str, str] = {
     "coding": "Coding",
     "science": "Science",
@@ -225,12 +230,6 @@ BENCHMARK_INFO: dict[str, dict[str, str]] = {
     },
 }
 
-import os
-import re
-import json
-import subprocess
-from pathlib import Path
-
 _QUANT_REGEX = re.compile(
     r"(?:[_\-\.\/\s]|^)(Q[0-9]+_[A-Z0-9_]+|IQ[0-9]+_[A-Z0-9_]+|Q[0-9]+_[0-9]+|BF16|FP16|F16|F32|AWQ|GPTQ|EXL2|Q[0-9]+_K(?:_[SML])?|Q1_0|Q2_K|Q3_K_[SML]|Q4_K_[MS]|Q4_0|Q4_1|Q5_K_[MS]|Q5_0|Q5_1|Q6_K|Q8_0)(?:[_\-\.\/\s]|$)",
     re.IGNORECASE,
@@ -262,53 +261,78 @@ def get_lm_studio_catalog() -> list[dict]:
                     text=True,
                     timeout=3,
                 )
-                if res.returncode == 0 and res.stdout:
+                if res.returncode == 0 and res.stdout and res.stdout.strip().startswith(("[", "{")):
                     data = json.loads(res.stdout)
                     if isinstance(data, list):
                         return data
+                    if isinstance(data, dict) and isinstance(data.get("data"), list):
+                        return data["data"]
+            except (subprocess.TimeoutExpired, json.JSONDecodeError, OSError):
+                pass
             except Exception:
                 pass
     return []
 
 
+def _concrete_field(data: dict, *keys: str):
+    """Read a field from an LM Studio concrete-config dict, tolerating both the
+    flat form ({"kvQuantization": "q8_0"}) and the nested form
+    ({"kvQuantization": {"value": "q8_0"}})."""
+    for key in keys:
+        if key not in data:
+            continue
+        val = data[key]
+        if isinstance(val, dict):
+            val = val.get("value", val.get("enabled"))
+        if val is not None:
+            return val
+    return None
+
+
 def get_lm_studio_concrete_configs() -> dict[str, dict]:
-    """Parse user-concrete-model-default-config files in LM Studio cache for KV quant, flash attn, and context."""
+    """Parse user-concrete-model-default-config files in LM Studio cache for KV
+    quant, flash attention, and context length.
+
+    Keys are the JSON file stems (the model's filename). Only fields actually
+    present in a config are returned — unknown values stay None and are never
+    fabricated."""
     results: dict[str, dict] = {}
-    config_dir = Path.home() / ".cache" / "lm-studio" / ".internal" / "user-concrete-model-default-config"
-    if not config_dir.exists():
+    config_dir = (
+        Path.home() / ".cache" / "lm-studio" / ".internal" / "user-concrete-model-default-config"
+    )
+    if not config_dir.is_dir():
         return results
 
-    for root, _, files in os.walk(config_dir):
-        for f in files:
-            if f.endswith(".json"):
-                fp = Path(root) / f
-                try:
-                    data = json.loads(fp.read_text(encoding="utf-8"))
-                    fields = data.get("load", {}).get("fields", [])
-                    fmap = {item["key"]: item.get("value") for item in fields if isinstance(item, dict) and "key" in item}
-                    
-                    # Extract KV cache
-                    k_cache = fmap.get("llm.load.llama.kCacheQuantizationType")
-                    kv_val = None
-                    if isinstance(k_cache, dict):
-                        if k_cache.get("checked") or k_cache.get("value"):
-                            kv_val = str(k_cache.get("value") or "").lower()
-                    elif isinstance(k_cache, str):
-                        kv_val = k_cache.lower()
+    for cfg_file in sorted(config_dir.glob("*.json")):
+        try:
+            data = json.loads(cfg_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        kv = _concrete_field(data, "kvQuantization", "kv_quant", "kvQuant")
+        flash = _concrete_field(data, "flashAttention", "flash_attention")
+        ctx = _concrete_field(data, "contextLength", "context_length", "ctx_len")
+        try:
+            ctx_int = int(ctx) if ctx is not None else None
+        except (TypeError, ValueError):
+            ctx_int = None
 
-                    flash_attn = fmap.get("llm.load.llama.flashAttention")
-                    ctx_len = fmap.get("llm.load.contextLength")
-                    
-                    cfg_dict = {
-                        "kv_quant": kv_val,
-                        "flash_attention": bool(flash_attn) if flash_attn is not None else None,
-                        "context_length": int(ctx_len) if ctx_len else None,
-                    }
-                    results[f.lower()] = cfg_dict
-                    stem = f.lower().replace(".gguf.json", "").replace(".json", "")
-                    results[stem] = cfg_dict
-                except Exception:
-                    pass
+        entry: dict = {}
+        if kv:
+            entry["kv_quant"] = str(kv).lower()
+        if flash is not None:
+            # Some LM Studio configs carry a string "false"/"0"; bool("false")
+            # would wrongly be True, so parse it as a real boolean.
+            if isinstance(flash, str):
+                low = flash.strip().lower()
+                entry["flash_attention"] = low in ("1", "true", "yes")
+            else:
+                entry["flash_attention"] = bool(flash)
+        if ctx_int:
+            entry["context_length"] = ctx_int
+        if entry:
+            results[cfg_file.stem.lower()] = entry
     return results
 
 
@@ -321,6 +345,8 @@ def detect_local_model_metadata(
     explicit_flash_attn: bool | None = None,
 ) -> dict:
     """Detect or aggregate quantization, KV cache quantization, and Flash Attention for local models."""
+    from .providers import is_local_api_base
+
     quant = explicit_quant
     kv_quant = explicit_kv_quant
     flash_attn = explicit_flash_attn
@@ -330,18 +356,20 @@ def detect_local_model_metadata(
     if not quant:
         quant = extract_quantization(model_name) or extract_quantization(model_id)
 
-    # 2. Check LM Studio catalog and concrete configs for matching model
+    # 2. Check LM Studio catalog and concrete configs for matching model.
+    #    Local rig detection parses the URL properly — "1234" appearing in an
+    #    arbitrary URL fragment is not an LM Studio endpoint.
     is_lm_studio = (
         model_id.startswith("lm_studio/")
-        or (api_base and "1234" in str(api_base))
+        or is_local_api_base(api_base)
         or "lm studio" in model_name.lower()
     )
 
     if is_lm_studio:
         catalog = get_lm_studio_catalog()
-        concrete_cfgs = get_lm_studio_concrete_configs()
+        concrete_cfgs = get_lm_studio_concrete_configs() or {}
         mid_norm = model_id.lower().replace("lm_studio/", "")
-        
+
         # Match catalog
         for item in catalog:
             key = str(item.get("modelKey", "")).lower()
@@ -361,10 +389,10 @@ def detect_local_model_metadata(
                         quant = str(q_info["name"]).upper()
                     elif path:
                         quant = extract_quantization(path)
-                
+
                 # Check concrete config match by filename
                 fname = Path(path).name.lower()
-                for ckey, cval in concrete_cfgs.items():
+                for ckey, cval in (concrete_cfgs or {}).items():
                     if ckey in fname or fname in ckey or (key and ckey in key):
                         if not kv_quant and cval.get("kv_quant"):
                             kv_quant = cval["kv_quant"]
@@ -377,7 +405,7 @@ def detect_local_model_metadata(
 
         # If still missing, check all concrete configs by model_name / id substrings
         if not kv_quant or flash_attn is None:
-            for ckey, cval in concrete_cfgs.items():
+            for ckey, cval in (concrete_cfgs or {}).items():
                 if ckey in mid_norm or mid_norm in ckey or (model_name and ckey in model_name.lower()):
                     if not kv_quant and cval.get("kv_quant"):
                         kv_quant = cval["kv_quant"]
@@ -387,12 +415,9 @@ def detect_local_model_metadata(
                         context_length = cval["context_length"]
                     break
 
-    # Defaults
-    if not kv_quant and is_lm_studio:
-        kv_quant = "q8_0"  # Default to q8_0 for LM Studio users using quantized KV cache
-    if flash_attn is None and is_lm_studio:
-        flash_attn = True
-
+    # No fabricated defaults: an unknown kv_quant / flash_attention stays None
+    # instead of inventing "q8_0" / True, which would put wrong hardware
+    # metadata on the leaderboard.
     return {
         "quantization": quant,
         "kv_quant": kv_quant,

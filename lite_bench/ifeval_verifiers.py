@@ -13,7 +13,11 @@ import string
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
-from langdetect import LangDetectException, detect
+from langdetect import DetectorFactory, LangDetectException, detect
+
+# langdetect is non-deterministic unless seeded; fix the seed so identical
+# responses always verify identically.
+DetectorFactory.seed = 0
 
 
 def _count_sentences(value: str) -> int:
@@ -65,8 +69,14 @@ def verify_number_paragraphs(response: str, **kwargs: Any) -> bool:
         return False
     # Official IFEval separates paragraphs with the markdown divider "***" for
     # this instruction (NOT blank lines), so a response with only blank-line
-    # breaks counts as a single paragraph.
-    return len(re.split(r"\s?\*\*\*\s?", response)) == target
+    # breaks counts as a single paragraph. The reference evaluator trims empty
+    # segments at the leading/trailing edges (e.g. "*** Para ***" is 1, not 3).
+    parts = re.split(r"\s?\*\*\*\s?", response)
+    while parts and not parts[0].strip():
+        parts.pop(0)
+    while parts and not parts[-1].strip():
+        parts.pop()
+    return len(parts) == target
 
 
 def verify_nth_paragraph_first_word(response: str, **kwargs: Any) -> bool:
@@ -146,12 +156,10 @@ def verify_multiple_sections(response: str, **kwargs: Any) -> bool:
 
 
 def verify_json_format(response: str, **kwargs: Any) -> bool:
-    text = response.strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```(?:json)?\s*\n?", "", text)
-        text = re.sub(r"\n?```\s*$", "", text).strip()
+    # Official semantics: the response must be raw JSON. Markdown fences are
+    # NOT stripped — "```json ... ```" fails, matching the reference evaluator.
     try:
-        json.loads(text)
+        json.loads(response.strip())
     except (json.JSONDecodeError, TypeError):
         return False
     return True
@@ -225,24 +233,30 @@ def verify_response_language(response: str, **kwargs: Any) -> bool:
 
 
 def verify_two_responses(response: str, **kwargs: Any) -> bool:
-    # Official IFEval: exactly one "******" divider, yielding two non-empty
-    # responses that differ from each other.
-    separator = "******"
-    if response.count(separator) != 1:
+    # Official IFEval: split on the "******" divider, drop empty leading/trailing
+    # segments, and require exactly two non-empty responses that differ.
+    parts = response.split("******")
+    while parts and not parts[0].strip():
+        parts.pop(0)
+    while parts and not parts[-1].strip():
+        parts.pop()
+    if len(parts) != 2:
         return False
-    left, right = response.split(separator)
-    left, right = left.strip(), right.strip()
+    left, right = parts[0].strip(), parts[1].strip()
     return bool(left) and bool(right) and left != right
 
 
 def verify_repeat_prompt(response: str, **kwargs: Any) -> bool:
     prompt = kwargs.get("prompt_to_repeat")
-    return isinstance(prompt, str) and response.strip().startswith(prompt.strip())
+    return isinstance(prompt, str) and response.strip().lower().startswith(prompt.strip().lower())
 
 
 def verify_end_checker(response: str, **kwargs: Any) -> bool:
     end_phrase = kwargs.get("end_phrase")
-    return isinstance(end_phrase, str) and response.strip().endswith(end_phrase)
+    return (
+        isinstance(end_phrase, str)
+        and response.strip().lower().endswith(end_phrase.strip().lower())
+    )
 
 
 def verify_quotation(response: str, **kwargs: Any) -> bool:
@@ -260,11 +274,15 @@ def verify_capital_word_frequency(response: str, **kwargs: Any) -> bool:
 
 
 def verify_english_lowercase(response: str, **kwargs: Any) -> bool:
-    return all(letter.islower() for letter in re.findall(r"[a-zA-Z]", response))
+    # Official semantics: a response with NO letters cannot demonstrate
+    # lowercase compliance — it fails rather than vacuously passing.
+    letters = re.findall(r"[a-zA-Z]", response)
+    return bool(letters) and all(letter.islower() for letter in letters)
 
 
 def verify_english_capital(response: str, **kwargs: Any) -> bool:
-    return all(letter.isupper() for letter in re.findall(r"[a-zA-Z]", response))
+    letters = re.findall(r"[a-zA-Z]", response)
+    return bool(letters) and all(letter.isupper() for letter in letters)
 
 
 def verify_no_comma(response: str, **kwargs: Any) -> bool:

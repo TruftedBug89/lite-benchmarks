@@ -27,9 +27,30 @@ LOG_DIR = ROOT_DIR / "logs"
 
 _NS = "litebench"
 _RUN_LOG: Path | None = None
+_RUN_LOG_LOCK = __import__("threading").Lock()
 
 _SECRET_PATTERNS = re.compile(
-    r"Bearer\s+\S+|sk-\S+|api[_-]?key[=:]\s*\S+|token[=:]\s*\S+",
+    # Generic headers / assignments
+    r"Bearer\s+\S+"
+    r"|api[_-]?key[=:]\s*\S+"
+    r"|token[=:]\s*\S+"
+    # OpenAI-style keys, incl. the sk-ant- (Anthropic), sk-proj- (OpenAI
+    # project) and sk-svcacct- (OpenAI service account) variants
+    r"|sk-(?:ant-|proj-|svcacct-|admin-)?[A-Za-z0-9_\-]{10,}\S*"
+    # xAI keys
+    r"|xai-[A-Za-z0-9_\-]{10,}\S*"
+    # Google API keys / OAuth refresh tokens
+    r"|AIza[0-9A-Za-z_\-]{10,}\S*"
+    r"|1//[0-9A-Za-z_\-]{20,}\S*"
+    # GitHub tokens
+    r"|gh[pousr]_[A-Za-z0-9]{10,}\S*"
+    # HuggingFace / Groq tokens
+    r"|hf_[A-Za-z0-9]{10,}\S*"
+    r"|gsk_[A-Za-z0-9]{10,}\S*"
+    # AWS access key IDs
+    r"|AKIA[0-9A-Z]{16,}\S*"
+    # JWT (three dot-separated base64url segments)
+    r"|eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}",
     re.IGNORECASE,
 )
 
@@ -47,7 +68,8 @@ def get_logger(name: str) -> logging.Logger:
 
 def run_log_path() -> Path | None:
     """Absolute path of the currently open run log, or None."""
-    return _RUN_LOG
+    with _RUN_LOG_LOCK:
+        return _RUN_LOG
 
 
 def run_log_rel() -> str:
@@ -61,16 +83,24 @@ def log_ref() -> str:
     return f" → {rel}" if rel else ""
 
 
+class ScrubbingFormatter(logging.Formatter):
+    def __init__(self, fmt: str, datefmt: str | None = None, append_log_ref: bool = False):
+        super().__init__(fmt, datefmt)
+        self.append_log_ref = append_log_ref
+
+    def format(self, record: logging.LogRecord) -> str:
+        s = super().format(record)
+        if self.append_log_ref:
+            s += log_ref()
+        return scrub(s)
+
+
 def _console_handler() -> logging.Handler:
     """Static console handler: ERROR+ only, each line ends with the run-log ref
     so a critical line on the console always says where the details live."""
     handler = logging.StreamHandler()
     handler.setLevel(logging.ERROR)
-    handler.setFormatter(
-        logging.Formatter(
-            "%(levelname)s %(message)s" + log_ref(),
-        )
-    )
+    handler.setFormatter(ScrubbingFormatter("%(levelname)s %(message)s", append_log_ref=True))
     handler._lb_console = True  # type: ignore[attr-defined]
     return handler
 
@@ -83,34 +113,47 @@ def open_run_log(suffix: str = "") -> Path:
     console handler is registered once at first import.
     """
     global _RUN_LOG
-    LOG_DIR.mkdir(parents=True, exist_ok=True)
-    stamp = time.strftime("%Y%m%d_%H%M%S")
-    name = f"run_{stamp}" + (f"_{suffix}" if suffix else "") + ".log"
-    path = LOG_DIR / name
-    _RUN_LOG = path
+    # Sanitize suffix to avoid path traversal / injection
+    if suffix:
+        suffix = re.sub(r"[^A-Za-z0-9_\-]", "_", suffix)[:32]
+    with _RUN_LOG_LOCK:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        name = f"run_{stamp}" + (f"_{suffix}" if suffix else "") + ".log"
+        path = LOG_DIR / name
+        # Ensure unique file if two calls within same second (avoid handler aliasing)
+        counter = 0
+        while path.exists():
+            counter += 1
+            name = f"run_{stamp}" + (f"_{suffix}" if suffix else "") + f"_{counter}.log"
+            path = LOG_DIR / name
+        _RUN_LOG = path
 
-    logger = logging.getLogger(_NS)
-    logger.setLevel(logging.DEBUG)
-    logger.propagate = False
+        logger = logging.getLogger(_NS)
+        logger.setLevel(logging.DEBUG)
+        logger.propagate = False
 
-    for h in list(logger.handlers):
-        if getattr(h, "_lb_console", False):
-            continue
-        logger.removeHandler(h)
-        h.close()
+        for h in list(logger.handlers):
+            if getattr(h, "_lb_console", False):
+                continue
+            logger.removeHandler(h)
+            try:
+                h.close()
+            except Exception:
+                pass
 
-    file_handler = logging.FileHandler(path, encoding="utf-8")
-    file_handler._lb_file = True  # type: ignore[attr-defined]
-    file_handler.setLevel(logging.DEBUG)
-    file_handler.setFormatter(
-        logging.Formatter(
-            "%(asctime)s.%(msecs)03d | %(levelname)-5s | %(threadName)-12s | "
-            "%(name)s | %(filename)s:%(lineno)d | %(message)s",
-            datefmt="%H:%M:%S",
+        file_handler = logging.FileHandler(path, encoding="utf-8")
+        file_handler._lb_file = True  # type: ignore[attr-defined]
+        file_handler.setLevel(logging.DEBUG)
+        file_handler.setFormatter(
+            ScrubbingFormatter(
+                "%(asctime)s.%(msecs)03d | %(levelname)-5s | %(threadName)-12s | "
+                "%(name)s | %(filename)s:%(lineno)d | %(message)s",
+                datefmt="%H:%M:%S",
+            )
         )
-    )
-    logger.addHandler(file_handler)
+        logger.addHandler(file_handler)
 
-    if not any(getattr(h, "_lb_console", False) for h in logger.handlers):
-        logger.addHandler(_console_handler())
-    return path
+        if not any(getattr(h, "_lb_console", False) for h in logger.handlers):
+            logger.addHandler(_console_handler())
+        return path

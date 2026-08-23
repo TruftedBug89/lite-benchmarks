@@ -55,20 +55,19 @@ class JudgeIntegrityTests(unittest.TestCase):
                 self.assertIn("overall_score", summary)
 
     def test_question_hash_determinism(self) -> None:
-        """Verify compute_question_hash is deterministic across various question structures."""
+        """compute_question_hash is deterministic and content-complete: the
+        same questions hash identically, different content (even under
+        different column names) hashes differently — the old field-probing
+        hash collapsed tau_bench/bigcodebench rows to their indices."""
         questions_a = [{"question": "What is 2+2?"}, {"question": "What is 3+3?"}]
         questions_b = [{"prompt": "What is 2+2?"}, {"prompt": "What is 3+3?"}]
-        questions_c = [{"problem": "What is 2+2?"}, {"problem": "What is 3+3?"}]
 
         hash_a = compute_question_hash(questions_a)
-        hash_b = compute_question_hash(questions_b)
-        hash_c = compute_question_hash(questions_c)
-
         self.assertEqual(len(hash_a), 12)
-        self.assertEqual(hash_a, hash_b)
-        self.assertEqual(hash_b, hash_c)
         # Repeated call must produce identical hash
         self.assertEqual(compute_question_hash(questions_a), hash_a)
+        # Different column name = different content = different hash
+        self.assertNotEqual(hash_a, compute_question_hash(questions_b))
 
     # ---------------------------------------------------------------------------
     # 2. Answer Extraction Integrity Tests
@@ -104,9 +103,9 @@ class JudgeIntegrityTests(unittest.TestCase):
 
     def test_normalize_latex_consistency(self) -> None:
         """Verify _normalize_latex normalizes TeX spacing, text commands, and fraction variants."""
-        self.assertEqual(_normalize_latex(" \\dfrac{3}{5} "), "\\frac{3}{5}")
-        self.assertEqual(_normalize_latex("3\\,x"), "3x")
-        self.assertEqual(_normalize_latex("90^\\circ"), "90^")
+        self.assertEqual(_normalize_latex(r" \dfrac{3}{5} "), r"\frac{3}{5}")
+        self.assertEqual(_normalize_latex(r"3\,x"), "3x")
+        self.assertEqual(_normalize_latex(r"90^\circ"), r"90^")
 
     # ---------------------------------------------------------------------------
     # 3. Benchmark Evaluator Precision Tests
@@ -175,9 +174,10 @@ class JudgeIntegrityTests(unittest.TestCase):
         three_paras = "Para 1 *** Para 2 *** Para 3"
         self.assertTrue(verify_number_paragraphs(three_paras, num_paragraphs=3))
 
-        # JSON code block format
+        # Official IFEval semantics: raw JSON passes, markdown fences do NOT.
+        self.assertTrue(verify_json_format('{"valid": true}'))
         json_resp = "```json\n{\"valid\": true}\n```"
-        self.assertTrue(verify_json_format(json_resp))
+        self.assertFalse(verify_json_format(json_resp))
 
 
 if __name__ == "__main__":

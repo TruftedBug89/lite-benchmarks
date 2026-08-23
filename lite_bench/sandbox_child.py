@@ -17,15 +17,26 @@ policy that the static scan cannot express:
     already point inside it, so ``tempfile``-based test harnesses work as-is.
 
   * Loopback-only networking. ``socket.socket.connect`` / ``bind`` /
-    ``connect_ex`` and ``socket.create_connection`` are wrapped so connections
-    may only target loopback addresses (``127.0.0.0/8``, ``::1``, ``localhost``;
-    ``bind`` additionally allows ``INADDR_ANY``). Any non-loopback target raises
-    ``OSError`` *immediately* — a port scanner therefore reports "closed"
-    instead of hanging on a routed address, and no outbound internet connection
-    can ever be established. ``ssl`` simply wraps an already-confined socket.
+    ``connect_ex`` / ``sendto`` / ``sendmsg`` and ``socket.create_connection``
+    are wrapped so traffic may only target loopback addresses
+    (``127.0.0.0/8``, ``::1``, ``localhost``; ``bind`` additionally allows
+    ``INADDR_ANY``). Any non-loopback target raises ``OSError`` *immediately* —
+    a port scanner therefore reports "closed" instead of hanging on a routed
+    address, and no outbound internet connection can ever be established.
+    ``sendto``/``sendmsg`` are checked per call because UDP needs no
+    ``connect()``; ``getaddrinfo``/``gethostbyname`` refuse to resolve
+    non-loopback hostnames at all, so no DNS side channel remains either.
+    ``ssl`` simply wraps an already-confined socket.
 
   * ``sqlite3.connect`` path confinement (it opens its database file at the C
     level, bypassing the Python ``open`` hooks above).
+
+  * Runtime import blocker (``sys.meta_path``) for the sandbox/harness modules
+    themselves, plus neutered ``subprocess.*`` entry points. Deliberately
+    NARROW: numpy/pandas/matplotlib/sympy all import ``ctypes`` transitively,
+    so FFI modules cannot be vetoed here without breaking every scientific
+    import — the AST scan plus the OS-level child confinement (restricted
+    token / Job Object / rlimits) are the gates for those.
 
 This is not a perfect boundary against a determined adversary (the untrusted
 code shares the interpreter and could in principle crawl object graphs), but
@@ -83,13 +94,14 @@ class _PathGate:
         try:
             import site
 
-            for p in list(site.getsitepackages()) + [site.getusersitepackages()]:
+            # System site-packages holds the libraries code benchmarks import
+            # (numpy / sympy / etc.), so it must stay readable. The user-writable
+            # user site-packages and the harness working directory are NOT added:
+            # an untrusted solution should only import from the trusted install,
+            # never read arbitrary user files adjacent to the run.
+            for p in [*site.getsitepackages()]:
                 if p and os.path.isdir(p):
                     read_roots.add(self._normalize(p))
-        except Exception:
-            pass
-        try:
-            read_roots.add(self._normalize(os.getcwd()))
         except Exception:
             pass
         self._read_roots = read_roots
@@ -103,7 +115,9 @@ class _PathGate:
         s = str(path)
         if not s:
             raise _SandboxViolation("sandbox: empty path rejected")
-        if s.startswith(("\\\\?\\", "\\\\.\\", "\\\\")):
+        # Reject NT device/UNC namespaces in both slash styles.
+        s_slash = s.replace("/", "\\")
+        if s_slash.startswith(("\\\\?\\", "\\\\.\\", "\\\\", "//?/", "//./", "//")):
             raise _SandboxViolation(f"sandbox: device/UNC path rejected: {s!r}")
         body = s[2:] if (len(s) >= 2 and s[1] == ":") else s
         if ":" in body:
@@ -197,8 +211,83 @@ def _host_of(address) -> str:
     return str(address)
 
 
+def _loopback_or_any_literal(host) -> bool:
+    """True iff ``host`` is a wildcard/loopback NAME or IP *literal*.
+
+    Never resolves: the resolver guard must reject foreign hostnames without
+    emitting a DNS query, otherwise the query itself is an exfiltration side
+    channel.
+    """
+    import ipaddress
+
+    h = str(host).strip().lower()
+    if not h or h in ("*", "0.0.0.0", "::"):
+        return True
+    if h in _LOOPBACK_NAMES:
+        return True
+    try:
+        return ipaddress.ip_address(h.split("%", 1)[0]).is_loopback
+    except ValueError:
+        return False
+
+
+def _check_send_address(args, api: str) -> None:
+    """Validate the destination of sendto/sendmsg-style calls.
+
+    The address is the last positional argument that looks like an address
+    (sendto(data, addr) / sendto(data, flags, addr) / sendmsg(bufs, anc,
+    flags, addr)); ancillary data (a list) and flags (an int) are skipped.
+    Unconnected sends without any address fall through to the socket stack's
+    own TypeError.
+    """
+    address = None
+    for candidate in reversed(args):
+        if isinstance(candidate, (tuple, str, bytes)):
+            address = candidate
+            break
+    if address is None:
+        return
+    host = _host_of(address)
+    if not _is_loopback_host(host):
+        raise OSError(
+            errno.EACCES,
+            f"sandbox: non-loopback {api} blocked: {host!r}",
+        )
+
+
 # Filled in by install(); the pristine resolvers used by the loopback check.
 _ORIG_GETADDRINFO = None
+
+# Handle to the installed import blocker. The trusted execution bridge
+# (appended to the child script by sandbox.py) toggles ``.enabled`` around the
+# untrusted phase; untrusted code cannot reach this name (it never enters the
+# untrusted namespace) but the harness phase needs it disabled so dataset
+# harnesses may import freely.
+_import_blocker = None
+
+# Modules whose *import alone* is an escape primitive and that no legitimate
+# library transitively imports at module scope. Keep this narrow: numpy,
+# pandas, matplotlib and friends all pull in ``ctypes``, and matplotlib pulls
+# in ``subprocess``, so vetoing those here would break real solutions.
+_RUNTIME_BLOCKED_MODULES = frozenset(
+    {
+        "lite_bench", "sandbox_child", "windows_sandbox",
+    }
+)
+
+
+class _ImportBlocker:
+    """Meta-path finder vetoing imports of the sandbox/harness modules."""
+
+    def __init__(self) -> None:
+        self.enabled = True
+
+    def find_spec(self, fullname, path=None, target=None):
+        if self.enabled and fullname.partition(".")[0] in _RUNTIME_BLOCKED_MODULES:
+            raise _SandboxViolation(
+                f"sandbox: importing '{fullname}' is blocked"
+            )
+        return None
 
 
 def install() -> None:
@@ -255,8 +344,25 @@ def install() -> None:
         orig_sqlite_connect = sqlite3.connect
 
         def guarded_sqlite_connect(database, *a, **k):
-            if not isinstance(database, str) or database not in (":memory:", ""):
+            # sqlite3 also accepts bytes/PathLike and URI filenames (file:...).
+            if isinstance(database, bytes):
+                try:
+                    database = os.fsdecode(database)
+                except Exception as _exc:
+                    raise _SandboxViolation(f"sandbox: sqlite path rejected: {database!r}") from _exc
+            elif hasattr(database, "__fspath__"):
+                try:
+                    database = os.fspath(database)
+                except Exception as _exc:
+                    raise _SandboxViolation(f"sandbox: sqlite path rejected: {database!r}") from _exc
+            if isinstance(database, str) and database not in (":memory:", ""):
+                # URI filenames bypass directory checks; block them outright.
+                if database.startswith("file:"):
+                    raise _SandboxViolation(f"sandbox: sqlite URI blocked: {database!r}")
                 gate.check(database, write=True)
+            elif database not in (":memory:", ""):
+                # Non-string, non-empty: fail closed
+                raise _SandboxViolation(f"sandbox: sqlite path type blocked: {type(database).__name__}")
             return orig_sqlite_connect(database, *a, **k)
 
         sqlite3.connect = guarded_sqlite_connect
@@ -295,6 +401,15 @@ def install() -> None:
                     )
                 return super().bind(address)
 
+            def sendto(self, data, *args):
+                # UDP needs no connect(): check the destination on every send.
+                _check_send_address(args, "sendto")
+                return super().sendto(data, *args)
+
+            def sendmsg(self, data, *args):
+                _check_send_address(args, "sendmsg")
+                return super().sendmsg(data, *args)
+
         def guarded_create_connection(address, *a, **k):
             if not _is_loopback_host(_host_of(address)):
                 raise OSError(
@@ -303,8 +418,32 @@ def install() -> None:
                 )
             return orig_create_connection(address, *a, **k)
 
+        def guarded_getaddrinfo(host, port, *a, **k):
+            # Resolve nothing for foreign hosts: a DNS query is itself an
+            # egress side channel. Wildcards are allowed for bind()-style
+            # callers; actual binds are gated separately above.
+            if host is not None and not _loopback_or_any_literal(host):
+                raise _SandboxViolation(
+                    f"sandbox: resolving non-loopback host blocked: {host!r}"
+                )
+            return _ORIG_GETADDRINFO(host, port, *a, **k)
+
+        def _guard_resolver(fn, api):
+            def wrapper(host, *a, **k):
+                if not _loopback_or_any_literal(host):
+                    raise _SandboxViolation(
+                        f"sandbox: resolving non-loopback host blocked: {host!r}"
+                    )
+                return fn(host, *a, **k)
+            return wrapper
+
         socket.socket = GuardedSocket
         socket.create_connection = guarded_create_connection
+        socket.getaddrinfo = guarded_getaddrinfo
+        if hasattr(socket, "gethostbyname"):
+            socket.gethostbyname = _guard_resolver(socket.gethostbyname, "gethostbyname")
+        if hasattr(socket, "gethostbyname_ex"):
+            socket.gethostbyname_ex = _guard_resolver(socket.gethostbyname_ex, "gethostbyname_ex")
         # The SocketType alias some code imports; keep it consistent.
         if hasattr(socket, "SocketType"):
             socket.SocketType = GuardedSocket
@@ -368,7 +507,17 @@ def install() -> None:
         import nt  # type: ignore  # raw builtin module behind os on Windows
         _os_namespaces = [os, nt]
     except ImportError:
-        _os_namespaces = [os]
+        try:
+            import posix  # type: ignore  # raw builtin module behind os on POSIX
+            _os_namespaces = [os, posix]
+        except ImportError:
+            _os_namespaces = [os]
+
+    # hard-link creation can also escape the prefix check (link outside root -> later open)
+    for mod in _os_namespaces:
+        for name in ("symlink", "link"):
+            if hasattr(mod, name):
+                setattr(mod, name, _raiser(f"os.{name} (link creation)"))
 
     for mod in _os_namespaces:
         for name in _KILL_NAMES:
@@ -402,3 +551,29 @@ def install() -> None:
                 setattr(shutil, name, _raiser(f"shutil.{name} (archive)"))
     except Exception:
         pass
+
+    # ---- subprocess neutering --------------------------------------------
+    # The AST scan blocks ``import subprocess`` in untrusted source, but
+    # libraries (matplotlib et al.) import it transitively and must keep
+    # working; only the process-creation entry points raise. _SandboxViolation
+    # subclasses PermissionError precisely so library try/except OSError paths
+    # (e.g. matplotlib's optional font probing) degrade gracefully.
+    try:
+        import subprocess
+
+        for name in ("Popen", "run", "call", "check_call", "check_output"):
+            if hasattr(subprocess, name):
+                setattr(subprocess, name, _raiser(f"subprocess.{name} (process creation)"))
+    except Exception:
+        pass
+
+    # ---- sandbox/harness import blocker -----------------------------------
+    global _import_blocker
+    if _import_blocker is None:
+        _import_blocker = _ImportBlocker()
+        sys.meta_path.insert(0, _import_blocker)
+
+    # pathlib: Path.write_text/read_text/open etc. go through builtins.open
+    # already, but Path.rename/replace/unlink/mkdir touch the filesystem
+    # directly via os.* which is already guarded above, so no extra hook
+    # needed. Keeping this comment as documentation.

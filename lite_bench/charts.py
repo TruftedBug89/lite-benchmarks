@@ -131,7 +131,7 @@ def _category_bars(ranked, cat_scores, cat_names, out: Path) -> str:
     fig, ax = plt.subplots(figsize=(12, 6))
     for i, mname in enumerate(ranked):
         vals = [
-            score * 100 if (score := cat_scores[mname].get(category)) is not None else np.nan
+            (s * 100 if (s := cat_scores[mname].get(category)) is not None else np.nan)
             for category in cat_names
         ]
         offset = (i - len(ranked) / 2 + 0.5) * width
@@ -153,6 +153,17 @@ def _category_bars(ranked, cat_scores, cat_names, out: Path) -> str:
 def _radar(ranked, cat_scores, cat_names, out: Path) -> str:
     labels = [CATEGORY_LABELS.get(c, c) for c in cat_names]
     n = len(labels)
+    if n < 3:
+        # Radar needs >=3 axes; fall back to a simple bar chart so the file still renders.
+        fig, ax = plt.subplots(figsize=(8, 4))
+        ax.text(0.5, 0.5, "Radar requires ≥3 categories", ha="center", va="center", fontsize=12, color="#64748b")
+        ax.axis("off")
+        ax.set_title("Category Radar", fontweight="bold", pad=20)
+        path = out / "radar.png"
+        fig.tight_layout()
+        fig.savefig(path, dpi=150, bbox_inches="tight")
+        plt.close(fig)
+        return _rel(path)
     angles = np.linspace(0, 2 * np.pi, n, endpoint=False).tolist()
     angles += angles[:1]
     fig, ax = plt.subplots(figsize=(8, 8), subplot_kw=dict(polar=True))
@@ -177,6 +188,16 @@ def _radar(ranked, cat_scores, cat_names, out: Path) -> str:
 
 
 def _heatmap(ranked, bench_scores, bench_names, config, out: Path) -> str:
+    if not bench_names:
+        fig, ax = plt.subplots(figsize=(8, 4))
+        ax.text(0.5, 0.5, "No benchmarks configured", ha="center", va="center", fontsize=12, color="#64748b")
+        ax.axis("off")
+        ax.set_title("Benchmark Heatmap", fontweight="bold")
+        path = out / "heatmap.png"
+        fig.tight_layout()
+        fig.savefig(path, dpi=150)
+        plt.close(fig)
+        return _rel(path)
     labels = [
         BENCHMARK_INFO.get(b, {}).get("display", b) for b in bench_names
     ]

@@ -31,6 +31,6 @@ const { id, title, desc, height = "h-80", class: cls = "" } = Astro.props;
       </svg>
     </button>
   </div>
-  <div class={`lb-chart mt-4 ${height}`} data-chart={id} role="img" aria-label={title}></div>
+  <div class={`lb-chart mt-4 ${height}`} data-chart={id} role="img" aria-label={title + (desc ? ` — ${desc}` : "")}></div>
 </div>
 

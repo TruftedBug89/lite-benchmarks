@@ -210,18 +210,28 @@ function initNavigation() {
 
   sections.forEach((sec) => io.observe(sec));
 
-  // Back to Top Button
+  // Back to Top Button (throttled via rAF to avoid scroll jank)
   const btt = $("#back-to-top");
   if (btt) {
-    window.addEventListener("scroll", () => {
-      if (window.scrollY > 400) {
-        btt.classList.remove("opacity-0", "pointer-events-none");
-        btt.classList.add("opacity-100", "pointer-events-auto");
-      } else {
-        btt.classList.add("opacity-0", "pointer-events-none");
-        btt.classList.remove("opacity-100", "pointer-events-auto");
-      }
-    });
+    let ticking = false;
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          if (window.scrollY > 400) {
+            btt.classList.remove("opacity-0", "pointer-events-none");
+            btt.classList.add("opacity-100", "pointer-events-auto");
+          } else {
+            btt.classList.add("opacity-0", "pointer-events-none");
+            btt.classList.remove("opacity-100", "pointer-events-auto");
+          }
+          ticking = false;
+        });
+      },
+      { passive: true },
+    );
 
     btt.addEventListener("click", () => {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -233,7 +243,8 @@ function initNavigation() {
   const mobileMenu = $("#mobile-menu");
   if (mobileBtn && mobileMenu) {
     mobileBtn.addEventListener("click", () => {
-      mobileMenu.classList.toggle("hidden");
+      const hidden = mobileMenu.classList.toggle("hidden");
+      mobileBtn.setAttribute("aria-expanded", String(!hidden));
     });
     $$(".mobile-nav-link").forEach((link) => {
       link.addEventListener("click", () => {
@@ -247,19 +258,23 @@ function initChartExpansion() {
   $$("[data-expand-chart]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const chartId = btn.dataset.expandChart;
+      if (!chartId) return;
       const chartEl = $(`[data-chart="${chartId}"]`);
       if (!chartEl) return;
 
       const backdrop = document.createElement("div");
       backdrop.className = "chart-modal-backdrop";
-      
+      backdrop.setAttribute("role", "dialog");
+      backdrop.setAttribute("aria-modal", "true");
+
       const modal = document.createElement("div");
       modal.className = "relative w-full max-w-5xl rounded-2xl border border-edge bg-panel p-6 shadow-2xl";
-      
+
+      const title = btn.getAttribute("aria-label")?.replace(/^Expand\s+/, "") ?? "Chart";
       modal.innerHTML = `
         <div class="flex items-center justify-between pb-4 border-b border-edge">
-          <h3 class="font-display text-lg font-semibold tracking-tight">Expanded View</h3>
-          <button type="button" class="close-modal text-muted hover:text-fg font-mono text-xl p-1">✕</button>
+          <h3 class="font-display text-lg font-semibold tracking-tight">${title}</h3>
+          <button type="button" aria-label="Close dialog" class="close-modal text-muted hover:text-fg font-mono text-xl p-1">\u2715</button>
         </div>
         <div class="modal-chart-container h-[70vh] w-full mt-4"></div>
       `;
@@ -280,7 +295,14 @@ function initChartExpansion() {
 
       const closeModal = () => {
         backdrop.remove();
+        document.removeEventListener("keydown", onKey);
+        (btn as HTMLElement).focus();
       };
+
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape") closeModal();
+      };
+      document.addEventListener("keydown", onKey);
 
       modal.querySelector(".close-modal")?.addEventListener("click", closeModal);
       backdrop.addEventListener("click", (e) => {

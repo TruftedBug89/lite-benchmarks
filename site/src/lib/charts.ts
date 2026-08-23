@@ -83,11 +83,16 @@ const axisLabel = (t: Theme) => ({ color: t.muted, fontFamily: MONO, fontSize: 1
 
 const scored = summary.models.filter((m) => m.overall != null);
 
-const kFmt = (v: number): string =>
-  v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${Math.round(v / 1e3)}K` : `${v}`;
+const kFmt = (v: number): string => {
+  if (!Number.isFinite(v)) return "—";
+  return v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${Math.round(v / 1e3)}K` : `${v}`;
+};
 
 function costOption(t: Theme): Opt {
   const pts = scored.filter((m) => m.cost_usd != null);
+  if (pts.length === 0) {
+    return { title: { text: "No cost data yet", left: "center", top: "center", textStyle: { color: t.muted, fontFamily: MONO, fontSize: 12 } } };
+  }
   const maxTps = Math.max(...pts.map((m) => m.avg_tps ?? 0), 1);
   return {
     grid: { left: 52, right: 28, top: 24, bottom: 58 },
@@ -134,7 +139,13 @@ function costOption(t: Theme): Opt {
 
 function radarOption(t: Theme): Opt {
   const top = scored.slice(0, 5);
+  if (top.length === 0) {
+    return { title: { text: "No scored models yet", left: "center", top: "center", textStyle: { color: t.muted, fontFamily: MONO, fontSize: 12 } } };
+  }
   const cats = summary.categories.filter((c) => top.some((m) => m.categories[c.key] != null));
+  if (cats.length === 0) {
+    return { title: { text: "No category data", left: "center", top: "center", textStyle: { color: t.muted, fontFamily: MONO, fontSize: 12 } } };
+  }
   return {
     tooltip: { ...tooltip(t), trigger: "item" },
     legend: { ...legend(t), data: top.map((m) => m.name) },
@@ -166,6 +177,9 @@ function radarOption(t: Theme): Opt {
 
 function catbarsOption(t: Theme): Opt {
   const top = scored.slice(0, 5);
+  if (top.length === 0) {
+    return { title: { text: "No scored models yet", left: "center", top: "center", textStyle: { color: t.muted, fontFamily: MONO, fontSize: 12 } } };
+  }
   const cats = summary.categories;
   return {
     grid: { left: 40, right: 12, top: 16, bottom: 64 },
@@ -286,6 +300,9 @@ function heatmapOption(t: Theme): Opt {
 
 function tokensOption(t: Theme): Opt {
   const models = summary.models.filter((m) => m.tokens.total > 0);
+  if (models.length === 0) {
+    return { title: { text: "No token data yet", left: "center", top: "center", textStyle: { color: t.muted, fontFamily: MONO, fontSize: 12 } } };
+  }
   const seg = (key: "input" | "thinking" | "output", name: string, color: string, last = false) => ({
     name,
     type: "bar" as const,
@@ -326,6 +343,9 @@ function tokensOption(t: Theme): Opt {
 
 function thinkingOption(t: Theme): Opt {
   const pts = scored;
+  if (pts.length === 0) {
+    return { title: { text: "No scored models yet", left: "center", top: "center", textStyle: { color: t.muted, fontFamily: MONO, fontSize: 12 } } };
+  }
   return {
     grid: { left: 48, right: 120, top: 20, bottom: 56 },
     tooltip: {

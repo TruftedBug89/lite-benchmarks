@@ -127,8 +127,9 @@ class EvaluationPrecisionTests(unittest.TestCase):
         self.assertTrue(verify_forbidden_words(text, forbidden_words=["cat"]))
 
     def test_ifeval_json_code_blocks(self) -> None:
-        response = "```json\n{\"status\": \"ok\"}\n```"
-        self.assertTrue(verify_json_format(response))
+        # Official IFEval semantics: only raw JSON passes; fences are NOT stripped.
+        self.assertTrue(verify_json_format('{"status": "ok"}'))
+        self.assertFalse(verify_json_format("```json\n{\"status\": \"ok\"}\n```"))
 
     # ── Multiple-choice extraction: prose false positives must not hijack ──
 
@@ -158,9 +159,9 @@ class EvaluationPrecisionTests(unittest.TestCase):
     # ── MATH-500: false positives stay blocked, true equivalences now pass ─
 
     def test_math500_symbolic_gold_not_matched_to_bare_number(self) -> None:
-        """A symbolic gold must NOT be matched by an UNequal bare number. The
+        r"""A symbolic gold must NOT be matched by an UNequal bare number. The
         sympy fallback proves equivalence, so it keeps the false-positive guards
-        (\\sqrt{2} != 2, 3\\sqrt{2} != 2, \\frac{3}{5} != 2) while now accepting
+        (\sqrt{2} != 2, 3\sqrt{2} != 2, \frac{3}{5} != 2) while now accepting
         answers that are genuinely equal (see the equivalence test below)."""
         bench = MATH500Benchmark(self.config, self.settings)
 
@@ -219,6 +220,27 @@ class EvaluationPrecisionTests(unittest.TestCase):
         self.assertEqual(bench.evaluate(q, "\\boxed{4.4e-9}"), 1.0)
         # A genuinely wrong value still scores 0.
         self.assertEqual(bench.evaluate(q, "\\boxed{9.9 \\times 10^{-9}}"), 0.0)
+
+    def test_verify_json_format_malformed(self) -> None:
+        self.assertFalse(verify_json_format("{malformed json"))
+        self.assertFalse(verify_json_format("```json\n{bad: true}\n```"))
+        self.assertFalse(verify_json_format(""))
+
+    def test_toxic_syntax_unicode_corruption(self) -> None:
+        toxic_str = "Toxic \x00 \xff \U0001f4a9 string"
+        self.assertFalse(verify_json_format(toxic_str))
+        self.assertFalse(verify_number_words(toxic_str, relation="equal to", num_words=100))
+        self.assertEqual(_extract_boxed(f"\\boxed{{{toxic_str}}}"), toxic_str)
+        self.assertEqual(_extract_letter(toxic_str, {"A", "B", "C"}), None)
+
+    def test_infinite_loop_sandbox(self) -> None:
+        from lite_bench.sandbox import execute_sandboxed
+        # Infinite loop
+        untrusted = "while True: pass"
+        trusted = "assert True"
+        passed, issues = execute_sandboxed(untrusted, trusted, timeout=1, allow_execution=True)
+        self.assertFalse(passed)
+        self.assertTrue(any("execution timed out" in issue for issue in issues))
 
 
 if __name__ == "__main__":

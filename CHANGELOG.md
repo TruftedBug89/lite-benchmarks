@@ -1,5 +1,158 @@
 # Changelog
 
+## [Unreleased] — 2026-08-22
+
+### Continue / resume runs (new)
+
+A first-class **continue** system so an interrupted benchmark run is never
+wasted. Instead of partial runs, you can resume under the *same conditions* —
+same provider, endpoint, thinking effort, token caps, temperature and seed.
+
+- **Conditions fingerprint** (`lite_bench/continue_run.py`): every benchmark
+  result now records a `conditions_hash` alongside its `question_hash`. A
+  continue only reuses prior work when *both* match; if the provider or
+  settings changed since the prior run, that benchmark is re-run cleanly
+  instead of silently mixing conditions.
+- **Run manifest** (`results/run_manifest.json`): a durable, secret-free record
+  of each run's conditions and per-(model, benchmark) progress, so a continue
+  plan can be computed instantly without re-downloading any dataset.
+- **Continue planner**: `plan_continue()` decides skip-complete /
+  resume-partial / re-run-drift / run-new for every (model, benchmark) pair.
+- **CLI**: `py bench_192.py --bench all --continue` resumes; add `--plan-only`
+  to preview the plan without running. The plan works fully offline (falls back
+  to `custom_models.json` when the rig is unreachable).
+- **Dashboard**: a ⏩ Continue button with a plan-preview modal
+  (`POST /api/continue-plan`), and `POST /api/run` now accepts
+  `{"mode": "continue"}` to resume instead of starting fresh.
+- **Safety**: `run_async` now validates the payload *before* setting
+  `is_running`, so a bad request can no longer wedge the dashboard.
+
+Runtime resilience against endpoints that cap request duration.
+
+- **Streaming + auto-continue for long generations** (`lite_bench/providers.py`):
+  some servers/proxies kill any request longer than a fixed wall clock (observed:
+  exactly 300s on an OpenAI-compatible rig, surfacing as `upstream error` 5xx or a
+  mid-stream connection drop). Buffered requests lose everything at the cut, so
+  long thinking generations could never complete. `generate()` now detects the
+  mid-generation-cut error signature, switches that model to streaming-first
+  (partial text survives the cut), and automatically continues the generation with
+  follow-up "continue exactly where you left off" requests until the model
+  finishes, the token budget is exhausted (reported as `finish_reason=length`), or
+  a continuation limit is hit. Attempt counts, dropped params, and summed token
+  usage are recorded; non-cut errors still propagate to the engine's retry loop.
+- **`bench_192.py` resume support**: benchmarks already completed in
+  `results/latest.json` are skipped (hash-matched) instead of re-billed, and
+  in-flight benchmarks replay their per-question checkpoint journals.
+- **`bench_192.py` unsafe-exec fixes**: loads `.env` (like the dashboard) and reads
+  the documented `LITE_BENCH_ALLOW_UNSAFE` name (was a typo'd
+  `LITEBENCH_ALLOW_UNSAFE` that never matched), and threads the flag into
+  `Settings` so sandboxed code benchmarks actually run from the CLI.
+
+## [Unreleased] — 2026-08-21
+
+Production-readiness audit fixes: scoring integrity, sandbox escapes, web security.
+
+### Scoring integrity (critical)
+- **Deterministic graders are actually used now**: `BenchmarkBase.evaluate_detailed`
+  previously routed every benchmark without its own override to the LLM judge, leaving
+  the deterministic verifiers for scibench / aime / math_500 / supergpqa / scicode /
+  tau_bench as dead code. `evaluate_detailed` now wraps the deterministic
+  `evaluate()`; the judge is only reachable via an explicit `uses_judge = True`
+  opt-in. A registry-wide test asserts no benchmark silently routes to the judge.
+- **Judge fail-open removed**: unparseable judge output no longer guesses "correct"
+  from prose ("not true" used to score 1.0). It now retries and then surfaces as a
+  judge failure — never as a pass.
+- **Score denominator fixed**: provider errors now count as wrong in the headline
+  score (a model erroring on half the questions no longer scores 100% on the rest).
+  A new `answered_score` (correct / graded) is reported alongside for transparency.
+  `eval_error` (harness failure) is excluded from both denominators and counted
+  separately; a storm of eval errors (>25% of questions) aborts the benchmark with a
+  loud harness-error marker instead of burning spend.
+- **Multiple-choice extraction hardened**: `"The answer is not C"` no longer scores
+  as C; captured letters are boundary-anchored; the weak pattern can no longer
+  return the pronoun "I"; negated letters are rejected.
+- **Question hash hardened**: checkpoint/resume hashes now cover seed, dataset,
+  subset/split/revision, num_samples and the full question content — stale results
+  can no longer be reused after a dataset or seed change.
+
+### Sandbox security (critical)
+- **Verdict forgery blocked**: untrusted code runs inside a trusted bridge that
+  intercepts `SystemExit` — `raise SystemExit(0)` before the harness can no longer
+  forge a PASS. The parent additionally requires an HMAC'd verdict file keyed by a
+  nonce hidden from the solution.
+- **AST scan made scope-aware**: `def dummy(eval): pass` no longer un-blocks
+  module-level `eval`/`exec`/`getattr`. String-name bypasses
+  (`operator.attrgetter("__globals__")`, `from operator import attrgetter`) and
+  closure-cell escapes (`open.__closure__[0].cell_contents`) are blocked.
+- **OS-level confinement**: Windows children now spawn suspended under a
+  privilege-stripped Low-IL token via `CreateProcessAsUser`, with the sandbox root
+  labeled Low integrity and a Job Object enforcing a 2GB memory cap — outside-root
+  writes are denied by the kernel and memory bombs die in under a second. POSIX
+  children get RLIMIT_AS/CPU/NPROC/FSIZE plus process-group kill on timeout.
+  Fail-closed: if confinement setup fails, execution is graded as an infrastructure
+  error, never silently unconfined.
+- **Network shim**: `sendto`/`sendmsg` and name resolution are loopback-only now —
+  UDP egress and DNS side channels are blocked.
+- **Resource caps**: child stdout/stderr capped (1MB default) with kill on overflow;
+  child stdin is `DEVNULL`; sandbox-dir cleanup failures are logged.
+
+### Web dashboard security & fixes
+- **TDZ crash fixed**: `isTerminal` was referenced before declaration in
+  `updateCardDOM`, throwing on every update and silently freezing live progress
+  bars, sparklines, and the leaderboard mid-run.
+- **Env-secret exfiltration closed**: `/api/speed-test` and `/api/verifier/check`
+  accepted arbitrary `api_base` + `api_key_env` from the payload; endpoints are now
+  validated against the server-side registry (same rule as `/api/run`), so a
+  resolved key can never be sent to an arbitrary URL.
+- **DNS-rebinding blocked**: Host headers validated against loopback / bound host /
+  private-IP ranges on every request.
+- **Spend caps server-side**: `num_samples` ≤ 2000, `max_tokens` ≤ 32768 (settings
+  and per-model), speed-test prompt ≤ 20k chars.
+- **XSS hardened**: `thinking_effort` whitelisted server-side and escaped; defense-
+  in-depth escaping for question/benchmark fields in both visualizers.
+- **Misc**: benchmark count derived from `/api/config` (was hardcoded 12); embedded
+  visualizer reads the correct `/api/results` shape; security headers added
+  (`X-Frame-Options`, CSP, `nosniff`, `no-store`); EWMA throughput labeled as
+  smoothed; silent exception swallowing replaced with debug logging.
+
+### Engine & providers
+- **Judge resilience**: transient judge errors (429/5xx/timeout) retry with backoff;
+  the admin-pause controller only fires after 5 consecutive total failures; a
+  pre-flight check aborts immediately (before generating answers) if the judge is
+  required but unreachable. Judge token/cost/time telemetry is aggregated when used.
+- **Retry policy**: `max_retries` now defaults to 10 (was 0 = infinite); the
+  consecutive-identical-error circuit breaker also applies to provider exceptions,
+  so a steady 503 can no longer hang a run forever. Note: `config.yaml` still pins
+  `max_retries: 0` — remove the line to pick up the new default.
+- **Param visibility**: `litellm.drop_params` no longer silently drops rejected
+  parameters — drops are logged and recorded per question (`params_dropped`).
+  Context-overflow clamping persists per model (consistent budgets within a run) and
+  is recorded (`params_adjusted`, `max_tokens_effective`); prompt-only overflow fails
+  fast instead of paying for a wasted retry.
+- **Truncation handling**: empty output with `finish_reason=length` retries once at a
+  doubled token budget before being recorded as an explicit error.
+- **Checkpointing**: per-question append-only journals under `results/checkpoints/`
+  make resume work mid-benchmark; `append_run_history` is called by the engine at
+  run end; history lock stealing (PID + timestamp) removes the permanent 30s stall;
+  `fsync` before atomic replaces.
+- **Config validation**: unknown benchmark names fail at load (typo = hard error,
+  not a silently skipped benchmark); enabled-but-uncategorized benchmarks warn.
+- **IFEval verifiers aligned with official semantics** (letterless lowercase/caps
+  fail, case-insensitive repeat/end checks, seeded language detection, no JSON fence
+  stripping).
+- **README claims are data-driven**: "100% programmatic scoring" is only stated when
+  no judge was used; judge-scored benchmarks are disclosed with the judge model.
+- **Local-model detection** uses URL parsing (host/port) instead of a `"1234"`
+  substring; LM Studio concrete-config parsing implemented (was a truncated function
+  that crashed runs); fabricated `q8_0`/flash-attention defaults removed.
+- **Log scrubbing** covers Anthropic (`sk-ant-`), OpenAI project (`sk-proj-`), xAI,
+  Google, and GitHub token shapes.
+- **`bench_192.py --bench` actually runs benchmarks now** (engine + save + history,
+  proper exit codes); unknown model IDs are a hard error. Previously it printed a
+  message and exited 0 without running anything.
+- **CI**: added `windows-latest` to the matrix so the Windows sandbox (Job Objects,
+  restricted tokens) is actually tested in CI.
+
 ## [Unreleased] — 2026-07-29
 
 Deterministic-verifier hardening and code-benchmark fairness.
@@ -47,9 +200,7 @@ Deterministic-verifier hardening and code-benchmark fairness.
   factually-equal answers correct across forms (`2^5`≡`32`, `\frac{1}{2}`≡`0.5`,
   `\sqrt{4}`≡`2`) while preserving false-positive guards (`\sqrt{2}`≠`2`).
 
-## [Unreleased] — 2026-07-25
-
-Post-0.2.0 robustness, security, and correctness polish. Pre-0.2.0 sample
+## [Unreleased] — 2026-07-29 (continued) — Post-0.2.0 robustness, security, and correctness polish. Pre-0.2.0 sample
 leaderboards were reset/archived (`results/archive/`); the live `results/`
 directory starts empty and is regenerated on the next run.
 

@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-07-28T21:23:35.331116+00:00",
-  "run_timestamp": "2026-07-28T02:41:07.856853+00:00",
+  "generated_at": "2026-08-21T15:36:58.630954+00:00",
+  "run_timestamp": "2026-08-21T15:36:53.618006+00:00",
   "seed": 42,
   "temperature": 0.0,
-  "max_tokens": 4096,
+  "max_tokens": 16384,
   "categories": [
     {
       "key": "coding",
@@ -189,354 +189,80 @@
   ],
   "models": [
     {
-      "name": "Deepseek v4 Pro Max",
-      "model_id": "deepseek/deepseek-v4-pro",
-      "provider": "DeepSeek",
-      "thinking_effort": "max",
-      "overall": 0.501,
-      "categories": {
-        "coding": 0.315,
-        "science": 0.53,
-        "math": 0.6,
-        "knowledge": 0.59,
-        "instruction": 0.47
-      },
-      "benchmarks": {
-        "bigcodebench_hard": {
-          "score": 0.22,
-          "correct": 11.0,
-          "total": 50,
-          "wilson": 11.2
-        },
-        "humanevalplus": {
-          "score": 0.98,
-          "correct": 49.0,
-          "total": 50,
-          "wilson": 5.1
-        },
-        "mbppplus": {
-          "score": 0.06,
-          "correct": 3.0,
-          "total": 50,
-          "wilson": 7.1
-        },
-        "gpqa": {
-          "score": 0.6,
-          "correct": 30.0,
-          "total": 50,
-          "wilson": 13.1
-        },
-        "scibench": {
-          "score": 0.46,
-          "correct": 23.0,
-          "total": 50,
-          "wilson": 13.3
-        },
-        "aime": {
-          "score": 0.36,
-          "correct": 18.0,
-          "total": 50,
-          "wilson": 12.9
-        },
-        "math_500": {
-          "score": 0.84,
-          "correct": 42.0,
-          "total": 50,
-          "wilson": 10.1
-        },
-        "mmlu_pro": {
-          "score": 0.78,
-          "correct": 39.0,
-          "total": 50,
-          "wilson": 11.2
-        },
-        "ifeval": {
-          "score": 0.84,
-          "correct": 42.0,
-          "total": 50,
-          "wilson": 10.1
-        },
-        "scicode": {
-          "score": 0.0,
-          "correct": 0.0,
-          "total": 50,
-          "wilson": 3.6
-        },
-        "supergpqa": {
-          "score": 0.4,
-          "correct": 20.0,
-          "total": 50,
-          "wilson": 13.1
-        },
-        "tau_bench": {
-          "score": 0.1,
-          "correct": 5.0,
-          "total": 50,
-          "wilson": 8.5
-        }
-      },
-      "completed_benchmarks": 12,
-      "tokens": {
-        "input": 273638,
-        "output": 85211,
-        "thinking": 970381,
-        "total": 1329230
-      },
-      "cost_usd": 1.0374,
-      "avg_tps": 49.9,
-      "avg_time_ms": 38282
-    },
-    {
-      "name": "Deepseek v4 Flash Max",
-      "model_id": "deepseek/deepseek-v4-flash",
-      "provider": "DeepSeek",
-      "thinking_effort": "max",
-      "overall": 0.478,
-      "categories": {
-        "coding": 0.3,
-        "science": 0.52,
-        "math": 0.55,
-        "knowledge": 0.53,
-        "instruction": 0.49
-      },
-      "benchmarks": {
-        "bigcodebench_hard": {
-          "score": 0.22,
-          "correct": 11.0,
-          "total": 50,
-          "wilson": 11.2
-        },
-        "humanevalplus": {
-          "score": 0.88,
-          "correct": 44.0,
-          "total": 50,
-          "wilson": 9.1
-        },
-        "mbppplus": {
-          "score": 0.1,
-          "correct": 5.0,
-          "total": 50,
-          "wilson": 8.5
-        },
-        "gpqa": {
-          "score": 0.56,
-          "correct": 28.0,
-          "total": 50,
-          "wilson": 13.3
-        },
-        "scibench": {
-          "score": 0.48,
-          "correct": 24.0,
-          "total": 50,
-          "wilson": 13.3
-        },
-        "aime": {
-          "score": 0.28,
-          "correct": 14.0,
-          "total": 50,
-          "wilson": 12.1
-        },
-        "math_500": {
-          "score": 0.82,
-          "correct": 41.0,
-          "total": 50,
-          "wilson": 10.5
-        },
-        "mmlu_pro": {
-          "score": 0.78,
-          "correct": 39.0,
-          "total": 50,
-          "wilson": 11.2
-        },
-        "ifeval": {
-          "score": 0.86,
-          "correct": 43.0,
-          "total": 50,
-          "wilson": 9.6
-        },
-        "scicode": {
-          "score": 0.0,
-          "correct": 0.0,
-          "total": 50,
-          "wilson": 3.6
-        },
-        "supergpqa": {
-          "score": 0.28,
-          "correct": 14.0,
-          "total": 50,
-          "wilson": 12.1
-        },
-        "tau_bench": {
-          "score": 0.12,
-          "correct": 6.0,
-          "total": 50,
-          "wilson": 9.1
-        }
-      },
-      "completed_benchmarks": 12,
-      "tokens": {
-        "input": 273638,
-        "output": 71636,
-        "thinking": 1012225,
-        "total": 1357499
-      },
-      "cost_usd": 0.341,
-      "avg_tps": 93.0,
-      "avg_time_ms": 21149
-    },
-    {
-      "name": "Deepseek v4 Flash",
-      "model_id": "deepseek/deepseek-v4-flash",
-      "provider": "DeepSeek",
+      "name": "G9v3 3B i1 (Local LM Studio)",
+      "model_id": "lm_studio/g9v3-3b-i1",
+      "provider": "LM Studio",
       "thinking_effort": null,
-      "overall": 0.461,
+      "overall": 1.0,
       "categories": {
-        "coding": 0.285,
-        "science": 0.46,
-        "math": 0.55,
-        "knowledge": 0.55,
-        "instruction": 0.46
-      },
-      "benchmarks": {
-        "bigcodebench_hard": {
-          "score": 0.16,
-          "correct": 8.0,
-          "total": 50,
-          "wilson": 10.1
-        },
-        "humanevalplus": {
-          "score": 0.88,
-          "correct": 44.0,
-          "total": 50,
-          "wilson": 9.1
-        },
-        "mbppplus": {
-          "score": 0.1,
-          "correct": 5.0,
-          "total": 50,
-          "wilson": 8.5
-        },
-        "gpqa": {
-          "score": 0.52,
-          "correct": 26.0,
-          "total": 50,
-          "wilson": 13.3
-        },
-        "scibench": {
-          "score": 0.4,
-          "correct": 20.0,
-          "total": 50,
-          "wilson": 13.1
-        },
-        "aime": {
-          "score": 0.26,
-          "correct": 13.0,
-          "total": 50,
-          "wilson": 11.8
-        },
-        "math_500": {
-          "score": 0.84,
-          "correct": 42.0,
-          "total": 50,
-          "wilson": 10.1
-        },
-        "mmlu_pro": {
-          "score": 0.78,
-          "correct": 39.0,
-          "total": 50,
-          "wilson": 11.2
-        },
-        "ifeval": {
-          "score": 0.84,
-          "correct": 42.0,
-          "total": 50,
-          "wilson": 10.1
-        },
-        "scicode": {
-          "score": 0.0,
-          "correct": 0.0,
-          "total": 50,
-          "wilson": 3.6
-        },
-        "supergpqa": {
-          "score": 0.32,
-          "correct": 16.0,
-          "total": 50,
-          "wilson": 12.5
-        },
-        "tau_bench": {
-          "score": 0.08,
-          "correct": 4.0,
-          "total": 50,
-          "wilson": 7.8
-        }
-      },
-      "completed_benchmarks": 12,
-      "tokens": {
-        "input": 273638,
-        "output": 79896,
-        "thinking": 995022,
-        "total": 1348556
-      },
-      "cost_usd": 0.3344,
-      "avg_tps": 92.9,
-      "avg_time_ms": 21067
-    },
-    {
-      "name": "Gemma 4 31B",
-      "model_id": "gemini/gemma-4-31b-it",
-      "provider": "Google",
-      "thinking_effort": "high",
-      "overall": 0.2065,
-      "categories": {
-        "coding": 0.0,
-        "science": 0.4196,
-        "math": 0.2,
+        "coding": 1.0,
+        "science": null,
+        "math": null,
         "knowledge": null,
         "instruction": null
       },
       "benchmarks": {
         "bigcodebench_hard": {
-          "score": 0.0,
-          "correct": 0.0,
-          "total": 47,
-          "wilson": 3.8
-        },
-        "gpqa": {
-          "score": 0.617,
-          "correct": 29.0,
-          "total": 47,
-          "wilson": 13.4
-        },
-        "scibench": {
-          "score": 0.2222,
-          "correct": 10.0,
-          "total": 45,
-          "wilson": 11.9
-        },
-        "aime": {
-          "score": 0.2,
-          "correct": 1.0,
-          "total": 5,
-          "wilson": 29.4
+          "score": 1.0,
+          "correct": 8.0,
+          "total": 8,
+          "wilson": 16.2
         }
       },
-      "completed_benchmarks": 4,
+      "completed_benchmarks": 1,
       "tokens": {
-        "input": 30457,
-        "output": 25685,
-        "thinking": 0,
-        "total": 511427
+        "input": 1781,
+        "output": 1730,
+        "thinking": 25555,
+        "total": 29066
       },
       "cost_usd": null,
-      "avg_tps": 7.4,
-      "avg_time_ms": 98943
+      "avg_tps": 61.5,
+      "avg_time_ms": 55270
     },
     {
-      "name": "Gemma 4 26B a4b",
-      "model_id": "gemini/gemma-4-26B-A4B-it",
-      "provider": "Google",
-      "thinking_effort": "high",
+      "name": "LFM 2.5 - 2.6b",
+      "model_id": "lm_studio/lfm2.5-2.6b",
+      "provider": "LM Studio",
+      "thinking_effort": "max",
+      "overall": 0.56,
+      "categories": {
+        "coding": 0.56,
+        "science": null,
+        "math": null,
+        "knowledge": null,
+        "instruction": null
+      },
+      "benchmarks": {
+        "bigcodebench_hard": {
+          "score": 0.12,
+          "correct": 6.0,
+          "total": 50,
+          "wilson": 9.1
+        },
+        "humanevalplus": {
+          "score": 1.0,
+          "correct": 40.0,
+          "total": 40,
+          "wilson": 4.4
+        }
+      },
+      "completed_benchmarks": 2,
+      "tokens": {
+        "input": 16932,
+        "output": 18638,
+        "thinking": 157889,
+        "total": 193459
+      },
+      "cost_usd": null,
+      "avg_tps": 90.8,
+      "avg_time_ms": 21460
+    },
+    {
+      "name": "G9v3-3b",
+      "model_id": "lm_studio/g9v3-3b-heretic-abliterated",
+      "provider": "LM Studio",
+      "thinking_effort": "max",
       "overall": null,
       "categories": {
         "coding": null,
@@ -547,12 +273,6 @@
       },
       "benchmarks": {
         "bigcodebench_hard": {
-          "score": null,
-          "correct": 0,
-          "total": 0,
-          "wilson": 0.0
-        },
-        "gpqa": {
           "score": null,
           "correct": 0,
           "total": 0,

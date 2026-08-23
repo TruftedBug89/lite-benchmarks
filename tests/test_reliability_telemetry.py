@@ -37,3 +37,16 @@ def test_generation_result_normal():
     assert res.is_truncated is False
     d = res.to_dict()
     assert d.get("finish_reason") == "stop"
+
+
+def test_wilson_half_width():
+    from lite_bench.readme_gen import wilson_half_width
+
+    # Edge cases
+    assert wilson_half_width(0, 0) == 0.0
+    assert wilson_half_width(0, 1) > 0.0
+    assert wilson_half_width(1, 1) > 0.0
+
+    # Normal case
+    hw = wilson_half_width(25, 50)
+    assert 10.0 <= hw <= 15.0  # Approx 13.5pp

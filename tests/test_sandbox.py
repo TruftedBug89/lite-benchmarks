@@ -2,9 +2,36 @@
 
 from __future__ import annotations
 
+import os
+import sys
+from pathlib import Path
+
 import pytest
 
 from lite_bench.sandbox import execute_sandboxed, scan_code
+
+
+def _windows_confinement_reason() -> str | None:
+    """None when sandboxed execution is possible on this host.
+
+    Production fails closed when OS confinement is unavailable; tests skip
+    instead, so environments that cannot create restricted tokens/jobs
+    (locked-down containers) do not report false regressions.
+    """
+    if os.name != "nt":
+        return None
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    try:
+        import windows_sandbox
+    except Exception as e:  # pragma: no cover - broken install
+        return f"windows_sandbox unavailable: {e}"
+    return windows_sandbox.confinement_support_reason()
+
+
+requires_confinement = pytest.mark.skipif(
+    _windows_confinement_reason() is not None,
+    reason="Windows OS-confinement unavailable in this environment",
+)
 
 # ---------------------------------------------------------------------------
 # Static scan: dangerous code must be rejected
@@ -117,6 +144,7 @@ def test_scan_syntax_error_is_violation():
 # ---------------------------------------------------------------------------
 
 
+@requires_confinement
 def test_execute_valid_solution_passes():
     untrusted = "def add(a, b):\n    return a + b"
     trusted = "assert add(2, 3) == 5\nassert add(-1, 1) == 0"
@@ -125,6 +153,7 @@ def test_execute_valid_solution_passes():
     assert violations == []
 
 
+@requires_confinement
 def test_execute_wrong_solution_fails():
     untrusted = "def add(a, b):\n    return a - b"
     trusted = "assert add(2, 3) == 5"
@@ -139,6 +168,7 @@ def test_execute_rejects_malicious_code_without_running():
     assert violations  # rejected by the scan, never executed
 
 
+@requires_confinement
 def test_execute_env_is_scrubbed(monkeypatch):
     """API keys in the parent env must not leak into the child process."""
     monkeypatch.setenv("LITEBENCH_TEST_SECRET_KEY", "supersecret")
@@ -150,6 +180,7 @@ def test_execute_env_is_scrubbed(monkeypatch):
     assert ok
 
 
+@requires_confinement
 def test_execute_cwd_is_sandbox_dir():
     """The child must run inside its temp sandbox, not the repo."""
     trusted = "import os\nassert 'litebench_sbx_' in os.getcwd()"
@@ -157,6 +188,7 @@ def test_execute_cwd_is_sandbox_dir():
     assert ok
 
 
+@requires_confinement
 def test_execute_timeout_kills_runaway_code():
     untrusted = "while True:\n    pass"
     ok, violations = execute_sandboxed(untrusted, "assert True", timeout=2, allow_execution=True)
@@ -164,6 +196,7 @@ def test_execute_timeout_kills_runaway_code():
     assert violations == ["execution timed out"]
 
 
+@requires_confinement
 def test_execute_numpy_available():
     """Scientific stack must keep working inside the sandbox."""
     pytest.importorskip("numpy")
@@ -196,10 +229,57 @@ def test_scan_rejects_reflection_modules():
 
 
 # ---------------------------------------------------------------------------
+# Static scan: sandbox-escape bypass payloads must be rejected
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "bad_code",
+    [
+        # C2: a shadow declared in ANOTHER scope must never suppress blocking
+        "def dummy(eval):\n    pass\nx = eval('1+1')",
+        "def f():\n    getattr = 1\nx = getattr(o, 'y')",
+        "def dummy(exec):\n    pass\nexec('pass')",
+        # C3: string-name escape hatches via operator
+        "from operator import attrgetter\ng = attrgetter('__globals__')",
+        "from operator import methodcaller\nm = methodcaller('__subclasses__')",
+        "from operator import itemgetter",
+        "import operator\nag = operator.attrgetter",
+        "import operator\nag = operator.methodcaller",
+        # C3: from-import of blocked names and star imports
+        "from os import *",
+        "from x import eval",
+        "from x import __subclasses__",
+        # C4: closure-cell recovery of the shim's pristine originals
+        "real = open.__closure__[0].cell_contents",
+        "x = open.__closure__",
+        "y = f.__defaults__[0]",
+        "z = g.__kwdefaults__",
+    ],
+)
+def test_scan_rejects_escape_bypasses(bad_code: str):
+    assert scan_code(bad_code), f"expected violation for: {bad_code}"
+
+
+def test_scan_honors_same_scope_shadow():
+    """A shadow must still work INSIDE the scope that declares it."""
+    assert scan_code("def process(input):\n    return input.strip()") == []
+    assert scan_code("def f(eval):\n    return eval") == []
+    assert scan_code("def f():\n    input = 1\n    return input") == []
+
+
+def test_scan_unconditional_module_level_block():
+    """Even a module-level binding cannot launder the worst names."""
+    assert scan_code("eval = print\neval('x')")
+    assert scan_code("getattr = len\ngetattr(o, 'x')")
+
+
+# ---------------------------------------------------------------------------
 # Runtime confinement shim (sandbox_child.py): allowed names, confined actions
 # ---------------------------------------------------------------------------
 
 
+@requires_confinement
 def test_shim_allows_writes_inside_sandbox():
     """File I/O within the sandbox cwd (where tests create temp files) works."""
     untrusted = (
@@ -211,6 +291,7 @@ def test_shim_allows_writes_inside_sandbox():
     assert ok, violations
 
 
+@requires_confinement
 def test_shim_blocks_read_outside_sandbox():
     """Reading a host file outside the sandbox must fail (PermissionError)."""
     host = _host_file()
@@ -219,6 +300,7 @@ def test_shim_blocks_read_outside_sandbox():
     assert not ok
 
 
+@requires_confinement
 def test_shim_blocks_write_outside_sandbox():
     untrusted = (
         "import tempfile, os\n"
@@ -229,6 +311,7 @@ def test_shim_blocks_write_outside_sandbox():
     assert not ok
 
 
+@requires_confinement
 def test_shim_allows_loopback_socket():
     """A localhost client/server round-trip must succeed (BigCodeBench echo task)."""
     untrusted = (
@@ -246,6 +329,7 @@ def test_shim_allows_loopback_socket():
     assert ok, violations
 
 
+@requires_confinement
 def test_shim_blocks_nonloopback_socket_fast():
     """A routed (non-loopback) connect must fail immediately, not hang."""
     untrusted = (
@@ -257,6 +341,7 @@ def test_shim_blocks_nonloopback_socket_fast():
     assert not ok
 
 
+@requires_confinement
 def test_shim_confines_sqlite_to_sandbox():
     inside = (
         "import sqlite3\n"
@@ -271,6 +356,7 @@ def test_shim_confines_sqlite_to_sandbox():
     assert not ok2
 
 
+@requires_confinement
 def test_shim_allows_os_file_ops_inside_sandbox():
     """os file calls within the sandbox dir must work (BigCodeBench forces os)."""
     untrusted = (
@@ -285,6 +371,7 @@ def test_shim_allows_os_file_ops_inside_sandbox():
     assert ok, violations
 
 
+@requires_confinement
 def test_shim_blocks_os_file_ops_outside_sandbox():
     host = _host_file()
     untrusted = f"import os\nos.remove(r'{host}')"
@@ -292,6 +379,7 @@ def test_shim_blocks_os_file_ops_outside_sandbox():
     assert not ok
 
 
+@requires_confinement
 def test_shim_blocks_os_process_control():
     """os is importable but process-spawning actions are blocked at runtime."""
     for stmt in ("os.system('echo hi')", "os.popen('echo hi')", "os.kill(1, 9)"):
@@ -300,10 +388,144 @@ def test_shim_blocks_os_process_control():
         assert not ok, f"expected runtime block for: {stmt}"
 
 
+@requires_confinement
 def test_shim_blocks_shutil_outside_sandbox():
     untrusted = f"import shutil\nshutil.rmtree(r'{_host_dir()}')"
     ok, _ = execute_sandboxed(untrusted, "assert True", timeout=20, allow_execution=True)
     assert not ok
+
+
+# ---------------------------------------------------------------------------
+# Verdict integrity (C1): untrusted code cannot forge a pass
+# ---------------------------------------------------------------------------
+
+
+@requires_confinement
+def test_execute_forged_exit_does_not_pass():
+    """`raise SystemExit(0)` before the harness must grade WRONG, not pass."""
+    ok, violations = execute_sandboxed(
+        "raise SystemExit(0)", "assert 1 == 2", timeout=20, allow_execution=True
+    )
+    assert not ok
+    assert any("harness" in v for v in violations)
+
+
+@requires_confinement
+def test_execute_verdict_secrets_not_visible_to_solution():
+    trusted = (
+        "import os\n"
+        "assert 'LITEBENCH_NONCE' not in os.environ, 'nonce leaked'\n"
+        "assert 'LITEBENCH_RESULT' not in os.environ, 'result path leaked'\n"
+    )
+    ok, violations = execute_sandboxed("x = 1", trusted, timeout=20, allow_execution=True)
+    assert ok, violations
+
+
+@requires_confinement
+def test_harness_sees_pristine_builtins():
+    """Builtin-name shadows left by the solution must not affect the harness."""
+    untrusted = "len = lambda x: 42\nsorted = lambda x: x"
+    trusted = "assert len('ab') == 2\nassert sorted([3, 1]) == [1, 3]"
+    ok, violations = execute_sandboxed(untrusted, trusted, timeout=20, allow_execution=True)
+    assert ok, violations
+
+
+# ---------------------------------------------------------------------------
+# Runtime network policy (H1): sendto / resolver
+# ---------------------------------------------------------------------------
+
+
+def _non_loopback_local_ip() -> str | None:
+    import ipaddress
+    import socket
+
+    try:
+        ip = socket.gethostbyname(socket.gethostname())
+    except OSError:
+        return None
+    try:
+        if ipaddress.ip_address(ip).is_loopback:
+            return None
+    except ValueError:
+        return None
+    return ip
+
+
+@requires_confinement
+def test_shim_blocks_nonloopback_sendto():
+    ip = _non_loopback_local_ip()
+    if ip is None:
+        pytest.skip("no non-loopback interface available")
+    untrusted = (
+        "import socket\n"
+        "s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n"
+        f"s.sendto(b'x', ('{ip}', 9))\n"
+    )
+    ok, _ = execute_sandboxed(untrusted, "assert True", timeout=20, allow_execution=True)
+    assert not ok
+
+
+@requires_confinement
+def test_shim_allows_loopback_sendto():
+    untrusted = (
+        "import socket\n"
+        "lst = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n"
+        "lst.bind(('127.0.0.1', 0))\n"
+        "port = lst.getsockname()[1]\n"
+        "snd = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n"
+        "snd.sendto(b'ping', ('127.0.0.1', port))\n"
+        "lst.settimeout(3)\n"
+        "data, _ = lst.recvfrom(64)\n"
+        "assert data == b'ping'\n"
+    )
+    ok, violations = execute_sandboxed(untrusted, "assert True", timeout=20, allow_execution=True)
+    assert ok, violations
+
+
+@requires_confinement
+def test_shim_blocks_nonloopback_resolution():
+    # Deterministic: the resolver guard rejects foreign hostnames before any
+    # DNS query, so this fails identically with or without network access.
+    untrusted = "import socket\nsocket.getaddrinfo('example.com', 80)\n"
+    ok, _ = execute_sandboxed(untrusted, "assert True", timeout=20, allow_execution=True)
+    assert not ok
+
+
+@requires_confinement
+def test_shim_allows_loopback_resolution():
+    untrusted = (
+        "import socket\n"
+        "infos = socket.getaddrinfo('127.0.0.1', 0)\n"
+        "assert infos\n"
+    )
+    ok, violations = execute_sandboxed(untrusted, "assert True", timeout=20, allow_execution=True)
+    assert ok, violations
+
+
+# ---------------------------------------------------------------------------
+# Resource / output caps (H2/H3)
+# ---------------------------------------------------------------------------
+
+
+@requires_confinement
+def test_execute_output_cap_kills_flooder():
+    untrusted = "while True:\n    print('A' * 8192)"
+    ok, violations = execute_sandboxed(
+        untrusted, "assert True", timeout=60, allow_execution=True,
+        max_output_bytes=64 * 1024,
+    )
+    assert not ok
+    assert any("output limit exceeded" in v for v in violations)
+
+
+@requires_confinement
+def test_execute_normal_output_within_cap():
+    untrusted = "total = sum(i * i for i in range(1000))\nprint(total)"
+    ok, violations = execute_sandboxed(
+        untrusted, "assert True", timeout=30, allow_execution=True,
+        max_output_bytes=1 << 20,
+    )
+    assert ok, violations
 
 
 def _host_file() -> str:

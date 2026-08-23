@@ -97,6 +97,7 @@ Then select models, pick benchmarks, hit **Run Benchmarks**, and **Generate Repo
 - [Architecture](#-architecture)
 - [Methodology](#-methodology)
 - [How to Run](#-how-to-run)
+- [Continue / Resume Runs](#-continue--resume-runs)
 - [Adding Models](#-adding-models)
 - [Project Structure](#-project-structure)
 
@@ -292,6 +293,42 @@ py web_app.py --no-browser
 2. Select models, benchmarks, and settings.
 3. Click **Run Benchmarks**.
 4. Click **Generate Reports** to update `README.md` and `charts/`.
+
+## ⏩ Continue / Resume Runs
+
+If a run is interrupted (crash, stop, provider outage, network drop) you don't
+lose the work already done — you can **continue** it under the *same
+conditions* instead of starting over.
+
+**How it stays correct.** Every benchmark result records two identity hashes:
+
+- `question_hash` — *which* questions were asked (dataset, split, `num_samples`, seed).
+- `conditions_hash` — *how* they were answered (model, provider endpoint, auth
+  source, thinking effort, token caps, temperature, quantization).
+
+A continue reuses prior work only when **both** match. Completed benchmarks are
+skipped; partial ones replay their per-question checkpoint journal and finish
+only the remaining questions. If the provider or settings changed since the
+prior run, that benchmark is re-run cleanly rather than silently mixing
+conditions.
+
+**From the CLI:**
+
+```bash
+# Preview what a continue would do (no tokens spent, works offline)
+py bench_192.py --bench all --continue --plan-only
+
+# Actually resume
+py bench_192.py --bench all --continue
+```
+
+**From the dashboard:** click **⏩ Continue** next to Launch Run. A modal shows
+the plan (skip / resume / re-run / new per model × benchmark) before anything
+runs; confirm to resume.
+
+Run conditions and progress are recorded in `results/run_manifest.json`
+(secret-free — it stores only the *name* of the env var holding a key, never a
+key value).
 
 ## ➕ Adding Models
 

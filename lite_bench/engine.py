@@ -2,23 +2,38 @@
 
 from __future__ import annotations
 
+import json
 import random
 import re
 import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from typing import Protocol
+from pathlib import Path
+from typing import Any, Protocol
 
 from rich.console import Console
 
 from .benchmarks import create_benchmark
 from .config import BenchmarkConfig, Config, ModelConfig, Settings
-from .llm_verifier import PAUSE_CONTROLLER, VerifierUnavailableError
+from .continue_run import (
+    build_run_manifest,
+    compute_conditions_fingerprint,
+    finalize_manifest,
+    save_run_manifest,
+    update_manifest_progress,
+)
+from .llm_verifier import PAUSE_CONTROLLER, VerifierUnavailableError, preflight_judge
 from .logging_utils import get_logger, log_ref, run_log_rel, scrub
 from .metadata import detect_local_model_metadata
-from .providers import GenerationResult, generate
-from .results_store import aggregate, compute_question_hash, is_fatal_error, save_results
+from .providers import GenerationResult, generate, is_local_api_base
+from .results_store import (
+    aggregate,
+    append_run_history,
+    compute_question_hash,
+    is_fatal_error,
+    save_results,
+)
 
 console = Console()
 log = get_logger("engine")
@@ -40,6 +55,9 @@ _NON_RETRYABLE_HINTS = (
     "responsibleaipolicy",
     "invalid_request_error",
     "invalid request",
+    # A CoT that consumed the entire (already doubled) token budget produced no
+    # answer text — deterministic, so retrying cannot help.
+    "truncated: no content generated",
 )
 
 
@@ -62,6 +80,9 @@ class EngineCallbacks(Protocol):
     def on_model_done(self, model_name: str) -> None: ...
     def on_verifier_paused(self, model_name: str, bench_name: str, info: dict) -> None: ...
     def on_verifier_resumed(self, model_name: str, bench_name: str) -> None: ...
+    # Optional live token stream (Compute Forge). Implementations receive each
+    # streamed content delta as it is generated; absence is fine.
+    def on_token(self, model_name: str, token_text: str) -> None: ...
 
 
 class DefaultEngineCallbacks:
@@ -78,20 +99,22 @@ class DefaultEngineCallbacks:
         pass
 
     def on_question_retry(self, model_name: str, bench_name: str, info: dict) -> None:
+        # Question ids are 0-based internally; every user-facing line is 1-based.
+        q_num = int(info.get("question_id", 0)) + 1
         console.print(
-            f"[dim][{model_name}] Q#{info.get('question_id', 0)} attempt "
+            f"[dim][{model_name}] Q#{q_num} attempt "
             f"{info.get('attempt', '?')} failed ({info.get('error', '')}); "
             f"retrying in {info.get('backoff', 0):.0f}s…[/dim]{log_ref()}"
         )
         log.warning(
-            f"[{model_name}] [{bench_name}] Q#{info.get('question_id', 0)} retry "
+            f"[{model_name}] [{bench_name}] Q#{q_num} retry "
             f"{info.get('attempt', '?')}/{info.get('max_attempts') or '∞'} after "
             f"{info.get('backoff', 0):.0f}s: {scrub(str(info.get('error', '')))}"
         )
 
     def on_question_done(self, model_name: str, bench_name: str, detail: dict) -> None:
         log.debug(
-            f"[{model_name}] [{bench_name}] Q#{detail.get('question_id', 0)} "
+            f"[{model_name}] [{bench_name}] Q#{int(detail.get('question_id', 0)) + 1} "
             f"status={detail.get('status')} score={detail.get('score')} "
             f"in/out/think={detail.get('input_tokens', 0)}/{detail.get('output_tokens', 0)}/"
             f"{detail.get('thinking_tokens', 0)} time={detail.get('total_time_ms')}ms "
@@ -121,19 +144,6 @@ class DefaultEngineCallbacks:
             f"[bold green]✅ [{model_name}] Verifier resumed on {bench_name} — continuing execution.[/bold green]{log_ref()}"
         )
         log.info(f"[{model_name}] verifier resumed on {bench_name}")
-        log.info(
-            f"[{model_name}] [{bench_name}] done: score={summary.get('score')} "
-            f"correct={summary.get('correct')}/{summary.get('total')} "
-            f"attempted={summary.get('attempted')}/{summary.get('total_questions')} "
-            f"excluded={summary.get('excluded_count')} "
-            f"provider_err={summary.get('provider_error_count', 0)} "
-            f"eval_err={summary.get('eval_error_count', 0)} "
-            f"trunc={summary.get('truncated_count', 0)} "
-            f"tokens={summary.get('total_tokens')} "
-            f"cost={summary.get('total_cost_usd')} "
-            f"avg_tps={summary.get('avg_tokens_per_second')} "
-            f"avg_ms={summary.get('avg_time_ms')}"
-        )
 
     def on_model_done(self, model_name: str) -> None:
         log.info(f"[{model_name}] model run finished")
@@ -160,7 +170,7 @@ def _interruptible_sleep(seconds: float, should_stop: Callable[[], bool] | None)
 def process_question(
     qi: int,
     q: dict,
-    bench_obj: any,
+    bench_obj: Any,
     model: ModelConfig,
     settings: Settings,
     should_stop: Callable[[], bool] | None = None,
@@ -169,16 +179,22 @@ def process_question(
     total_questions: int = 50,
     on_verifier_pause: Callable[[str, str, dict], None] | None = None,
     on_verifier_resume: Callable[[str, str], None] | None = None,
+    on_token: Callable[[str], None] | None = None,
 ) -> dict:
     """Process a single question with separate provider-retry and evaluation logic.
 
+    ``on_token`` (optional) receives each streamed token of the generation as
+    it arrives (live Compute Forge visualization); never invoked on the
+    buffered fallback path.
+
     Retry policy: transient provider errors (timeouts, 429s, 5xx, connection
-    drops, empty responses) are retried with exponential backoff until a good
-    response arrives — with ``max_retries <= 0`` (the default) the question
-    waits indefinitely and never advances on an error; a positive value caps
-    the number of attempts. Permanent errors (prompt too long, content filter)
-    can never succeed, so they give up immediately; fatal auth/quota errors
-    abort the whole model. Force Stop cancels the wait at any point."""
+    drops, empty responses) are retried with exponential backoff —
+    ``max_retries`` caps the number of attempts (0 = wait indefinitely until
+    Force Stop). Two bailouts exist so a hard-down upstream can't burn retries
+    forever: (a) permanent errors (prompt too long, content filter) give up
+    immediately, and (b) the circuit breaker gives up after the SAME error
+    repeating 3 times in a row, provider errors included. Fatal auth/quota
+    errors abort the whole model. Force Stop cancels the wait at any point."""
     if should_stop and should_stop():
         return {
             "question_id": qi,
@@ -212,7 +228,7 @@ def process_question(
             stopped = True
             break
         try:
-            gen_result = generate(model, prompt, settings)
+            gen_result = generate(model, prompt, settings, on_token=on_token)
             gen_error = None
             break
         except Exception as e:
@@ -222,7 +238,7 @@ def process_question(
                     f"[{model.name}] [{bench_name}] Q#{qi} FATAL provider error: "
                     f"{scrub(str(e)[:500])}"
                 )
-                raise FatalModelError(f"Fatal error for {model.name}: {str(e)[:500]}") from e
+                raise FatalModelError(f"Fatal error for {model.name}: {scrub(str(e)[:500])}") from e
 
             # Permanent errors (bad request, context too long, content filter)
             # will never succeed no matter how long we wait — record and move on.
@@ -233,22 +249,20 @@ def process_question(
                 )
                 break
 
-            # Only the engine's own semantic RuntimeErrors (empty completion,
-            # no text content) get the "same error 3x in a row" bailout — those
-            # are deterministic and would repeat forever. Transient provider
-            # failures (connection errors, timeouts, 429s) must keep retrying
-            # per the retry policy (max_retries=0 = wait indefinitely), not
-            # silently score 0 after three identical messages.
+            # Circuit breaker: the SAME error repeating 3 times in a row will
+            # never succeed — this covers the engine's own deterministic
+            # RuntimeErrors (empty completion) AND provider failures, so a
+            # hard-down upstream cannot burn max_retries per question forever.
             err_msg_str = str(e)
-            if isinstance(e, RuntimeError) and err_msg_str == last_error_msg:
+            if err_msg_str == last_error_msg:
                 consecutive_same_error += 1
             else:
                 consecutive_same_error = 1
                 last_error_msg = err_msg_str
             if consecutive_same_error >= 3:
                 log.warning(
-                    f"[{model.name}] [{bench_name}] Q#{qi} same provider error 3x "
-                    f"in a row, giving up: {scrub(str(e)[:500])}"
+                    f"[{model.name}] [{bench_name}] Q#{qi} same error 3x "
+                    f"in a row (circuit breaker), giving up: {scrub(str(e)[:500])}"
                 )
                 break
 
@@ -291,11 +305,11 @@ def process_question(
                 "prompt": prompt[:8000],
                 "response": "",
             }
-        err_msg = str(gen_error) if gen_error else "Max retries exceeded"
+        err_msg = scrub(str(gen_error)) if gen_error else "Max retries exceeded"
         err_type = type(gen_error).__name__ if gen_error else "ProviderError"
         log.warning(
             f"[{model.name}] [{bench_name}] Q#{qi} gave up after "
-            f"{attempt} attempt(s): {scrub(err_msg[:500])}"
+            f"{attempt} attempt(s): {err_msg[:500]}"
         )
         return {
             "question_id": qi,
@@ -330,6 +344,10 @@ def process_question(
                 candidate = bench_obj.evaluate_detailed(q, gen_result.text)
                 if isinstance(candidate, dict):
                     eval_info = candidate
+                elif isinstance(candidate, (int, float)):
+                    # A subclass may return a bare score; treat it as the result
+                    # rather than falling through and re-running evaluate().
+                    eval_info = {"score": float(candidate)}
 
             if eval_info is not None:
                 score = float(eval_info.get("score", 0.0))
@@ -397,12 +415,12 @@ def process_question(
             extracted_answer = "N/A"
             judge_response = f"Evaluator Error: {eval_exc}"
             status = "eval_error"
-            err_msg = str(eval_exc)
+            err_msg = scrub(str(eval_exc))
             log.exception(
-                f"[{model.name}] [{bench_name}] Q#{qi} scorer error: {scrub(str(eval_exc)[:500])}"
+                f"[{model.name}] [{bench_name}] Q#{qi} scorer error: {err_msg[:500]}"
             )
             console.print(
-                f"[bold red]Scorer error on benchmark {bench_obj.name} Q#{qi}: "
+                f"[bold red]Scorer error on benchmark {bench_obj.name} Q#{qi + 1}: "
                 f"{eval_exc}[/bold red]{log_ref()}"
             )
             break
@@ -426,9 +444,127 @@ def process_question(
         "prompt": prompt[:8000],
         "response": gen_result.text[:8000],
     }
+    # Generation telemetry: how many provider calls this answer cost, and
+    # whether the request parameters had to be adjusted along the way.
+    attempts = int(getattr(gen_result, "attempts", 1) or 1)
+    if attempts > 1:
+        res_dict["generate_attempts"] = attempts
+    if getattr(gen_result, "params_dropped", None):
+        res_dict["params_dropped"] = list(gen_result.params_dropped)
+    if getattr(gen_result, "params_adjusted", False):
+        res_dict["max_tokens_effective"] = getattr(gen_result, "max_tokens_effective", None)
+    # Judge telemetry (only present when the benchmark opted into the judge).
+    if isinstance(eval_info, dict):
+        for key in ("eval_time_ms", "judge_input_tokens", "judge_output_tokens",
+                    "judge_total_tokens", "judge_used"):
+            val = eval_info.get(key)
+            if val is not None:
+                res_dict[key] = val
     if err_msg:
         res_dict["error_msg"] = err_msg[:2000]
     return res_dict
+
+
+# ---------------------------------------------------------------------------
+# Per-question checkpoint journal (crash recovery)
+# ---------------------------------------------------------------------------
+
+
+def _journal_path(results_dir: str, model_name: str, bench_name: str) -> Path:
+    safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", f"{model_name}__{bench_name}").strip("_")[:150]
+    return Path(results_dir) / "checkpoints" / f"{safe}.jsonl"
+
+
+def _journal_start(path: Path, q_hash: str) -> bool:
+    """Create (or reset) the journal for a fresh benchmark run. Returns False
+    when the checkpoint directory is unwritable — journaling is then disabled
+    for this benchmark, never fatal."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", encoding="utf-8") as jf:
+            jf.write(json.dumps({"question_hash": q_hash}) + "\n")
+        return True
+    except OSError as e:
+        log.warning(f"checkpoint journal unavailable at {path}: {e}")
+        return False
+
+
+def _journal_append(path: Path, q_hash: str, detail: dict) -> None:
+    """Append one completed question to the journal (caller holds the results
+    lock). Every line repeats the hash so a stale journal can never be
+    misread after a config/dataset change."""
+    try:
+        with path.open("a", encoding="utf-8") as jf:
+            jf.write(
+                json.dumps(
+                    {
+                        "question_hash": q_hash,
+                        "question_id": detail.get("question_id"),
+                        "detail": detail,
+                    },
+                    default=str,
+                )
+                + "\n"
+            )
+            jf.flush()
+    except OSError as e:
+        log.warning(f"checkpoint journal append failed for {path}: {e}")
+
+
+def _journal_replay(path: Path, q_hash: str) -> dict[int, dict]:
+    """Replay a journal into {question_id: detail}. Cancelled questions are
+    NOT replayed (they must be retried); a hash mismatch on any line marks
+    the whole journal stale and returns {}."""
+    done: dict[int, dict] = {}
+    try:
+        with path.open(encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                except json.JSONDecodeError:
+                    continue  # torn final line after a crash — ignore it
+                if not isinstance(rec, dict):
+                    continue
+                if rec.get("question_hash") != q_hash:
+                    return {}
+                qi = rec.get("question_id")
+                d = rec.get("detail")
+                if (
+                    isinstance(qi, int)
+                    and isinstance(d, dict)
+                    and d.get("status") != "cancelled"
+                ):
+                    done[qi] = d
+    except OSError:
+        return {}
+    return done
+
+
+def _warn_if_judge_matches_model(models: list[ModelConfig], callbacks: Any) -> None:
+    """Warn loudly when the judge is one of the models under test (or shares
+    its endpoint) — self-judging biases scores."""
+    try:
+        from .llm_verifier import GLOBAL_JUDGE
+
+        identities = GLOBAL_JUDGE.identity()
+    except Exception:
+        return
+    for ident in identities:
+        jm = str(ident.get("model") or "").lower().strip("/")
+        jb = str(ident.get("api_base") or "").lower().rstrip("/")
+        for m in models:
+            mid = m.id.lower().strip("/")
+            base_match = bool(jb) and bool(m.api_base) and m.api_base.lower().rstrip("/") == jb
+            id_match = bool(jm) and (jm == mid or jm.endswith("/" + mid) or mid.endswith("/" + jm))
+            if id_match or base_match:
+                callbacks.on_event(
+                    m.name,
+                    f"WARNING: LLM judge '{ident.get('model')}' is the same model "
+                    f"(or endpoint) as {m.id} — self-judging biases scores",
+                )
 
 
 def run_engine(
@@ -439,6 +575,8 @@ def run_engine(
     should_stop: Callable[[], bool] | None = None,
     allow_unsafe: bool = False,
     existing_results: dict | None = None,
+    run_id: str | int | None = None,
+    retry_question_ids: set[int] | None = None,
 ) -> dict:
     """Execute benchmarks with parallel models and sequential benchmarks.
 
@@ -483,7 +621,19 @@ def run_engine(
               f"results_dir={settings.results_dir} hf_token_env={settings.hf_token_env} "
               f"allow_unsafe_code_execution={settings.allow_unsafe_code_execution}")
 
-    results: dict = dict(existing_results) if existing_results else {}
+    # Fail fast when a judge-dependent benchmark runs without a reachable
+    # judge — before 50 candidate answers have been generated and paid for.
+    preflight_judge(benchmarks.keys())
+    _warn_if_judge_matches_model(models, callbacks)
+
+    # Run manifest: the durable record of THIS run's conditions, so a later
+    # "continue" can prove it is resuming under identical conditions. Writing
+    # it is best-effort — a manifest failure never aborts the run.
+    if models:
+        save_run_manifest(
+            build_run_manifest(config, models, benchmarks, run_id=run_id),
+            settings.results_dir,
+        )
 
     def _stopped() -> bool:
         return bool(should_stop and should_stop())
@@ -559,29 +709,104 @@ def run_engine(
                 if exclusion_note:
                     callbacks.on_event(model.name, exclusion_note)
 
-                q_hash = compute_question_hash(questions)
+                q_hash = compute_question_hash(questions, bench_cfg, settings)
+                cond_hash = compute_conditions_fingerprint(model, bench_cfg, settings)
 
                 existing_b = results.get(model.name, {}).get(bench_name)
                 ex_details = existing_b.get("details", []) if isinstance(existing_b, dict) else []
-                if (isinstance(existing_b, dict) and "details" in existing_b
+                retrying = (retry_question_ids is not None)
+                if (not retrying
+                    and isinstance(existing_b, dict) and "details" in existing_b
                     and existing_b.get("question_hash") == q_hash
                     and len(ex_details) >= len(questions)
                     and not any(d.get("status") == "cancelled" for d in ex_details if isinstance(d, dict))):
-                    callbacks.on_event(
-                        model.name,
-                        f"Skipping {bench_name} (already completed in loaded results)",
-                    )
-                    callbacks.on_benchmark_done(model.name, bench_name, existing_b)
-                    continue
+                    # Same questions — but were they answered under the SAME
+                    # conditions? A legacy result without a conditions hash is
+                    # trusted (best effort); a mismatched one is re-run so a
+                    # continue never silently mixes providers/settings.
+                    prior_cond = existing_b.get("conditions_hash")
+                    if prior_cond is not None and prior_cond != cond_hash:
+                        callbacks.on_event(
+                            model.name,
+                            f"Re-running {bench_name}: prior result was generated under "
+                            f"different conditions (provider/settings changed)",
+                        )
+                    else:
+                        callbacks.on_event(
+                            model.name,
+                            f"Skipping {bench_name} (already completed in loaded results)",
+                        )
+                        callbacks.on_benchmark_done(model.name, bench_name, existing_b)
+                        continue
                 callbacks.on_benchmark_start(model.name, bench_name, len(questions))
                 callbacks.on_event(
                     model.name,
                     f"Running {bench_obj.display_name} ({len(questions)} questions)...",
                 )
 
-                details: list[dict] = []
-                # Local GPU runners (LM Studio / Ollama) default to sequential questions unless explicit
-                is_local_model = model.id.startswith("lm_studio/") or (model.api_base and "1234" in model.api_base)
+                # Per-question checkpoint journal: replay crash-recovered work
+                # so a mid-benchmark crash doesn't redo (and re-pay for) 50
+                # answered questions. Partial details from loaded results with
+                # a matching hash seed the same replay.
+                #
+                # Conditions gate: replayed work is only reused when it was
+                # generated under the SAME conditions. If the provider/settings
+                # drifted, both the journal and the loaded partial details are
+                # discarded so the benchmark starts clean (never mixed).
+                journal_path: Path | None = _journal_path(settings.results_dir, model.name, bench_name)
+                prior_cond = existing_b.get("conditions_hash") if isinstance(existing_b, dict) else None
+                conditions_match = prior_cond is None or prior_cond == cond_hash
+                replayed = _journal_replay(journal_path, q_hash) if conditions_match else {}
+                if conditions_match and ex_details and existing_b.get("question_hash") == q_hash:
+                    for d in ex_details:
+                        if isinstance(d, dict) and d.get("status") != "cancelled":
+                            try:
+                                replayed.setdefault(int(d.get("question_id", -1)), d)
+                            except (TypeError, ValueError):
+                                continue
+                replayed = {qi: d for qi, d in replayed.items() if 0 <= qi < len(questions)}
+                # When retrying specific question IDs, remove them from the
+                # replayed set so they are regenerated fresh.
+                if retrying:
+                    for _qi in retry_question_ids:
+                        replayed.pop(_qi, None)
+                journal_ok = _journal_start(journal_path, q_hash)
+                if not journal_ok:
+                    journal_path = None
+                elif replayed:
+                    # _journal_start reset the file to a fresh header, so re-seed
+                    # it with the replayed answers. Without this, a SECOND crash
+                    # during the resume would lose the replayed work (it lives only
+                    # in memory until the benchmark completes) and re-bill it.
+                    # The journal must always be a complete record of everything
+                    # answered so far for this (model, benchmark, question_hash).
+                    with results_lock:
+                        for qi in sorted(replayed):
+                            _journal_append(journal_path, q_hash, replayed[qi])
+                if replayed:
+                    callbacks.on_event(
+                        model.name,
+                        f"Resuming {bench_obj.display_name} from checkpoint "
+                        f"({len(replayed)}/{len(questions)} questions already answered)",
+                    )
+                update_manifest_progress(
+                    settings.results_dir,
+                    model.name,
+                    bench_name,
+                    status="running",
+                    done=len(replayed),
+                    total=len(questions),
+                    question_hash=q_hash,
+                    conditions_hash=cond_hash,
+                )
+
+                details: list[dict] = [replayed[qi] for qi in sorted(replayed)]
+                eval_error_count = 0
+                harness_problem = False
+                # Local GPU rigs (LM Studio / Ollama) default to sequential questions unless explicit
+                is_local_model = model.id.startswith(("lm_studio/", "ollama/")) or (
+                    isinstance(model.api_base, str) and is_local_api_base(model.api_base)
+                )
                 if is_local_model and "concurrency" not in model.extra_params:
                     effective_concurrency = min(settings.max_concurrency, 1)
                 else:
@@ -594,6 +819,18 @@ def run_engine(
                 _on_start = getattr(callbacks, "on_question_start", None)
                 _on_vpause = getattr(callbacks, "on_verifier_paused", None)
                 _on_vresume = getattr(callbacks, "on_verifier_resumed", None)
+                # Optional per-token live stream (Compute Forge). Bound to this
+                # model's name so the dashboard can route deltas per worker.
+                _raw_on_token = getattr(callbacks, "on_token", None)
+                _on_token: Callable[[str], None] | None
+                if callable(_raw_on_token):
+                    def _on_token(text: str, _mn: str = model.name, _cb: Any = _raw_on_token) -> None:
+                        try:
+                            _cb(_mn, text)
+                        except Exception:
+                            pass
+                else:
+                    _on_token = None
                 futures = {
                     executor.submit(
                         process_question,
@@ -608,8 +845,10 @@ def run_engine(
                         len(questions),
                         _on_vpause,
                         _on_vresume,
+                        _on_token,
                     ): (qi, q)
                     for qi, q in enumerate(questions)
+                    if qi not in replayed
                 }
                 pending = set(futures)
                 try:
@@ -627,16 +866,14 @@ def run_engine(
                                 f.cancel()
                             break
                         done, pending = wait(pending, timeout=0.5, return_when=FIRST_COMPLETED)
+                        abort_benchmark = False
                         for future in done:
                             try:
                                 detail = future.result()
                             except FatalModelError as fe:
                                 callbacks.on_event(model.name, f"[CRITICAL] {fe}")
                                 fatal_encountered = True
-                                for f in pending:
-                                    f.cancel()
-                                pending = {f for f in pending if not f.done()}
-                                break
+                                continue  # collect the other done futures first
                             except Exception as exc:
                                 qi, _ = futures[future]
                                 err_detail = {
@@ -646,20 +883,45 @@ def run_engine(
                                     "score": 0.0,
                                 }
                                 details.append(err_detail)
+                                if journal_path is not None:
+                                    with results_lock:
+                                        _journal_append(journal_path, q_hash, err_detail)
                                 try:
                                     callbacks.on_question_done(model.name, bench_name, err_detail)
                                 except Exception:
                                     pass
                                 continue
                             details.append(detail)
+                            if journal_path is not None:
+                                with results_lock:
+                                    _journal_append(journal_path, q_hash, detail)
                             try:
                                 callbacks.on_question_done(model.name, bench_name, detail)
                             except Exception:
                                 pass
+                            # Scorer failures are a harness problem, not the
+                            # model's — past 25% of the benchmark, stop burning
+                            # spend and surface it loudly instead.
+                            if detail.get("status") == "eval_error":
+                                eval_error_count += 1
+                                if eval_error_count > 0.25 * len(questions):
+                                    callbacks.on_event(
+                                        model.name,
+                                        f"[HARNESS ERROR] {bench_name}: {eval_error_count} scorer "
+                                        f"failures (>25% of {len(questions)} questions) — aborting "
+                                        f"the remaining questions; fix the scorer before re-running",
+                                    )
+                                    harness_problem = True
+                                    abort_benchmark = True
+                        if fatal_encountered or abort_benchmark:
+                            for f in pending:
+                                f.cancel()
+                            pending = {f for f in pending if not f.done()}
+                            break
                 except Exception as loop_err:
                     callbacks.on_event(model.name, f"Execution error in benchmark pool: {loop_err}")
                 finally:
-                    executor.shutdown(wait=True, cancel_futures=True)
+                    executor.shutdown(wait=False, cancel_futures=True)
 
                 if fatal_encountered:
                     callbacks.on_event(
@@ -667,18 +929,35 @@ def run_engine(
                         f"Aborting remaining benchmarks for {model.name} due to fatal error",
                     )
 
+                # Audit-friendly ordering: question order, not completion order.
+                details.sort(key=lambda d: d.get("question_id", 0))
+
                 # Summarize benchmark metrics cleanly.
-                scored = [d for d in details if d["status"] in ("success", "eval_error")]
+                answered = [d for d in details if d["status"] == "success"]
                 eval_errors = [d for d in details if d["status"] == "eval_error"]
                 provider_errors = [d for d in details if d["status"] == "error"]
                 truncated_items = [d for d in details if d.get("is_truncated")]
 
-                correct_count = sum(d["score"] for d in scored)
-                total_count = len(scored)
+                # Denominator policy:
+                # - headline ``score``: correct / every attempted question except
+                #   scorer failures. Provider errors count as WRONG (score 0) so a
+                #   flaky model cannot inflate its score by failing.
+                # - ``answered_score``: correct / successfully graded questions
+                #   only (transparent view, unaffected by harness failures).
+                # - eval_error rows are excluded from BOTH: a broken scorer says
+                #   nothing about the model and is counted separately.
+                # - cancelled rows are excluded from BOTH too: a Force-Stopped
+                #   run shouldn't be penalised in its headline score for questions
+                #   that were deliberately abandoned mid-flight.
+                graded = [d for d in details if d["status"] not in ("eval_error", "cancelled")]
+                correct_count = sum(d["score"] for d in answered)
+                total_count = len(graded)
                 score = (correct_count / total_count) if total_count > 0 else None
+                answered_score = (correct_count / len(answered)) if answered else None
 
                 b_summary: dict = {
                     "score": round(score, 4) if score is not None else None,
+                    "answered_score": round(answered_score, 4) if answered_score is not None else None,
                     "correct": correct_count,
                     "total": total_count,
                     "attempted": len(details),
@@ -688,12 +967,15 @@ def run_engine(
                     "provider_error_count": len(provider_errors),
                     "truncated_count": len(truncated_items),
                     "question_hash": q_hash,
+                    "conditions_hash": cond_hash,
                     "input_tokens": sum(d.get("input_tokens", 0) for d in details),
                     "output_tokens": sum(d.get("output_tokens", 0) for d in details),
                     "thinking_tokens": sum(d.get("thinking_tokens", 0) for d in details),
                     "total_tokens": sum(d.get("total_tokens", 0) for d in details),
                     "details": details,
                 }
+                if harness_problem:
+                    b_summary["harness_error"] = True
                 if fatal_encountered or _stopped() or len(details) < len(questions):
                     b_summary["partial"] = True
 
@@ -704,10 +986,22 @@ def run_engine(
                 time_vals = [d["total_time_ms"] for d in details if d.get("total_time_ms") is not None]
                 if time_vals:
                     b_summary["avg_time_ms"] = round(sum(time_vals) / len(time_vals), 1)
+                    b_summary["total_time_ms"] = round(sum(time_vals), 1)
 
                 cost_vals = [d["cost_usd"] for d in details if d.get("cost_usd") is not None]
                 if cost_vals:
                     b_summary["total_cost_usd"] = round(sum(cost_vals), 6)
+
+                # Judge telemetry (only non-zero when the benchmark opted in).
+                judge_tokens = sum(int(d.get("judge_total_tokens") or 0) for d in details)
+                if judge_tokens:
+                    b_summary["judge_total_tokens"] = judge_tokens
+                eval_ms = sum(d["eval_time_ms"] for d in details if d.get("eval_time_ms"))
+                if eval_ms:
+                    b_summary["total_eval_time_ms"] = round(eval_ms, 1)
+                gen_retries = sum(max(0, int(d.get("generate_attempts", 1) or 1) - 1) for d in details)
+                if gen_retries:
+                    b_summary["total_generate_retries"] = gen_retries
 
                 # Critical section: save_results iterates the whole results tree
                 # while other model threads mutate their own mdata.
@@ -720,6 +1014,13 @@ def run_engine(
                     try:
                         aggregate(mdata, config)
                         save_results(results, config, settings.results_dir, "latest.json")
+                        # The benchmark is fully persisted in latest.json — the
+                        # per-question journal has served its purpose.
+                        if journal_path is not None:
+                            try:
+                                journal_path.unlink(missing_ok=True)
+                            except OSError:
+                                pass
                         log.info(
                             f"[{model.name}] checkpoint saved for {bench_name} "
                             f"({len(details)} details)"
@@ -729,6 +1030,16 @@ def run_engine(
                             model.name,
                             f"Warning: checkpoint save failed after {bench_name}: {persist_err}",
                         )
+                update_manifest_progress(
+                    settings.results_dir,
+                    model.name,
+                    bench_name,
+                    status="partial" if b_summary.get("partial") else "complete",
+                    done=len(details),
+                    total=len(questions),
+                    question_hash=q_hash,
+                    conditions_hash=cond_hash,
+                )
                 callbacks.on_benchmark_done(model.name, bench_name, b_summary)
 
         except Exception as model_err:
@@ -760,7 +1071,7 @@ def run_engine(
                     f.cancel()
                 pending_models = {f for f in pending_models if not f.done()}
     finally:
-        pool.shutdown(wait=True)
+        pool.shutdown(wait=False, cancel_futures=True)
 
     # Queued models cancelled on stop never reached on_model_done — close them
     # out so the UI doesn't leave them "Running".
@@ -771,5 +1082,21 @@ def run_engine(
                 done_models.add(model.name)
         if fire:
             callbacks.on_model_done(model.name)
+
+    # Persist a run snapshot to history.json. The engine owns this so CLI runs
+    # (not just dashboard runs) leave a history trail; a wrapper appending
+    # again for the same run is deduped inside append_run_history.
+    if models:
+        try:
+            append_run_history(results, config, settings.results_dir)
+        except Exception as hist_err:
+            log.warning(f"Failed to append run history: {hist_err}")
+        try:
+            finalize_manifest(
+                settings.results_dir,
+                "stopped" if _stopped() else "completed",
+            )
+        except Exception as man_err:
+            log.warning(f"Failed to finalize run manifest: {man_err}")
 
     return results

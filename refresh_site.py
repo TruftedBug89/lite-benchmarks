@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -147,7 +148,7 @@ def build_summary(config: Config, results: dict, run_timestamp: str | None = Non
     models.sort(key=lambda m: m["overall"] if m["overall"] is not None else float("-inf"), reverse=True)
 
     return {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": _now_iso(),
         "run_timestamp": run_timestamp,
         "seed": config.settings.seed,
         "temperature": config.settings.temperature,
@@ -158,7 +159,17 @@ def build_summary(config: Config, results: dict, run_timestamp: str | None = Non
     }
 
 
-def _sanitize_json(obj: any) -> any:
+def _now_iso() -> str:
+    sde = os.environ.get("SOURCE_DATE_EPOCH")
+    if sde:
+        try:
+            return datetime.fromtimestamp(int(float(sde.strip())), tz=timezone.utc).isoformat()
+        except (TypeError, ValueError):
+            pass
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _sanitize_json(obj: object) -> object:
     if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
         return None
     if isinstance(obj, dict):

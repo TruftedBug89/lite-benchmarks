@@ -1,5 +1,16 @@
 [
   {
+    "id": "lm_studio/g9v3-3b-heretic-abliterated",
+    "name": "G9v3-3b",
+    "thinking_effort": "max",
+    "max_tokens": 16384,
+    "quantization": "Q5",
+    "kv_quant": "q8_0",
+    "flash_attention": true,
+    "api_base": "http://localhost:1234/v1",
+    "api_key_env": null
+  },
+  {
     "id": "lm_studio/g9v3-3b-i1",
     "name": "G9v3 3B i1 (Local LM Studio)",
     "thinking_effort": null,
@@ -17,6 +28,17 @@
     "max_tokens": 16384,
     "quantization": "Q4_K_M",
     "kv_quant": "q8_0",
+    "flash_attention": true,
+    "api_base": "http://localhost:1234/v1",
+    "api_key_env": null
+  },
+  {
+    "id": "lm_studio/lfm2.5-2.6b",
+    "name": "LFM 2.5 - 2.6b",
+    "thinking_effort": "max",
+    "max_tokens": 16384,
+    "quantization": "Q4",
+    "kv_quant": "f16",
     "flash_attention": true,
     "api_base": "http://localhost:1234/v1",
     "api_key_env": null
@@ -52,6 +74,105 @@
     "kv_quant": "q8_0",
     "flash_attention": true,
     "api_base": "http://localhost:1234/v1",
+    "api_key_env": null
+  },
+  {
+    "id": "deepseek-v4-flash",
+    "name": "DeepSeek v4 Flash (192.168.50.57)",
+    "thinking_effort": "max",
+    "max_tokens": 16384,
+    "quantization": null,
+    "kv_quant": null,
+    "flash_attention": false,
+    "api_base": "http://192.168.50.57:8787/v1",
+    "api_key_env": null
+  },
+  {
+    "id": "hy3",
+    "name": "HY3 (192.168.50.57)",
+    "thinking_effort": "max",
+    "max_tokens": 16384,
+    "quantization": null,
+    "kv_quant": null,
+    "flash_attention": false,
+    "api_base": "http://192.168.50.57:8787/v1",
+    "api_key_env": null
+  },
+  {
+    "id": "laguna-s-2.1",
+    "name": "Laguna S 2.1 (192.168.50.57)",
+    "thinking_effort": "max",
+    "max_tokens": 16384,
+    "quantization": null,
+    "kv_quant": null,
+    "flash_attention": false,
+    "api_base": "http://192.168.50.57:8787/v1",
+    "api_key_env": null
+  },
+  {
+    "id": "mimo-v2.5",
+    "name": "Mimo v2.5 (192.168.50.57)",
+    "thinking_effort": "max",
+    "max_tokens": 16384,
+    "quantization": null,
+    "kv_quant": null,
+    "flash_attention": false,
+    "api_base": "http://192.168.50.57:8787/v1",
+    "api_key_env": null
+  },
+  {
+    "id": "muse-spark-1.2",
+    "name": "Muse Spark 1.2 (192.168.50.57)",
+    "thinking_effort": "max",
+    "max_tokens": 16384,
+    "quantization": null,
+    "kv_quant": null,
+    "flash_attention": false,
+    "api_base": "http://192.168.50.57:8787/v1",
+    "api_key_env": null
+  },
+  {
+    "id": "muse-spark-1.2-contributor",
+    "name": "Muse Spark 1.2 Contributor (192.168.50.57)",
+    "thinking_effort": "max",
+    "max_tokens": 16384,
+    "quantization": null,
+    "kv_quant": null,
+    "flash_attention": false,
+    "api_base": "http://192.168.50.57:8787/v1",
+    "api_key_env": null
+  },
+  {
+    "id": "nemotron-3-ultra",
+    "name": "Nemotron 3 Ultra (192.168.50.57)",
+    "thinking_effort": "max",
+    "max_tokens": 16384,
+    "quantization": null,
+    "kv_quant": null,
+    "flash_attention": false,
+    "api_base": "http://192.168.50.57:8787/v1",
+    "api_key_env": null
+  },
+  {
+    "id": "nemotron-3.5-lightning",
+    "name": "Nemotron 3.5 Lightning (192.168.50.57)",
+    "thinking_effort": "max",
+    "max_tokens": 16384,
+    "quantization": null,
+    "kv_quant": null,
+    "flash_attention": false,
+    "api_base": "http://192.168.50.57:8787/v1",
+    "api_key_env": null
+  },
+  {
+    "id": "x-preview-f",
+    "name": "Ox Preview F (192.168.50.57)",
+    "thinking_effort": "max",
+    "max_tokens": 16384,
+    "quantization": null,
+    "kv_quant": null,
+    "flash_attention": false,
+    "api_base": "http://192.168.50.57:8787/v1",
     "api_key_env": null
   }
 ]

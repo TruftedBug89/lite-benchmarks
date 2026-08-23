@@ -18,6 +18,30 @@ def test_scrub_redacts_secrets():
     assert scrub("plain message") == "plain message"
 
 
+def test_scrub_redacts_vendor_key_shapes():
+    # Anthropic
+    assert "[REDACTED]" in scrub("key sk-ant-api03-9d7fGh2kQpLmNoPqRsTuVwXyZ0123456789 leaked")
+    # OpenAI project keys
+    assert "[REDACTED]" in scrub("sk-proj-4t7GhIjKlMnOpQrStUvWxYz0123456789abcdef")
+    assert "[REDACTED]" in scrub("sk-svcacct-1a2B3c4D5e6F7g8H9i0Jk1l2M3n4O5p6Q")
+    # Plain OpenAI-style
+    assert "[REDACTED]" in scrub("sk-4t7GhIjKlMnOpQrStUvWxYz0123456789")
+    # xAI
+    assert "[REDACTED]" in scrub("xai-9d7fGh2kQpLmNoPqRsTuVwXyZ01234567")
+    # Google API keys
+    assert "[REDACTED]" in scrub("AIzaSyA1234567890abcdefghijklmnopqrstuv")
+    # GitHub tokens
+    assert "[REDACTED]" in scrub("ghp_16C7e42F292c6912E7710c838347Ae178B4a")
+    assert "[REDACTED]" in scrub("gho_16C7e42F292c6912E7710c838347Ae178B4a")
+
+
+def test_scrub_leaves_ordinary_text_alone():
+    # Short harmless strings that merely resemble prefixes must not be nuked.
+    assert scrub("task-1234 done") == "task-1234 done"
+    assert scrub("skipped 3 items") == "skipped 3 items"
+    assert scrub("max_tokens=4096, temperature=0.0") == "max_tokens=4096, temperature=0.0"
+
+
 def test_open_run_log_writes_details(tmp_path, monkeypatch):
     from lite_bench import logging_utils
 

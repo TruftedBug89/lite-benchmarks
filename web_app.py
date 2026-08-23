@@ -14,6 +14,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import os
 import re
@@ -22,6 +23,7 @@ import threading
 import time
 import traceback
 import webbrowser
+from collections import deque
 from dataclasses import asdict, dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -31,6 +33,7 @@ from urllib.parse import parse_qs, urlparse
 from lite_bench import logging_utils
 from lite_bench.charts import generate_all as generate_charts
 from lite_bench.config import Config, ModelConfig, Settings, load_config
+from lite_bench.continue_run import load_run_manifest, plan_continue, recorded_benchmark_totals
 from lite_bench.engine import DefaultEngineCallbacks, run_engine
 from lite_bench.llm_verifier import GLOBAL_JUDGE, PAUSE_CONTROLLER, measure_model_speed
 from lite_bench.logging_utils import get_logger, log_ref, open_run_log, scrub
@@ -51,6 +54,22 @@ WEB_DIR = ROOT_DIR / "web"
 CHARTS_DIR = ROOT_DIR / "charts"
 CUSTOM_MODELS_FILE = ROOT_DIR / "custom_models.json"
 CONFIG_FILE = ROOT_DIR / "config.yaml"
+
+# Host the server actually bound to (set in main()). Used to validate request
+# Host headers against DNS-rebinding domains.
+_BOUND_HOST = "127.0.0.1"
+
+# Tightest workable CSP for the single-file dashboard: inline <script>/<style>
+# plus Google Fonts (linked in web/index.html). SSE and fetch are same-origin.
+_CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline'; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com; "
+    "img-src 'self' data:; "
+    "connect-src 'self'; "
+    "frame-ancestors 'none'"
+)
 
 
 def _configure_stdio() -> None:
@@ -98,13 +117,63 @@ def _env_truthy(name: str) -> bool:
 
 
 _SECRET_PATTERNS = re.compile(
-    r"Bearer\s+\S+|sk-\S+|api[_-]?key[=:]\s*\S+|token[=:]\s*\S+",
+    r"Bearer\s+\S+"
+    r"|api[_-]?key[=:]\s*\S+"
+    r"|token[=:]\s*\S+"
+    r"|sk-(?:ant-|proj-|svcacct-|admin-)?[A-Za-z0-9_\-]{10,}\S*"
+    r"|xai-[A-Za-z0-9_\-]{10,}\S*"
+    r"|AIza[0-9A-Za-z_\-]{10,}\S*"
+    r"|1//[0-9A-Za-z_\-]{20,}\S*"
+    r"|gh[pousr]_[A-Za-z0-9]{10,}\S*"
+    r"|hf_[A-Za-z0-9]{10,}\S*"
+    r"|gsk_[A-Za-z0-9]{10,}\S*"
+    r"|AKIA[0-9A-Z]{16,}\S*"
+    r"|eyJ[A-Za-z0-9_\-]{10,}\S*",
     re.IGNORECASE,
 )
 
 
 def _scrub_secrets(text: str) -> str:
     return _SECRET_PATTERNS.sub("[REDACTED]", text)
+
+
+def _allowed_endpoint_registry() -> tuple[set[str], set[str]]:
+    """Server-side allowlist of ``api_base`` URLs and ``api_key_env`` names that
+    appear in config.yaml, custom_models.json, or the saved verifier config.
+
+    Payload-supplied endpoints may only reference entries in this registry —
+    never an arbitrary URL — so a request can never direct a resolved env
+    secret (API key) at an attacker-controlled host."""
+    bases: set[str] = set()
+    key_envs: set[str] = {"VERIFIER_API_KEY"}
+    try:
+        config = load_config(CONFIG_FILE)
+        for m in config.models:
+            if isinstance(m.api_base, str) and m.api_base.strip():
+                bases.add(m.api_base.strip())
+            if isinstance(m.api_key_env, str) and m.api_key_env.strip():
+                key_envs.add(m.api_key_env.strip())
+    except Exception as e:
+        log.debug(f"endpoint registry: config.yaml unavailable: {e}")
+    for cm in load_custom_models():
+        b = cm.get("api_base")
+        if isinstance(b, str) and b.strip():
+            bases.add(b.strip())
+        k = cm.get("api_key_env")
+        if isinstance(k, str) and k.strip():
+            key_envs.add(k.strip())
+    try:
+        vcfg = GLOBAL_JUDGE.config
+        for ep in (vcfg.primary, vcfg.fallback):
+            if ep is None:
+                continue
+            if isinstance(ep.api_base, str) and ep.api_base.strip():
+                bases.add(ep.api_base.strip())
+            if isinstance(ep.api_key_env, str) and ep.api_key_env.strip():
+                key_envs.add(ep.api_key_env.strip())
+    except Exception as e:
+        log.debug(f"endpoint registry: verifier config unavailable: {e}")
+    return bases, key_envs
 
 
 def load_custom_models() -> list[dict]:
@@ -177,6 +246,11 @@ class LiveModelState:
     benchmark_scores: dict[str, float] = field(default_factory=dict)
     recent_events: list[str] = field(default_factory=list)
     questions: list[dict] = field(default_factory=list)
+    # Live token stream (Compute Forge). stream_text is a rolling tail of the
+    # actual generated text; _token_times feeds a rolling tok/s estimate.
+    stream_text: str = ""
+    stream_tokens: int = 0
+    _token_times: deque = field(default_factory=lambda: deque(maxlen=512))
 
     def add_event(self, msg: str) -> None:
         self.recent_events.append(msg)
@@ -201,6 +275,23 @@ class EngineCallbacksBridge(DefaultEngineCallbacks):
             state = self.engine.states.get(model_name)
             if state:
                 state.add_event(_scrub_secrets(message))
+
+    def on_token(self, model_name: str, token_text: str) -> None:
+        """Live per-token hook (Compute Forge). Buffers a rolling tail of the
+        actual generated text plus arrival timestamps for a rolling tok/s.
+        Runs on engine worker threads; lock-guarded like every other hook."""
+        if self.engine._run_id != self._run_id:
+            return
+        with self.engine.state_lock:
+            state = self.engine.states.get(model_name)
+            if not state:
+                return
+            try:
+                state.stream_text = (state.stream_text + token_text)[-600:]
+            except TypeError:
+                return
+            state.stream_tokens += 1
+            state._token_times.append(time.monotonic())
 
     def on_verifier_paused(self, model_name: str, bench_name: str, info: dict) -> None:
         if self.engine._run_id != self._run_id:
@@ -313,6 +404,8 @@ class EngineCallbacksBridge(DefaultEngineCallbacks):
 
             tps = detail.get("tokens_per_second")
             if tps is not None:
+                # EWMA-smoothed throughput (not a plain mean): tracks changes
+                # without per-question noise flooding the SSE stream.
                 if state.avg_tps is None:
                     state.avg_tps = tps
                 else:
@@ -404,6 +497,9 @@ class DashboardEngine:
         ts = time.strftime("%H:%M:%S")
         msg = str(msg).replace("\n", " ")
         log.info(f"ui: {scrub(msg)}")
+        # The UI log is served to the dashboard / SSE, so it must be scrubbed
+        # too — a provider exception can echo request data or key-like material.
+        msg = scrub(msg)
         if len(msg) > 800:
             msg = msg[:800] + "…"
         entry = f"[{ts}] {msg}"
@@ -438,32 +534,21 @@ class DashboardEngine:
                     st.status = "Stopped"
                     st.is_finished = True
 
-    def run_async(self, run_payload: dict, base_config: Config) -> bool:
-        """Start a benchmark run in a background worker.
+    def _build_run_config(
+        self, run_payload: dict, base_config: Config
+    ) -> tuple[list[ModelConfig], dict, Config, bool, str]:
+        """Validate a run payload and build the run configuration.
 
-        Returns False if a run is already in progress (so the caller can report
-        the conflict instead of silently no-oping)."""
-        with self.state_lock:
-            if self.is_running:
-                return False
-            self.is_running = True
-            self.stop_requested = False
-            self._stop_event = threading.Event()
-            self._run_id += 1
-            run_id = self._run_id
-            stop_event = self._stop_event
-            self.start_time = time.time()
-            self.finish_time = None
-            self.states = {}
-        self.results = {}
-        self.logs = []
-        self.log("🚀 Initializing benchmark run...")
+        Returns ``(models, benchmarks, cfg_for_run, allow_unsafe, mode)``.
+        Raises ``ValueError`` on any invalid input. This is deliberately pure
+        (no state mutation) so a bad payload can never wedge ``is_running``;
+        both ``run_async`` and the continue-plan endpoint share it.
 
-        # Per-run detail log: everything lands here (DEBUG+); the UI log and
-        # console stay short and point back at this file.
-        run_log_path = open_run_log(f"r{run_id}")
-        log.info(f"Run #{run_id} started — detail log: {run_log_path}")
-        self.log(f"📝 Detail log: {run_log_path}{log_ref()}")
+        ``mode`` is ``"fresh"`` (default: selected models start over) or
+        ``"continue"`` (resume prior work under identical conditions)."""
+        mode = str(run_payload.get("mode", "fresh")).strip().lower()
+        if mode not in ("fresh", "continue"):
+            raise ValueError("mode must be 'fresh' or 'continue'.")
 
         # Server-side model registry. The client may only *select* models that
         # already exist in config.yaml or custom_models.json; ``api_base`` and
@@ -490,18 +575,49 @@ class DashboardEngine:
             }
 
         models_data = run_payload.get("models", [])
+        if not isinstance(models_data, list):
+            raise ValueError("models must be a list.")
+        if len(models_data) == 0:
+            raise ValueError("At least one model is required.")
+        if len(models_data) > 20:
+            raise ValueError("Too many models selected (max 20).")
+        if not isinstance(run_payload.get("benchmarks", []), list):
+            # validated more strictly below, just early type guard
+            pass
         models: list[ModelConfig] = []
+        _seen_ids: set[str] = set()
         for m in models_data:
+            if not isinstance(m, dict):
+                raise ValueError("Each model entry must be an object.")
             mid = str(m.get("id", "")).strip()
             name = str(m.get("name", mid)).strip() or mid
             thinking_effort = m.get("thinking_effort")
+            if thinking_effort is not None:
+                thinking_effort = str(thinking_effort).strip()
+                if thinking_effort not in ("", "max", "high", "medium", "low"):
+                    raise ValueError(
+                        f"Invalid thinking_effort for model {mid or m.get('id')!r}: "
+                        "must be one of max/high/medium/low (or empty)."
+                    )
+                thinking_effort = thinking_effort or None
             max_tokens = m.get("max_tokens")
-            source = registry.get(mid, {})
-            api_base = source.get("api_base") or m.get("api_base")
-            api_key_env = source.get("api_key_env") or m.get("api_key_env")
-            quantization = m.get("quantization") or source.get("quantization")
-            kv_quant = m.get("kv_quant") or source.get("kv_quant")
-            flash_attn = m.get("flash_attention") if m.get("flash_attention") is not None else source.get("flash_attention")
+            source = registry.get(mid)
+            # Endpoint (api_base / api_key_env) is taken ONLY from the server-side
+            # registry record — never from the request payload. The client may
+            # only *select* configured models; a known id is served its own
+            # stored endpoint, and an unknown id can never supply an endpoint.
+            # This closes any SSRF / secret-exfiltration path where a (possibly
+            # cross-site) caller redirects a resolved env key to an arbitrary host.
+            known = source is not None
+            api_base = source.get("api_base") if known else None
+            api_key_env = source.get("api_key_env") if known else None
+            quantization = m.get("quantization") or (source.get("quantization") if known else None)
+            kv_quant = m.get("kv_quant") or (source.get("kv_quant") if known else None)
+            flash_attn = (
+                m.get("flash_attention")
+                if m.get("flash_attention") is not None
+                else (source.get("flash_attention") if known else None)
+            )
 
             # Detect metadata if local model
             meta = detect_local_model_metadata(
@@ -517,7 +633,22 @@ class DashboardEngine:
                 max_tokens_val = int(max_tokens) if max_tokens else None
             except (TypeError, ValueError):
                 max_tokens_val = None
+            if max_tokens_val is not None and not (1 <= max_tokens_val <= 32768):
+                raise ValueError(f"max_tokens for model {mid!r} out of range (1-32768).")
 
+            if not mid:
+                raise ValueError("Model ID is required for each model.")
+            if len(mid) > 300:
+                raise ValueError(f"Model ID too long: {mid[:50]!r}")
+            if mid in _seen_ids:
+                raise ValueError(f"Duplicate model id: {mid!r}")
+            _seen_ids.add(mid)
+            if len(name) > 300:
+                raise ValueError("Model name too long.")
+            # Endpoint is resolved above strictly from the registry (server-side
+            # config/custom_models.json) — payload-supplied values are never used,
+            # so unknown ids can't inject an endpoint and a resolved env secret
+            # can never be pointed at an attacker-controlled base.
             models.append(
                 ModelConfig(
                     id=mid,
@@ -536,10 +667,49 @@ class DashboardEngine:
         selected_bnames = run_payload.get("benchmarks", [])
         benchmarks = base_config.enabled_benchmarks()
         if selected_bnames:
+            if not isinstance(selected_bnames, list) or not all(isinstance(x, str) for x in selected_bnames):
+                raise ValueError("benchmarks must be a list of benchmark IDs.")
+            if len(selected_bnames) > 100:
+                raise ValueError("Too many benchmarks selected.")
             benchmarks = {k: v for k, v in benchmarks.items() if k in selected_bnames}
+            if not benchmarks:
+                raise ValueError("No known benchmarks selected.")
 
         # Override settings
         user_settings = run_payload.get("settings", {})
+        if not isinstance(user_settings, dict):
+            raise ValueError("settings must be an object.")
+        # Reject unknown settings keys to catch typos and limit surface
+        _allowed_settings = {"num_samples","max_tokens","temperature","request_timeout","code_exec_timeout","max_retries","max_concurrency","max_concurrent_models","allow_unsafe_code_execution"}
+        unknown_settings = set(user_settings.keys()) - _allowed_settings
+        if unknown_settings:
+            raise ValueError(f"Unknown settings keys: {sorted(unknown_settings)}")
+        # Numeric validation (prevent DoS / runaway spend via huge values).
+        # num_samples and max_tokens are capped well below the generic ceiling:
+        # with resident API keys these multiply directly into provider cost.
+        _settings_ranges = {
+            "max_tokens": (1, 32768),
+            "num_samples": (1, 2000),
+            "request_timeout": (1, 100_000),
+            "code_exec_timeout": (1, 100_000),
+            "max_retries": (0, 100_000),
+            "max_concurrency": (1, 1000),
+            "max_concurrent_models": (1, 100),
+        }
+        for _k, (_lo, _hi) in _settings_ranges.items():
+            _v = user_settings.get(_k)
+            if _v is None:
+                continue
+            if not isinstance(_v, int) or isinstance(_v, bool):
+                raise ValueError(f"settings.{_k} must be an integer.")
+            if _v < _lo or _v > _hi:
+                raise ValueError(f"settings.{_k} out of range ({_lo}-{_hi}).")
+        if "temperature" in user_settings:
+            _t = user_settings["temperature"]
+            if not isinstance(_t, (int,float)) or isinstance(_t,bool):
+                raise ValueError("settings.temperature must be a number.")
+            if float(_t) < 0 or float(_t) > 5:
+                raise ValueError("settings.temperature out of range (0-5).")
         num_samples_override = user_settings.get("num_samples")
         if num_samples_override and isinstance(num_samples_override, int):
             new_bconfs = {}
@@ -577,15 +747,50 @@ class DashboardEngine:
             allow_unsafe_code_execution=allow_unsafe,
         )
 
-        self.current_config = Config(
+        cfg_for_run = Config(
             models=models,
             benchmarks=benchmarks,
             categories=base_config.categories,
             settings=settings,
         )
+        return models, benchmarks, cfg_for_run, allow_unsafe, mode
 
+    def run_async(
+        self, run_payload: dict, base_config: Config,
+        retry_question_ids: set[int] | None = None,
+        retry_benchmark: str | None = None,
+    ) -> bool:
+        """Start a benchmark run in a background worker.
+
+        Returns False if a run is already in progress (so the caller can report
+        the conflict instead of silently no-oping).
+
+        ``retry_question_ids`` and ``retry_benchmark`` are used by the retry-
+        question flow to re-generate only those IDs for a single benchmark."""
+        # Validate/build FIRST: a bad payload must never leave is_running=True.
+        models, benchmarks, cfg_for_run, allow_unsafe, mode = self._build_run_config(
+            run_payload, base_config
+        )
+        if retry_benchmark and retry_benchmark in benchmarks:
+            benchmarks = {retry_benchmark: benchmarks[retry_benchmark]}
+
+        with self.state_lock:
+            if self.is_running:
+                return False
+            self.is_running = True
+            self.stop_requested = False
+            self._stop_event = threading.Event()
+            self._run_id += 1
+            run_id = self._run_id
+            stop_event = self._stop_event
+            self.start_time = time.time()
+            self.finish_time = None
+            self.states = {}
+            self._run_mode = mode
+
+        settings = cfg_for_run.settings
         log.info(
-            f"Run #{run_id} config: {len(models)} models × {len(benchmarks)} benchmarks "
+            f"Run #{run_id} config ({mode}): {len(models)} models × {len(benchmarks)} benchmarks "
             f"(max_concurrency={settings.max_concurrency}, "
             f"max_concurrent_models={settings.max_concurrent_models})"
         )
@@ -610,6 +815,7 @@ class DashboardEngine:
         )
 
         with self.state_lock:
+            self.current_config = cfg_for_run
             for m in models:
                 self.states[m.name] = LiveModelState(
                     id=m.id,
@@ -620,11 +826,27 @@ class DashboardEngine:
                     flash_attention=m.flash_attention,
                     status="Queued",
                 )
+            # Keep results/logs reset inside the same lock so concurrent
+            # GET /api/status or /api/model-questions cannot see stale or
+            # half-cleared state while a new run is starting.
+            self.results = {}
+            self.logs = []
+        self.log("🚀 Initializing benchmark run...")
+        run_log_path = open_run_log(f"r{run_id}")
+        log.info(f"Run #{run_id} started — detail log: {run_log_path}")
+        self.log(f"📝 Detail log: {run_log_path}{log_ref()}")
 
         def _worker():
             try:
                 callbacks = EngineCallbacksBridge(self)
                 existing = load_latest_results(self.current_config, _latest_results_path(self.current_config))
+                if existing and mode == "fresh":
+                    # Fresh run: clear selected models so they start over.
+                    for m in models:
+                        existing.pop(m.name, None)
+                        existing.pop(m.id, None)
+                # Continue mode keeps prior results so the engine can skip
+                # completed benchmarks and replay partial checkpoint journals.
                 self.results = run_engine(
                     config=self.current_config,
                     models=models,
@@ -633,6 +855,8 @@ class DashboardEngine:
                     should_stop=stop_event.is_set,
                     allow_unsafe=allow_unsafe,
                     existing_results=existing,
+                    run_id=run_id,
+                    retry_question_ids=retry_question_ids,
                 )
                 with self.state_lock:
                     if self._run_id == run_id:
@@ -691,6 +915,7 @@ class DashboardEngine:
         )
 
         with self.state_lock:
+            now_mono = time.monotonic()
             model_states_json = {}
             for mname, s in self.states.items():
                 d = asdict(s)
@@ -698,6 +923,17 @@ class DashboardEngine:
                 # the dashboard; dropping it keeps SSE frames small even on long
                 # runs (hundreds of questions × several benchmarks × models).
                 d.pop("questions", None)
+                d["_token_times"] = None  # never serialized; replaced by "stream"
+                # Live token stream summary for the Compute Forge: a rolling
+                # tail of real generated text + tok/s over the last 4s window.
+                recent = sum(1 for t in s._token_times if now_mono - t <= 4.0)
+                last_age = (now_mono - s._token_times[-1]) if s._token_times else None
+                d["stream"] = {
+                    "text": s.stream_text,
+                    "tokens": s.stream_tokens,
+                    "rate": round(recent / 4.0, 1),
+                    "active": last_age is not None and last_age <= 2.0,
+                }
                 d["accuracy"] = s.accuracy
                 model_states_json[mname] = d
 
@@ -725,6 +961,8 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(content)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(content)
 
@@ -736,10 +974,46 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(content)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if content_type.startswith("text/html"):
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Content-Security-Policy", _CSP)
         self.end_headers()
         self.wfile.write(content)
 
+    def _host_header_allowed(self) -> bool:
+        """Reject requests whose Host header is not a local name or private IP.
+
+        A DNS-rebinding page (attacker domain resolving to 127.0.0.1) makes
+        Origin and Host both the attacker's domain, defeating the same-origin
+        check alone. Only loopback names, the bound host, and private-IP
+        literals pass; public hostnames are always rejected. Hostnames are
+        parsed as real IPs so prefix tricks like ``127.evil.com`` (which
+        starts with ``"127."``) are NOT treated as loopback."""
+        raw = (self.headers.get("Host") or "").strip()
+        if not raw:
+            return False
+        if raw.startswith("["):  # IPv6 literal: [::1]:8000
+            host = raw[1:].split("]", 1)[0]
+        else:
+            host = raw.split(":", 1)[0]
+        host = host.lower()
+        if host in ("127.0.0.1", "localhost", "::1"):
+            return True
+        if host == _BOUND_HOST.lower():
+            return True
+        # Parse numeric hosts as real IPs and test the address class. A string
+        # like "127.evil.com" is not a valid IP and is rejected.
+        try:
+            addr = ipaddress.ip_address(host)
+        except ValueError:
+            return False
+        return bool(addr.is_loopback or addr.is_private or addr.is_link_local)
+
     def do_GET(self) -> None:
+        if not self._host_header_allowed():
+            self._send_json({"error": "Host header not allowed."}, status=403)
+            return
         url = urlparse(self.path)
         path = url.path
 
@@ -749,6 +1023,10 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
 
         if path == "/visualizer" or path == "/visualizer.html":
             self._send_file(WEB_DIR / "visualizer.html", "text/html; charset=utf-8")
+            return
+
+        if path == "/compute" or path == "/compute.html":
+            self._send_file(WEB_DIR / "compute.html", "text/html; charset=utf-8")
             return
 
         if path == "/api/config":
@@ -818,6 +1096,9 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
             if not model_name:
                 self._send_json({"error": "Missing model parameter"}, status=400)
                 return
+            if len(model_name) > 500 or (bench_name and len(bench_name) > 500):
+                self._send_json({"error": "Parameter too long."}, status=400)
+                return
 
             questions_list = []
             with ENGINE.state_lock:
@@ -859,8 +1140,8 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                             if "tps" not in entry and "tokens_per_second" in entry:
                                 entry["tps"] = entry["tokens_per_second"]
                             questions_list.append(entry)
-                except Exception:
-                    pass
+                except Exception as e:
+                    log.debug(f"/api/model-questions fallback load failed for {model_name!r}: {e}")
 
             if bench_name:
                 questions_list = [
@@ -911,6 +1192,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 } if cfg.fallback else None,
                 "is_paused": PAUSE_CONTROLLER.is_paused,
                 "pause_info": PAUSE_CONTROLLER.pause_info,
+                "enabled": cfg.enabled,
             })
             return
 
@@ -929,6 +1211,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-cache")
             self.send_header("Connection", "keep-alive")
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
 
             try:
@@ -984,6 +1267,9 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
         return bool(our_host) and host == our_host
 
     def do_POST(self) -> None:
+        if not self._host_header_allowed():
+            self._send_json({"error": "Host header not allowed."}, status=403)
+            return
         url = urlparse(self.path)
         path = url.path
 
@@ -1029,15 +1315,112 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 except Exception as e:
                     self._send_json({"error": f"Failed to load config: {e}"}, status=500)
                     return
-                if not ENGINE.run_async(payload, base_config):
+                try:
+                    started = ENGINE.run_async(payload, base_config)
+                except ValueError as ve:
+                    self._send_json({"error": str(ve)}, status=400)
+                    return
+                if not started:
                     self._send_json({"error": "A benchmark run is already in progress."}, status=400)
                     return
                 self._send_json({"status": "started"})
                 return
 
+            if path == "/api/continue-plan":
+                # Preview what a continue would do (skip/resume/re-run) for the
+                # requested models+benchmarks, WITHOUT starting anything. Same
+                # payload shape as /api/run; mode is forced to "continue".
+                try:
+                    base_config = load_config(CONFIG_FILE)
+                except Exception as e:
+                    self._send_json({"error": f"Failed to load config: {e}"}, status=500)
+                    return
+                try:
+                    models, benchmarks, cfg_for_run, _allow, _mode = ENGINE._build_run_config(
+                        payload, base_config
+                    )
+                except ValueError as ve:
+                    self._send_json({"error": str(ve)}, status=400)
+                    return
+                settings = cfg_for_run.settings
+                existing = load_latest_results(cfg_for_run, _latest_results_path(cfg_for_run))
+                manifest = load_run_manifest(settings.results_dir)
+                plan = plan_continue(cfg_for_run, models, benchmarks, existing, manifest=manifest)
+                self._send_json({
+                    "plans": [
+                        {
+                            "model": bp.model,
+                            "benchmark": bp.benchmark,
+                            "action": bp.action,
+                            "done": bp.done,
+                            "total": bp.total,
+                            "reason": bp.reason,
+                            # Questions-per-benchmark provenance: what the prior
+                            # run started with vs what this continue requests.
+                            "prior_num_samples": bp.prior_num_samples,
+                            "requested_num_samples": bp.requested_num_samples,
+                        }
+                        for bp in plan.plans
+                    ],
+                    "summary": plan.summary(),
+                    "has_work": plan.has_work(),
+                    "prior_benchmark_totals": recorded_benchmark_totals(manifest, existing),
+                })
+                return
+
             if path == "/api/stop":
                 ENGINE.stop()
                 self._send_json({"status": "stopping"})
+                return
+
+            if path == "/api/retry-questions":
+                # Re-run specific question IDs for one (model, benchmark).
+                model_name = payload.get("model", "").strip()
+                bench_name = payload.get("benchmark", "").strip()
+                qids_raw = payload.get("question_ids", [])
+                if not model_name or not bench_name:
+                    self._send_json({"error": "model and benchmark are required."}, status=400)
+                    return
+                if not isinstance(qids_raw, list) or not qids_raw:
+                    self._send_json({"error": "question_ids must be a non-empty list."}, status=400)
+                    return
+                try:
+                    qids = {int(x) for x in qids_raw}
+                except (TypeError, ValueError):
+                    self._send_json({"error": "question_ids must be integers."}, status=400)
+                    return
+                if len(qids) > 100:
+                    self._send_json({"error": "Too many question IDs (max 100)."}, status=400)
+                    return
+                try:
+                    base_config = load_config(CONFIG_FILE)
+                except Exception as e:
+                    self._send_json({"error": f"Failed to load config: {e}"}, status=500)
+                    return
+                # Build a minimal run payload with just this model+benchmark.
+                run_payload = {
+                    "models": [{"id": model_name, "name": model_name}],
+                    "benchmarks": [bench_name],
+                    "mode": "continue",
+                }
+                try:
+                    started = ENGINE.run_async(
+                        run_payload, base_config,
+                        retry_question_ids=qids,
+                        retry_benchmark=bench_name,
+                    )
+                except ValueError as ve:
+                    self._send_json({"error": str(ve)}, status=400)
+                    return
+                if not started:
+                    self._send_json({"error": "A benchmark run is already in progress."}, status=400)
+                    return
+                self._send_json({
+                    "status": "started",
+                    "model": model_name,
+                    "benchmark": bench_name,
+                    "retrying": sorted(qids),
+                })
                 return
 
             if path == "/api/custom-models":
@@ -1047,9 +1430,29 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                     mid = payload.get("id", "").strip()
                     mname = payload.get("name", "").strip() or mid
                     api_base = payload.get("api_base") or None
+                    if api_base is not None:
+                        if not isinstance(api_base, str) or not (
+                            api_base.startswith("http://") or api_base.startswith("https://")
+                        ):
+                            self._send_json({"error": "api_base must be an http(s) URL."}, status=400)
+                            return
+                        api_base = api_base.strip() or None
+                    api_key_env = payload.get("api_key_env") or None
+                    if api_key_env is not None:
+                        if not isinstance(api_key_env, str) or not re.fullmatch(
+                            r"[A-Za-z_][A-Za-z0-9_]*", api_key_env.strip()
+                        ):
+                            self._send_json(
+                                {"error": "api_key_env must be a valid environment variable name."},
+                                status=400,
+                            )
+                            return
+                        api_key_env = api_key_env.strip() or None
                     quant = payload.get("quantization") or payload.get("quant") or None
                     kv_q = payload.get("kv_quant") or None
                     fa = payload.get("flash_attention")
+                    if fa is not None and not isinstance(fa, bool):
+                        fa = str(fa).strip().lower() in ("1", "true", "yes")
 
                     # Auto-detect if missing
                     meta = detect_local_model_metadata(
@@ -1070,10 +1473,13 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                         "kv_quant": meta.get("kv_quant"),
                         "flash_attention": meta.get("flash_attention"),
                         "api_base": api_base,
-                        "api_key_env": payload.get("api_key_env") or None,
+                        "api_key_env": api_key_env,
                     }
                     if not model_entry["id"]:
                         self._send_json({"error": "Model ID is required."}, status=400)
+                        return
+                    if len(model_entry["id"]) > 300 or len(model_entry["name"]) > 300:
+                        self._send_json({"error": "Model ID/name too long."}, status=400)
                         return
                     models = [m for m in models if m["id"] != model_entry["id"]]
                     models.append(model_entry)
@@ -1093,12 +1499,38 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 test_model = payload.get("model")
                 test_api_base = payload.get("api_base")
                 test_key_env = payload.get("api_key_env")
+                if test_api_base is not None and not isinstance(test_api_base, str):
+                    self._send_json({"error": "api_base must be a string."}, status=400)
+                    return
+                if test_key_env is not None and not isinstance(test_key_env, str):
+                    self._send_json({"error": "api_key_env must be a string."}, status=400)
+                    return
                 if test_model:
-                    from lite_bench.llm_verifier import LLMJudge, VerifierConfig, VerifierEndpointConfig
+                    # Registry rule (same as /api/run): a payload-supplied
+                    # endpoint may only reference server-side config entries,
+                    # so an env secret can never be sent to an arbitrary URL.
+                    bases, key_envs = _allowed_endpoint_registry()
+                    test_api_base = test_api_base.strip() if test_api_base else None
+                    test_key_env = test_key_env.strip() if test_key_env else None
+                    if test_api_base and test_api_base not in bases:
+                        self._send_json(
+                            {"error": "api_base is not in the server-side registry. "
+                                      "Save the endpoint (verifier config / custom model) first."},
+                            status=400,
+                        )
+                        return
+                    if test_key_env and test_key_env not in key_envs:
+                        self._send_json({"error": "api_key_env is not in the server-side registry."}, status=400)
+                        return
+                    from lite_bench.llm_verifier import (
+                        LLMJudge,
+                        VerifierConfig,
+                        VerifierEndpointConfig,
+                    )
                     ep = VerifierEndpointConfig(
                         model=test_model.strip(),
-                        api_base=test_api_base.strip() if test_api_base else None,
-                        api_key_env=test_key_env.strip() if test_key_env else "VERIFIER_API_KEY",
+                        api_base=test_api_base,
+                        api_key_env=test_key_env,
                     )
                     temp_judge = LLMJudge(VerifierConfig(primary=ep))
                     result = temp_judge.check_health("primary")
@@ -1108,6 +1540,31 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/verifier/update":
+                bases, key_envs = _allowed_endpoint_registry()
+                for field in ("primary_api_base", "fallback_api_base"):
+                    val = payload.get(field)
+                    if val is not None:
+                        if not isinstance(val, str):
+                            self._send_json({"error": f"{field} must be a string."}, status=400)
+                            return
+                        val = val.strip() or None
+                        if val and val not in bases:
+                            self._send_json(
+                                {"error": f"{field} is not in the server-side registry. "
+                                          "Save the endpoint (custom model) first."},
+                                status=400,
+                            )
+                            return
+                for field in ("primary_key_env", "fallback_key_env"):
+                    val = payload.get(field)
+                    if val is not None:
+                        if not isinstance(val, str):
+                            self._send_json({"error": f"{field} must be a string."}, status=400)
+                            return
+                        val = val.strip() or None
+                        if val and val not in key_envs:
+                            self._send_json({"error": f"{field} is not in the server-side registry."}, status=400)
+                            return
                 GLOBAL_JUDGE.update_config(
                     primary_model=payload.get("primary_model"),
                     primary_api_base=payload.get("primary_api_base"),
@@ -1133,6 +1590,34 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 if not mid:
                     self._send_json({"error": "Model ID is required."}, status=400)
                     return
+                # Registry rule (same as /api/run): payload endpoints may only
+                # reference server-side config entries — never an arbitrary URL
+                # that a resolved env secret (API key) could be sent to.
+                bases, key_envs = _allowed_endpoint_registry()
+                if api_base is not None:
+                    if not isinstance(api_base, str):
+                        self._send_json({"error": "api_base must be a string."}, status=400)
+                        return
+                    api_base = api_base.strip() or None
+                    if api_base and api_base not in bases:
+                        self._send_json(
+                            {"error": "api_base is not in the server-side registry. "
+                                      "Add the model in config.yaml / custom models first."},
+                            status=400,
+                        )
+                        return
+                if api_key_env is not None:
+                    if not isinstance(api_key_env, str):
+                        self._send_json({"error": "api_key_env must be a string."}, status=400)
+                        return
+                    api_key_env = api_key_env.strip() or None
+                    if api_key_env and api_key_env not in key_envs:
+                        self._send_json({"error": "api_key_env is not in the server-side registry."}, status=400)
+                        return
+                if prompt is not None:
+                    if not isinstance(prompt, str) or len(prompt) > 20_000:
+                        self._send_json({"error": "prompt must be a string of at most 20000 characters."}, status=400)
+                        return
                 res = measure_model_speed(
                     model_id=mid,
                     api_base=api_base,
@@ -1198,7 +1683,7 @@ def main() -> None:
             api_key_env=args.api_key_env,
         )
         if res_speed.ok:
-            print(f"✅ Speed test successful:")
+            print("✅ Speed test successful:")
             print(f"   TTFT (Prompt Prefill): {res_speed.ttft_ms:.1f} ms" if res_speed.ttft_ms else "   TTFT: N/A")
             print(f"   Continuous Output:     {res_speed.tokens_per_second:.1f} tok/s")
             print(f"   Total Time:            {res_speed.total_time_ms:.1f} ms ({res_speed.output_tokens} tokens)")
@@ -1211,6 +1696,8 @@ def main() -> None:
     if args.host != "127.0.0.1":
         print(f"\033[91mWARNING: Binding to non-local address {args.host}. Ensure network access is secure!\033[0m")
 
+    global _BOUND_HOST
+    _BOUND_HOST = args.host
     server_address = (args.host, args.port)
     try:
         httpd = ThreadingHTTPServer(server_address, DashboardRequestHandler)

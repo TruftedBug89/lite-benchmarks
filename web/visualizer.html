@@ -232,7 +232,7 @@
         return;
       }
 
-      sel.innerHTML = models.map(m => `<option value="${m}">${m}</option>`).join('');
+      sel.innerHTML = models.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
       if (targetModel && models.includes(targetModel)) {
         sel.value = targetModel;
       }
@@ -265,11 +265,11 @@
       // Extract unique benchmarks
       const benches = Array.from(new Set(allQuestions.map(q => q.benchmark).filter(Boolean)));
       const benchSel = document.getElementById('bench-select');
-      benchSel.innerHTML = '<option value="">All Benchmarks</option>' + benches.map(b => `<option value="${b}">${b}</option>`).join('');
+      benchSel.innerHTML = '<option value="">All Benchmarks</option>' + benches.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
 
       filterAndRender();
     } catch (e) {
-      document.getElementById('question-list').innerHTML = `<div class="empty-state" style="color:var(--accent-rose)">Failed to load question details: ${e}</div>`;
+      document.getElementById('question-list').innerHTML = `<div class="empty-state" style="color:var(--accent-rose)">Failed to load question details: ${escapeHtml(String(e))}</div>`;
     }
   }
 
@@ -323,8 +323,8 @@
       return `
         <div class="q-item ${activeClass}" onclick="selectQuestion(${idx})">
           <div class="q-top">
-            <span class="q-title">Q#${q.index != null ? q.index : q.question_id} ${q.benchmark ? '[' + escapeHtml(q.benchmark) + ']' : ''}</span>
-            <span class="score-badge ${badgeClass}">${badgeText}</span>
+            <span class="q-title">Q#${escapeHtml(String(q.index != null ? q.index : (q.question_id ?? '')))} ${q.benchmark ? '[' + escapeHtml(q.benchmark) + ']' : ''}</span>
+            <span class="score-badge ${badgeClass}">${escapeHtml(badgeText)}</span>
           </div>
           <div class="q-snippet">${escapeHtml(q.prompt || 'No prompt text')}</div>
         </div>`;
@@ -341,21 +341,21 @@
     const main = document.getElementById('main-panel');
     const isPass = q.score >= 1.0;
     const scoreColor = isPass ? 'var(--accent-green)' : (q.status === 'eval_error' ? 'var(--accent-amber)' : 'var(--accent-rose)');
-    const pointsBadge = `<span class="score-badge ${isPass ? 'pass' : 'fail'}" style="font-size:0.88rem; padding:0.35rem 0.85rem; border-radius:10px;">🌟 Points Earned: ${q.score} / 1.0</span>`;
+    const pointsBadge = `<span class="score-badge ${isPass ? 'pass' : 'fail'}" style="font-size:0.88rem; padding:0.35rem 0.85rem; border-radius:10px;">🌟 Points Earned: ${escapeHtml(String(q.score))} / 1.0</span>`;
 
     main.innerHTML = `
       <div class="detail-card">
         <div class="card-title">
-          <span>🎯 Question #${q.index != null ? q.index : q.question_id} ${q.benchmark ? '— ' + escapeHtml(q.benchmark) : ''}</span>
+          <span>🎯 Question #${escapeHtml(String(q.index != null ? q.index : (q.question_id ?? '')))} ${q.benchmark ? '— ' + escapeHtml(q.benchmark) : ''}</span>
           ${pointsBadge}
         </div>
         <div class="meta-strip">
-          <div class="meta-item"><span class="meta-label">Status:</span> <span class="meta-val" style="color:${scoreColor}">${q.status}</span></div>
+          <div class="meta-item"><span class="meta-label">Status:</span> <span class="meta-val" style="color:${scoreColor}">${escapeHtml(String(q.status ?? ''))}</span></div>
           <div class="meta-item"><span class="meta-label">Tokens:</span> <span class="meta-val">${(q.total_tokens || 0).toLocaleString()} (in:${q.input_tokens || 0}, out:${q.output_tokens || 0})</span></div>
           <div class="meta-item"><span class="meta-label">Speed:</span> <span class="meta-val">${q.tps ? q.tps + ' tps' : '—'}</span></div>
           <div class="meta-item"><span class="meta-label">Time:</span> <span class="meta-val">${q.time_ms ? q.time_ms.toFixed(0) + ' ms' : '—'}</span></div>
           ${q.cost_usd ? `<div class="meta-item"><span class="meta-label">Cost:</span> <span class="meta-val">$${q.cost_usd.toFixed(6)}</span></div>` : ''}
-          ${q.is_truncated ? `<div class="meta-item"><span class="meta-val" style="color:#a855f7">✂️ Truncated (${q.finish_reason || 'length'})</span></div>` : ''}
+          ${q.is_truncated ? `<div class="meta-item"><span class="meta-val" style="color:#a855f7">✂️ Truncated (${escapeHtml(String(q.finish_reason || 'length'))})</span></div>` : ''}
         </div>
       </div>
 
@@ -412,7 +412,7 @@
   }
 
   function escapeHtml(str) {
-    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   window.onload = init;

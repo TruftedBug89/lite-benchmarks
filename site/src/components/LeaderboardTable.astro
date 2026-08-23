@@ -39,10 +39,13 @@ const rankBadge = (idx: number) => {
 
     <div class="flex items-center gap-2.5 w-full sm:w-auto">
       <div class="relative flex-1 sm:w-64">
+        <label for="lb-search" class="sr-only">Search models</label>
         <input
           id="lb-search"
           type="text"
           placeholder="Search model or provider..."
+          aria-label="Search models by name or provider"
+          autocomplete="off"
           class="w-full rounded-full border border-edge bg-panel px-3.5 py-1.5 pl-9 font-mono text-xs text-fg placeholder:text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
         />
         <svg viewBox="0 0 24 24" class="absolute left-3 top-2.5 size-3.5 text-muted" fill="none" stroke="currentColor" stroke-width="2">
@@ -51,8 +54,10 @@ const rankBadge = (idx: number) => {
         </svg>
       </div>
 
+      <label for="lb-provider-select" class="sr-only">Filter by provider</label>
       <select
         id="lb-provider-select"
+        aria-label="Filter by provider"
         class="rounded-full border border-edge bg-panel px-3 py-1.5 font-mono text-xs text-fg focus:border-accent focus:outline-none cursor-pointer"
       >
         <option value="">All Providers</option>

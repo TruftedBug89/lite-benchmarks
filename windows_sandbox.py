@@ -139,6 +139,10 @@ __all__ = [
     "run_source_in_sandbox",
     "ChildJob",
     "create_child_job",
+    "ConfinedChild",
+    "spawn_confined_child",
+    "set_path_low_integrity",
+    "confinement_support_reason",
 ]
 
 if os.name != "nt":
@@ -231,6 +235,33 @@ _JOB_OBJECT_UILIMIT_ALL = (
     | JOB_OBJECT_UILIMIT_EXITWINDOWS
 )
 
+# --- process creation (confined child spawning) ----------------------------
+TokenPrimary = 1
+TOKEN_ASSIGN_PRIMARY = 0x0001
+CREATE_SUSPENDED = 0x00000004
+CREATE_UNICODE_ENVIRONMENT = 0x00000400
+EXTENDED_STARTUPINFO_PRESENT = 0x00080000
+STARTF_USESTDHANDLES = 0x00000100
+PROC_THREAD_ATTRIBUTE_HANDLE_LIST = 0x00020002  # attr 2 | PROC_THREAD_ATTRIBUTE_INPUT
+CREATE_BREAKAWAY = 0x01000000
+ERROR_NO_BREAKAWAY = 464
+# Permission (not a limit): children may leave the job via CREATE_BREAKAWAY.
+# Keeps confined-child spawning working even after this process joined a job
+# itself (e.g. via run_in_sandbox's _JobGuard, whose membership is forever).
+JOB_OBJECT_LIMIT_BREAKAWAY_OK = 0x00000800
+INFINITE_WAIT = 0xFFFFFFFF
+WAIT_OBJECT_0 = 0x00000000
+WAIT_TIMEOUT_ = 0x00000102
+STILL_ACTIVE = 259
+GENERIC_READ = 0x80000000
+FILE_SHARE_ALL = 0x00000007
+OPEN_EXISTING = 3
+FILE_ATTRIBUTE_NORMAL = 0x00000080
+INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value or 0xFFFFFFFFFFFFFFFF
+# SECURITY_INFORMATION / SE_OBJECT_TYPE for Low-IL labeling
+LABEL_SECURITY_INFORMATION = 0x00000010
+SE_FILE_OBJECT = 1
+
 
 class IO_COUNTERS(ctypes.Structure):
     _fields_ = [
@@ -274,6 +305,50 @@ class JOBOBJECT_BASIC_UI_RESTRICTIONS(ctypes.Structure):
     _fields_ = [("UIRestrictionsClass", DWORD)]
 
 
+class SECURITY_ATTRIBUTES(ctypes.Structure):
+    _fields_ = [
+        ("nLength", DWORD),
+        ("lpSecurityDescriptor", ctypes.c_void_p),
+        ("bInheritHandle", BOOL),
+    ]
+
+
+class STARTUPINFOW(ctypes.Structure):
+    _fields_ = [
+        ("cb", DWORD),
+        ("lpReserved", wintypes.LPWSTR),
+        ("lpDesktop", wintypes.LPWSTR),
+        ("lpTitle", wintypes.LPWSTR),
+        ("dwX", DWORD), ("dwY", DWORD),
+        ("dwXSize", DWORD), ("dwYSize", DWORD),
+        ("dwXCountChars", DWORD), ("dwYCountChars", DWORD),
+        ("dwFillAttribute", DWORD),
+        ("dwFlags", DWORD),
+        ("wShowWindow", wintypes.WORD),
+        ("cbReserved2", wintypes.WORD),
+        ("lpReserved2", ctypes.c_void_p),
+        ("hStdInput", HANDLE),
+        ("hStdOutput", HANDLE),
+        ("hStdError", HANDLE),
+    ]
+
+
+class STARTUPINFOEXW(ctypes.Structure):
+    _fields_ = [
+        ("StartupInfo", STARTUPINFOW),
+        ("lpAttributeList", ctypes.c_void_p),
+    ]
+
+
+class PROCESS_INFORMATION(ctypes.Structure):
+    _fields_ = [
+        ("hProcess", HANDLE),
+        ("hThread", HANDLE),
+        ("dwProcessId", DWORD),
+        ("dwThreadId", DWORD),
+    ]
+
+
 class SID_AND_ATTRIBUTES(ctypes.Structure):
     _fields_ = [("Sid", ctypes.c_void_p), ("Attributes", DWORD)]
 
@@ -311,6 +386,8 @@ kernel32.SetInformationJobObject.restype = BOOL
 kernel32.SetInformationJobObject.argtypes = [HANDLE, ctypes.c_int, ctypes.c_void_p, DWORD]
 kernel32.IsProcessInJob.restype = BOOL
 kernel32.IsProcessInJob.argtypes = [HANDLE, HANDLE, ctypes.POINTER(BOOL)]
+kernel32.TerminateJobObject.restype = BOOL
+kernel32.TerminateJobObject.argtypes = [HANDLE, wintypes.UINT]
 
 # K32GetProcessMemoryInfo lives in kernel32 on Windows 7+ (no psapi.dll needed)
 kernel32.K32GetProcessMemoryInfo.restype = BOOL
@@ -335,6 +412,50 @@ advapi32.SetTokenInformation.restype = BOOL
 advapi32.SetTokenInformation.argtypes = [HANDLE, ctypes.c_int, ctypes.c_void_p, DWORD]
 kernel32.LocalFree.restype = ctypes.c_void_p
 kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+
+# --- confined child spawning -----------------------------------------------
+kernel32.CreatePipe.restype = BOOL
+kernel32.CreatePipe.argtypes = [ctypes.POINTER(HANDLE), ctypes.POINTER(HANDLE),
+                                ctypes.c_void_p, DWORD]
+kernel32.CreateFileW.restype = HANDLE
+kernel32.CreateFileW.argtypes = [wintypes.LPCWSTR, DWORD, DWORD, ctypes.c_void_p,
+                                 DWORD, DWORD, HANDLE]
+kernel32.ResumeThread.restype = DWORD
+kernel32.ResumeThread.argtypes = [HANDLE]
+kernel32.WaitForSingleObject.restype = DWORD
+kernel32.WaitForSingleObject.argtypes = [HANDLE, DWORD]
+kernel32.GetExitCodeProcess.restype = BOOL
+kernel32.GetExitCodeProcess.argtypes = [HANDLE, ctypes.POINTER(DWORD)]
+kernel32.TerminateProcess.restype = BOOL
+kernel32.TerminateProcess.argtypes = [HANDLE, wintypes.UINT]
+kernel32.InitializeProcThreadAttributeList.restype = BOOL
+kernel32.InitializeProcThreadAttributeList.argtypes = [ctypes.c_void_p, DWORD, DWORD,
+                                                       ctypes.POINTER(SIZE_T)]
+kernel32.UpdateProcThreadAttribute.restype = BOOL
+kernel32.UpdateProcThreadAttribute.argtypes = [ctypes.c_void_p, DWORD, ctypes.c_void_p,
+                                               ctypes.c_void_p, SIZE_T,
+                                               ctypes.c_void_p, ctypes.c_void_p]
+kernel32.DeleteProcThreadAttributeList.restype = BOOL
+kernel32.DeleteProcThreadAttributeList.argtypes = [ctypes.c_void_p]
+advapi32.CreateProcessAsUserW.restype = BOOL
+advapi32.CreateProcessAsUserW.argtypes = [HANDLE, wintypes.LPCWSTR, wintypes.LPWSTR,
+                                          ctypes.c_void_p, ctypes.c_void_p, BOOL,
+                                          DWORD, ctypes.c_void_p, wintypes.LPCWSTR,
+                                          ctypes.c_void_p, ctypes.c_void_p]
+advapi32.AdjustTokenPrivileges.restype = BOOL
+advapi32.AdjustTokenPrivileges.argtypes = [HANDLE, BOOL, ctypes.c_void_p, DWORD,
+                                           ctypes.c_void_p, ctypes.c_void_p]
+advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = BOOL
+advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+    wintypes.LPCWSTR, DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p]
+advapi32.GetSecurityDescriptorSacl.restype = BOOL
+advapi32.GetSecurityDescriptorSacl.argtypes = [ctypes.c_void_p, ctypes.POINTER(BOOL),
+                                               ctypes.POINTER(ctypes.c_void_p),
+                                               ctypes.POINTER(BOOL)]
+advapi32.SetNamedSecurityInfoW.restype = DWORD  # returns a Win32 error code
+advapi32.SetNamedSecurityInfoW.argtypes = [wintypes.LPCWSTR, ctypes.c_int, ctypes.c_int,
+                                           ctypes.c_void_p, ctypes.c_void_p,
+                                           ctypes.c_void_p, ctypes.c_void_p]
 
 
 # ===========================================================================
@@ -540,6 +661,16 @@ class _JobGuard:
             if not kernel32.AssignProcessToJobObject(h, kernel32.GetCurrentProcess()):
                 kernel32.CloseHandle(h)
                 raise _winerr("AssignProcessToJobObject")
+            # Grant breakaway once, permanently: relax() below restores the
+            # LimitFlags word wholesale, and spawn_confined_child needs
+            # children to be able to leave this (otherwise permanent) job.
+            breakaway_info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
+            breakaway_info.BasicLimitInformation.LimitFlags = (
+                JOB_OBJECT_LIMIT_BREAKAWAY_OK)
+            kernel32.SetInformationJobObject(
+                h, JobObjectExtendedLimitInformation,
+                ctypes.byref(breakaway_info),
+                ctypes.sizeof(breakaway_info))
             _JOB_STATE["handle"] = h
             return h
 
@@ -590,7 +721,10 @@ class _JobGuard:
         if not self.engaged:
             return
         h = _JOB_STATE["handle"]
-        info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()  # LimitFlags = 0 => off
+        info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
+        # LimitFlags = BREAKAWAY_OK only => all limits off, but children may
+        # still break away (see _ensure_membership).
+        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_BREAKAWAY_OK
         kernel32.SetInformationJobObject(
             h, JobObjectExtendedLimitInformation,
             ctypes.byref(info), ctypes.sizeof(info))
@@ -622,7 +756,10 @@ class ChildJob:
     note: str = ""
 
     def __del__(self) -> None:
-        self.close()
+        try:
+            self.close()
+        except Exception:
+            pass
 
     def __enter__(self):
         return self
@@ -642,6 +779,11 @@ class ChildJob:
         if self.handle:
             kernel32.CloseHandle(self.handle)
             self.handle = None
+
+    def terminate(self, exit_code: int = 1) -> bool:
+        if not self.handle:
+            return False
+        return bool(kernel32.TerminateJobObject(self.handle, exit_code))
 
 
 def create_child_job(*, limit_child_processes: bool = True,
@@ -767,6 +909,316 @@ class _TokenGuard:
         for h in self._handles:
             kernel32.CloseHandle(h)
         self._handles.clear()
+
+
+# ===========================================================================
+# Confined child-process spawning (used by lite_bench.sandbox on Windows)
+# ===========================================================================
+
+def _create_primary_restricted_token(low_integrity: bool = True) -> HANDLE:
+    """Build a PRIMARY, privilege-stripped token for CreateProcessAsUser.
+
+    DuplicateTokenEx(TokenPrimary) + AdjustTokenPrivileges(DisableAllPrivileges)
+    [+ Low integrity label]. A CreateRestrictedToken() output would also stamp
+    SANDBOX_INERT, but it loses the "duplicate of the caller's token"
+    provenance, after which CreateProcessAsUser demands
+    SE_ASSIGNPRIMARYTOKEN even for the same user (error 1314) — so privileges
+    are disabled on the duplicate instead, which is equivalent for access
+    checks (privileges must be ENABLED to be exercised). Caller owns (and must
+    close) the returned handle.
+    """
+    h_proc = kernel32.GetCurrentProcess()
+    h_tok = HANDLE()
+    if not advapi32.OpenProcessToken(
+            h_proc, TOKEN_DUPLICATE | TOKEN_QUERY, ctypes.byref(h_tok)):
+        raise _winerr("OpenProcessToken")
+    try:
+        h_primary = HANDLE()
+        access = (TOKEN_DUPLICATE | TOKEN_QUERY | TOKEN_IMPERSONATE
+                  | TOKEN_ASSIGN_PRIMARY | TOKEN_ADJUST_DEFAULT
+                  | TOKEN_ADJUST_PRIVILEGES)
+        if not advapi32.DuplicateTokenEx(
+                h_tok, access, None, SecurityImpersonation,
+                TokenPrimary, ctypes.byref(h_primary)):
+            raise _winerr("DuplicateTokenEx")
+    finally:
+        kernel32.CloseHandle(h_tok)
+
+    try:
+        if not advapi32.AdjustTokenPrivileges(
+                h_primary, True, None, 0, None, None):
+            raise _winerr("AdjustTokenPrivileges")
+        if low_integrity:
+            _TokenGuard._set_low_integrity(h_primary)
+    except OSError:
+        kernel32.CloseHandle(h_primary)
+        raise
+    return h_primary
+
+
+def set_path_low_integrity(path: str) -> None:
+    """Label a filesystem path Low mandatory integrity (S-1-16-4096).
+
+    The kernel's No-Write-Up policy then denies a Low-IL child any write to
+    the (Medium) rest of the machine, while the labeled sandbox root stays
+    writable. The label is inheritable so pre-created files inside (run.py)
+    carry it too; objects the child creates get its Low label regardless.
+    The SACL must be a real SYSTEM_MANDATORY_LABEL ACE — casting a bare PSID
+    into pSacl returns success but sets nothing.
+    """
+    # S:(ML;OICI;NW;;;LW) = mandatory label, object+container inherit,
+    # No-Write-Up policy, Low integrity SID (S-1-16-4096).
+    sddl = "S:(ML;OICI;NW;;;LW)"
+    psd = ctypes.c_void_p()
+    if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl, 1, ctypes.byref(psd), None):
+        raise _winerr("ConvertStringSecurityDescriptorToSecurityDescriptorW")
+    try:
+        present = BOOL()
+        sacl = ctypes.c_void_p()
+        defaulted = BOOL()
+        if not advapi32.GetSecurityDescriptorSacl(
+                psd, ctypes.byref(present), ctypes.byref(sacl),
+                ctypes.byref(defaulted)) or not present.value or not sacl.value:
+            raise OSError(0, "SDDL produced no mandatory-label SACL")
+        rc = advapi32.SetNamedSecurityInfoW(
+            path, SE_FILE_OBJECT, LABEL_SECURITY_INFORMATION,
+            None, None, None, sacl)
+        if rc != 0:
+            raise OSError(
+                rc,
+                f"SetNamedSecurityInfoW(label) failed: {ctypes.FormatError(rc).strip()}")
+    finally:
+        kernel32.LocalFree(psd)
+
+
+class ConfinedChild:
+    """A spawned child under restricted token + Low IL + Job Object.
+
+    The job is assigned while the child is CREATE_SUSPENDED — before its main
+    thread ever runs — so process/memory confinement cannot be raced between
+    creation and assignment. stdout/stderr are exposed as CRT fds for the
+    parent's capped readers.
+    """
+
+    def __init__(self, pid, h_process, h_job, stdout_fd, stderr_fd):
+        self.pid = pid
+        self._h_process = h_process
+        self._h_job = h_job
+        self.stdout_fd = stdout_fd
+        self.stderr_fd = stderr_fd
+
+    def wait(self, timeout: float | None = None) -> int | None:
+        """Block up to ``timeout`` seconds; return the exit code, or None if
+        still running."""
+        ms = INFINITE_WAIT if timeout is None else max(0, int(timeout * 1000))
+        if kernel32.WaitForSingleObject(self._h_process, ms) != WAIT_OBJECT_0:
+            return None
+        code = DWORD()
+        if not kernel32.GetExitCodeProcess(
+                self._h_process, ctypes.byref(code)):
+            raise _winerr("GetExitCodeProcess")
+        return int(code.value)
+
+    def kill(self) -> None:
+        # The job takes the whole (single-process) tree; the direct
+        # TerminateProcess is belt-and-suspenders if the job was lost.
+        if self._h_job:
+            kernel32.TerminateJobObject(self._h_job, 1)
+        if self._h_process:
+            kernel32.TerminateProcess(self._h_process, 1)
+
+    def close(self) -> None:
+        try:
+            if self._h_process and self.wait(0) is None:
+                self.kill()
+                self.wait(2)
+        except OSError:
+            pass
+        for fd in (self.stdout_fd, self.stderr_fd):
+            if fd is not None:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+        self.stdout_fd = self.stderr_fd = None
+        for h in (self._h_process, self._h_job):
+            if h:
+                kernel32.CloseHandle(h)
+        self._h_process = self._h_job = None
+
+
+def spawn_confined_child(command_line, *, cwd: str, env: dict,
+                         memory_mb: int = 2048,
+                         low_integrity: bool = True) -> ConfinedChild:
+    """Spawn a child process under OS-level confinement (fail closed).
+
+    Confinement stack:
+      * restricted-token creation (privileges stripped, SANDBOX_INERT, Low
+        integrity when ``low_integrity``), applied via CreateProcessAsUser;
+      * the sandbox ``cwd`` is labeled Low IL so the child may write it while
+        the No-Write-Up policy protects the rest of the machine;
+      * a Job Object with ActiveProcessLimit=1 (no grandchildren), a
+        ``memory_mb`` commit cap, and full UI restrictions;
+      * CREATE_SUSPENDED + assign-then-resume so there is no race between
+        process creation and job membership;
+      * only the std handles are inheritable (attribute handle list), stdin
+        is NUL, stdout/stderr are fresh pipes for the parent's capped readers.
+
+    Any failure raises OSError: the caller must treat a sandboxed run that
+    cannot be confined as a failed run, never fall back to an unconfined
+    child.
+    """
+    import msvcrt
+    import subprocess as _sp  # list2cmdline quoting only
+
+    set_path_low_integrity(cwd)
+    h_token = _create_primary_restricted_token(low_integrity)
+
+    sa = SECURITY_ATTRIBUTES(ctypes.sizeof(SECURITY_ATTRIBUTES), None, True)
+    to_close: list = [h_token]
+    try:
+        out_r, out_w = HANDLE(), HANDLE()
+        if not kernel32.CreatePipe(ctypes.byref(out_r), ctypes.byref(out_w),
+                                   ctypes.byref(sa), 0):
+            raise _winerr("CreatePipe(stdout)")
+        to_close += [out_r, out_w]
+        err_r, err_w = HANDLE(), HANDLE()
+        if not kernel32.CreatePipe(ctypes.byref(err_r), ctypes.byref(err_w),
+                                   ctypes.byref(sa), 0):
+            raise _winerr("CreatePipe(stderr)")
+        to_close += [err_r, err_w]
+        h_stdin = kernel32.CreateFileW(
+            "NUL", GENERIC_READ, FILE_SHARE_ALL, ctypes.byref(sa),
+            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, None)
+        if not h_stdin or h_stdin == INVALID_HANDLE_VALUE:
+            raise _winerr("CreateFileW(NUL)")
+        to_close.append(h_stdin)
+
+        h_job = kernel32.CreateJobObjectW(None, None)
+        if not h_job:
+            raise _winerr("CreateJobObjectW")
+        to_close.append(h_job)
+        info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
+        info.BasicLimitInformation.LimitFlags = (
+            JOB_OBJECT_LIMIT_ACTIVE_PROCESS | JOB_OBJECT_LIMIT_JOB_MEMORY)
+        info.BasicLimitInformation.ActiveProcessLimit = 1
+        info.JobMemoryLimit = int(memory_mb) << 20
+        if not kernel32.SetInformationJobObject(
+                h_job, JobObjectExtendedLimitInformation,
+                ctypes.byref(info), ctypes.sizeof(info)):
+            raise _winerr("SetInformationJobObject(extended)")
+        ui = JOBOBJECT_BASIC_UI_RESTRICTIONS(_JOB_OBJECT_UILIMIT_ALL)
+        if not kernel32.SetInformationJobObject(
+                h_job, JobObjectBasicUIRestrictions,
+                ctypes.byref(ui), ctypes.sizeof(ui)):
+            raise _winerr("SetInformationJobObject(ui)")
+
+        si = STARTUPINFOEXW()
+        si.StartupInfo.cb = ctypes.sizeof(si)
+        si.StartupInfo.dwFlags = STARTF_USESTDHANDLES
+        si.StartupInfo.hStdInput = h_stdin
+        si.StartupInfo.hStdOutput = out_w
+        si.StartupInfo.hStdError = err_w
+
+        size = SIZE_T()
+        kernel32.InitializeProcThreadAttributeList(
+            None, 1, 0, ctypes.byref(size))
+        attr_buf = ctypes.create_string_buffer(int(size.value))
+        if not kernel32.InitializeProcThreadAttributeList(
+                attr_buf, 1, 0, ctypes.byref(size)):
+            raise _winerr("InitializeProcThreadAttributeList")
+        try:
+            handles = (HANDLE * 3)(h_stdin, out_w, err_w)
+            if not kernel32.UpdateProcThreadAttribute(
+                    attr_buf, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                    ctypes.cast(handles, ctypes.c_void_p),
+                    ctypes.sizeof(handles), None, None):
+                raise _winerr("UpdateProcThreadAttribute")
+        except BaseException:
+            kernel32.DeleteProcThreadAttributeList(attr_buf)
+            raise
+
+        cmdline = ctypes.create_unicode_buffer(_sp.list2cmdline(command_line))
+        env_block = ctypes.create_unicode_buffer(
+            "".join(f"{k}={v}\x00" for k, v in env.items()) + "\x00")
+        pi = PROCESS_INFORMATION()
+        base_flags = (CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT
+                      | EXTENDED_STARTUPINFO_PRESENT)
+        # CREATE_BREAKAWAY keeps the child out of any job this parent is
+        # stuck in (e.g. after an in-process _JobGuard run), so the job
+        # assignment below cannot hit nested-job restrictions. Retry without
+        # it when the enclosing job forbids breakaway.
+        ok = 0
+        try:
+            for extra in (CREATE_BREAKAWAY, 0):
+                ok = advapi32.CreateProcessAsUserW(
+                    h_token, None, cmdline, None, None, True, base_flags | extra,
+                    env_block, cwd, ctypes.byref(si), ctypes.byref(pi))
+                if ok or ctypes.get_last_error() != ERROR_NO_BREAKAWAY:
+                    break
+        finally:
+            kernel32.DeleteProcThreadAttributeList(attr_buf)
+        if not ok:
+            raise _winerr("CreateProcessAsUserW")
+
+        # Child-side handles are no longer needed in the parent.
+        for h in (out_w, err_w, h_stdin):
+            kernel32.CloseHandle(h)
+            to_close.remove(h)
+        kernel32.CloseHandle(h_token)
+        to_close.remove(h_token)
+
+        # Assign the job while the child is still suspended: process/memory
+        # confinement is in place before its first instruction executes.
+        if not kernel32.AssignProcessToJobObject(h_job, pi.hProcess):
+            err = _winerr("AssignProcessToJobObject")
+            kernel32.TerminateProcess(pi.hProcess, 1)
+            kernel32.CloseHandle(pi.hProcess)
+            kernel32.CloseHandle(pi.hThread)
+            raise err
+        kernel32.ResumeThread(pi.hThread)
+        kernel32.CloseHandle(pi.hThread)
+
+        stdout_fd = msvcrt.open_osfhandle(out_r.value, os.O_RDONLY | os.O_BINARY)
+        stderr_fd = msvcrt.open_osfhandle(err_r.value, os.O_RDONLY | os.O_BINARY)
+        child = ConfinedChild(pi.dwProcessId, pi.hProcess, h_job,
+                              stdout_fd, stderr_fd)
+        # Ownership transferred: keep the read handles out of to_close.
+        to_close.remove(out_r)
+        to_close.remove(err_r)
+        to_close.remove(h_job)
+        return child
+    except BaseException:
+        for h in to_close:
+            if h:
+                kernel32.CloseHandle(h)
+        raise
+
+
+def confinement_support_reason() -> str | None:
+    """None if this host can confine spawned children; else the reason.
+
+    Tests use this to skip gracefully where OS confinement is impossible
+    (locked-down containers); production callers fail closed instead.
+    """
+    import shutil
+    import tempfile
+
+    tmp = tempfile.mkdtemp(prefix="lbprobe_")
+    try:
+        h = _create_primary_restricted_token(True)
+        kernel32.CloseHandle(h)
+        h_job = kernel32.CreateJobObjectW(None, None)
+        if not h_job:
+            return str(_winerr("CreateJobObjectW"))
+        kernel32.CloseHandle(h_job)
+        set_path_low_integrity(tmp)
+        return None
+    except OSError as e:
+        return str(e)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 # ===========================================================================

@@ -4,11 +4,45 @@ from __future__ import annotations
 
 import math
 import os
+import re
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import Config
 from .metadata import BENCHMARK_INFO, CATEGORY_ICONS, CATEGORY_LABELS
+
+
+def _judge_usage(results: dict, bench_names: list[str]) -> dict[str, set[str]]:
+    """Map benchmark name -> set of judge providers actually used in the
+    results' question details. Detection works for both the new explicit
+    ``judge_used`` flag and the legacy ``[Primary (model)] ...`` judge_response
+    marker, so the README's scoring claims are always data-driven."""
+    usage: dict[str, set[str]] = {}
+    if isinstance(results.get("models"), dict):
+        results = results["models"]
+    for _mname, mdata in results.items():
+        if not isinstance(mdata, dict):
+            continue
+        for bname in bench_names:
+            bench = mdata.get(bname)
+            if not isinstance(bench, dict):
+                continue
+            for d in bench.get("details", []) or []:
+                if not isinstance(d, dict):
+                    continue
+                provider = None
+                if d.get("judge_used"):
+                    m = re.match(r"\[([^\]]+)\]", str(d.get("judge_response", "")))
+                    provider = m.group(1) if m else "LLM judge"
+                else:
+                    jr = str(d.get("judge_response", ""))
+                    if jr.startswith("[Primary") or jr.startswith("[Fallback"):
+                        m = re.match(r"\[([^\]]+)\]", jr)
+                        provider = m.group(1) if m else "LLM judge"
+                if provider:
+                    usage.setdefault(bname, set()).add(provider)
+    return usage
 
 
 def wilson_half_width(correct: int, total: int, z: float = 1.96) -> float:
@@ -19,6 +53,11 @@ def wilson_half_width(correct: int, total: int, z: float = 1.96) -> float:
     denom = 1 + z**2 / total
     margin = (z * math.sqrt((p * (1 - p) + z**2 / (4 * total)) / total)) / denom
     return round(margin * 100, 1)
+
+
+def _escape_md_cell(s: str) -> str:
+    """Escape pipe and newlines inside a GitHub-Flavored Markdown table cell."""
+    return str(s).replace("|", r"\|").replace("\n", " ").replace("\r", "")
 
 
 def _now_utc_str() -> str:
@@ -95,6 +134,25 @@ def generate(results: dict, config: Config, chart_paths: list[str]) -> str:
         reverse=True,
     )
 
+    # Data-driven scoring disclosure: the "100% programmatic" claim holds only
+    # when no question in these results was judged by an LLM.
+    judge_by_bench = _judge_usage(results, bench_names)
+    if judge_by_bench:
+        judge_summary = "; ".join(
+            f"{BENCHMARK_INFO.get(b, {}).get('display', b)} (judged by {', '.join(sorted(p))})"
+            for b, p in sorted(judge_by_bench.items())
+        )
+        scoring_tagline = (
+            "*Small, repeatable samples of established benchmarks with programmatic scoring "
+            "wherever a deterministic verifier exists. **LLM-as-judge was used for: "
+            f"{judge_summary}.***"
+        )
+    else:
+        scoring_tagline = (
+            "*Small, repeatable samples of established benchmarks with **100% programmatic "
+            "scoring**. No LLM-as-judge. Deterministic sampling. Sandboxed code execution.*"
+        )
+
     L: list[str] = []
     _a = L.append
 
@@ -132,10 +190,7 @@ def generate(results: dict, config: Config, chart_paths: list[str]) -> str:
     _a(f"![Models](https://img.shields.io/badge/Models_tested-{num_models}-orange?style=flat-square)")
     _a("![Version](https://img.shields.io/badge/version-0.2.0-red?style=flat-square)")
     _a("")
-    _a(
-        "*Small, repeatable samples of established benchmarks with **100% programmatic scoring**. "
-        "No LLM-as-judge. Deterministic sampling. Sandboxed code execution.*"
-    )
+    _a(scoring_tagline)
     _a("</div>")
     _a("")
     _a("> [!WARNING]")
@@ -282,7 +337,7 @@ def generate(results: dict, config: Config, chart_paths: list[str]) -> str:
                 total_think_tokens.get(mname, 0) > 0
                 or results.get(mname, {}).get("thinking_effort") is not None
             )
-            display_name = f"**{mname}** 🧠" if is_thinking else f"**{mname}**"
+            display_name = f"**{_escape_md_cell(mname)}** 🧠" if is_thinking else f"**{_escape_md_cell(mname)}**"
 
             row = f"| {medal} | {display_name} | {overall_cell} |"
             for cat in cat_names:
@@ -306,7 +361,7 @@ def generate(results: dict, config: Config, chart_paths: list[str]) -> str:
         _a(header)
         _a(sep)
         for mname in ranked:
-            row = f"| {mname} |"
+            row = f"| {_escape_md_cell(mname)} |"
             for bname in bench_names:
                 s = bench_scores[mname].get(bname)
                 correct = results[mname].get(bname, {}).get("correct", 0)
@@ -381,7 +436,7 @@ def generate(results: dict, config: Config, chart_paths: list[str]) -> str:
             time_ms = avg_time.get(mname)
             time_str = f"{time_ms / 1000:.1f}s" if time_ms is not None else "—"
             _a(
-                f"| {mname} | {tin:,} | {tout:,} | {tthink:,} | {ttot:,} "
+                f"| {_escape_md_cell(mname)} | {tin:,} | {tout:,} | {tthink:,} | {ttot:,} "
                 f"| {out_pct} | {think_pct} | {tps_str} | {time_str} | {cost_str} |"
             )
         _a("")
@@ -438,7 +493,13 @@ def generate(results: dict, config: Config, chart_paths: list[str]) -> str:
     _a("<details>")
     _a("<summary><strong>✅ Scoring & Verification</strong></summary>")
     _a("")
-    _a("- **All scoring is programmatic** — no LLM-as-judge is used anywhere")
+    if judge_by_bench:
+        _a(
+            "- **Scoring is programmatic except where disclosed**: the following "
+            f"benchmarks were scored by an LLM judge in these results — {judge_summary}"
+        )
+    else:
+        _a("- **All scoring in these results is programmatic** — no LLM-as-judge was used")
     _a(
         "- Code benchmarks require explicit opt-in (``allow_unsafe_code_execution``) "
         "and run in a layered sandbox: an AST scan of generated code rejects "
@@ -613,4 +674,25 @@ def write_readme(
     results: dict, config: Config, chart_paths: list[str], path: str = "README.md"
 ) -> None:
     content = generate(results, config, chart_paths)
-    Path(path).write_text(content, encoding="utf-8")
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(p.suffix + ".tmp")
+    tmp.write_text(content, encoding="utf-8")
+    # Windows can briefly hold the target locked (editor/antivirus/indexer);
+    # retry the replace instead of failing the whole report generation.
+    last_err: OSError | None = None
+    for _ in range(5):
+        try:
+            tmp.replace(p)
+            return
+        except PermissionError as e:
+            last_err = e
+            time.sleep(0.2)
+        except OSError as e:
+            if getattr(e, "winerror", None) == 32:
+                last_err = e
+                time.sleep(0.2)
+            else:
+                raise
+    if last_err is not None:
+        raise last_err
