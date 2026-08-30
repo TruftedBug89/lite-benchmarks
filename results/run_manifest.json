@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "run_id": "3",
-  "started_at": "2026-08-23T17:35:20.208478+00:00",
-  "finished_at": null,
-  "status": "running",
-  "git_sha": "b563e5a",
+  "run_id": "4",
+  "started_at": "2026-08-24T16:18:47.751171+00:00",
+  "finished_at": "2026-08-24T16:52:24.086696+00:00",
+  "status": "stopped",
+  "git_sha": null,
   "settings": {
     "seed": 42,
     "max_tokens": 16384,
@@ -12,20 +12,31 @@
     "request_timeout": 300,
     "code_exec_timeout": 30,
     "max_retries": 0,
-    "max_concurrency": 4,
-    "max_concurrent_models": 1
+    "max_concurrency": 1,
+    "max_concurrent_models": 2
   },
   "models": [
     {
-      "id": "lm_studio/lfm2.5-2.6b",
-      "name": "LFM 2.5 - 2.6b",
+      "id": "lm_studio/minicpm5-1b-claude-opus-fable5-v2-thinking-heretic",
+      "name": "Minicpm 5 1B Modified",
       "api_base": "http://localhost:1234/v1",
+      "api_key_env": null,
+      "thinking_effort": "high",
+      "max_tokens": 16384,
+      "quantization": "Q8",
+      "kv_quant": null,
+      "flash_attention": true
+    },
+    {
+      "id": "x-preview-f",
+      "name": "Ox Preview F (192.168.50.57)",
+      "api_base": "http://192.168.50.57:8787/v1",
       "api_key_env": null,
       "thinking_effort": "max",
       "max_tokens": 16384,
-      "quantization": "Q4",
-      "kv_quant": "f16",
-      "flash_attention": true
+      "quantization": null,
+      "kv_quant": null,
+      "flash_attention": false
     }
   ],
   "benchmarks": {
@@ -114,16 +125,5 @@
       "num_samples": 50
     }
   },
-  "progress": {
-    "LFM 2.5 - 2.6b": {
-      "bigcodebench_hard": {
-        "status": "running",
-        "done": 0,
-        "total": 50,
-        "question_hash": "be9de2a9fefc",
-        "conditions_hash": "8674fb4cca13",
-        "updated_at": "2026-08-23T17:35:20.713900+00:00"
-      }
-    }
-  }
+  "progress": {}
 }

@@ -95,13 +95,36 @@ class _PathGate:
             import site
 
             # System site-packages holds the libraries code benchmarks import
-            # (numpy / sympy / etc.), so it must stay readable. The user-writable
-            # user site-packages and the harness working directory are NOT added:
-            # an untrusted solution should only import from the trusted install,
-            # never read arbitrary user files adjacent to the run.
-            for p in [*site.getsitepackages()]:
+            # (numpy / sympy / etc.), so it must stay readable. The user
+            # site-packages must ALSO stay readable: on Windows `pip install`
+            # defaults to --user (C:\Users\...\AppData\Roaming\Python\...\site-packages)
+            # and is the only location for numpy/pandas/matplotlib/seaborn etc.
+            # The harness working directory is NOT added: untrusted code should
+            # only import from the trusted install, never from arbitrary adjacent files.
+            site_roots: list[str] = []
+            try:
+                site_roots.extend(site.getsitepackages())
+            except Exception:
+                pass
+            try:
+                usp = site.getusersitepackages()
+                if usp:
+                    site_roots.append(usp)
+            except Exception:
+                pass
+            # Also include USER_SITE if distinct (virtualenv edge case)
+            try:
+                user_site = getattr(site, "USER_SITE", None)
+                if user_site and user_site not in site_roots:
+                    site_roots.append(user_site)
+            except Exception:
+                pass
+            for p in site_roots:
                 if p and os.path.isdir(p):
-                    read_roots.add(self._normalize(p))
+                    try:
+                        read_roots.add(self._normalize(p))
+                    except _SandboxViolation:
+                        pass
         except Exception:
             pass
         self._read_roots = read_roots

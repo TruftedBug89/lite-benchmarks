@@ -1,11 +1,11 @@
 {
   "schema_version": 2,
-  "timestamp": "2026-08-23T17:34:01.545554+00:00",
+  "timestamp": "2026-08-24T16:50:44.000084+00:00",
   "environment": {
     "python_version": "3.12.10",
-    "litellm_version": "1.89.6",
-    "datasets_version": "2.21.0",
-    "git_sha": "b563e5a"
+    "litellm_version": "1.62.1",
+    "datasets_version": "5.0.0",
+    "git_sha": null
   },
   "settings": {
     "seed": 42,
@@ -13,8 +13,8 @@
     "temperature": 0.0,
     "request_timeout": 300,
     "max_retries": 0,
-    "max_concurrency": 4,
-    "max_concurrent_models": 4
+    "max_concurrency": 1,
+    "max_concurrent_models": 2
   },
   "models": {
     "Ox Preview F (192.168.50.57)": {
@@ -9862,26 +9862,31 @@
         "avg_tokens_per_second": 39.2,
         "avg_time_ms": 13100.1,
         "total_time_ms": 13100.1
-      },
-      "scicode": {
-        "score": null,
-        "answered_score": null,
-        "correct": 0,
-        "total": 0,
-        "attempted": 0,
-        "total_questions": 50,
-        "excluded_count": 0,
-        "eval_error_count": 0,
-        "provider_error_count": 0,
-        "truncated_count": 0,
-        "question_hash": "9993fb6a852e",
-        "conditions_hash": "10a659047b08",
-        "input_tokens": 0,
-        "output_tokens": 0,
-        "thinking_tokens": 0,
-        "total_tokens": 0,
-        "details": [],
-        "partial": true
+      }
+    },
+    "Minicpm 5 1B Modified": {
+      "model_id": "lm_studio/minicpm5-1b-claude-opus-fable5-v2-thinking-heretic",
+      "thinking_effort": "high",
+      "quantization": "Q8",
+      "flash_attention": true,
+      "summary": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "completion_status": "partial (0/12)",
+        "total_input_tokens": 0,
+        "total_output_tokens": 0,
+        "total_thinking_tokens": 0,
+        "total_all_tokens": 0,
+        "total_cost_usd": 0,
+        "coding_score": null,
+        "science_score": null,
+        "math_score": null,
+        "knowledge_score": null,
+        "instruction_score": null,
+        "avg_tokens_per_second": null,
+        "avg_time_ms": null
       }
     }
   }

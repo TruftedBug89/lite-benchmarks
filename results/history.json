@@ -70,5 +70,108 @@
         "flash_attention": false
       }
     }
+  },
+  {
+    "timestamp": "2026-08-24T02:41:05.960943+00:00",
+    "models": {
+      "Ox Preview F (192.168.50.57)": {
+        "overall_score": 0.5623,
+        "completed_benchmarks": 10,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "bigcodebench_hard": 0.08,
+          "humanevalplus": 1.0,
+          "mbppplus": 0.86,
+          "gpqa": 0.92,
+          "scibench": 0.54,
+          "aime": 0.8,
+          "math_500": 0.92,
+          "mmlu_pro": 0.9,
+          "ifeval": 0.0,
+          "supergpqa": 0.25
+        },
+        "flash_attention": false
+      },
+      "Minicpm 5 1B Modified": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "quantization": "Q8",
+        "flash_attention": true
+      }
+    }
+  },
+  {
+    "timestamp": "2026-08-24T02:43:59.822499+00:00",
+    "models": {
+      "Ox Preview F (192.168.50.57)": {
+        "overall_score": 0.5623,
+        "completed_benchmarks": 10,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "bigcodebench_hard": 0.08,
+          "humanevalplus": 1.0,
+          "mbppplus": 0.86,
+          "gpqa": 0.92,
+          "scibench": 0.54,
+          "aime": 0.8,
+          "math_500": 0.92,
+          "mmlu_pro": 0.9,
+          "ifeval": 0.0,
+          "supergpqa": 0.25
+        },
+        "flash_attention": false
+      },
+      "Minicpm 5 1B Modified": {
+        "overall_score": 0.0,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "bigcodebench_hard": 0.0
+        },
+        "quantization": "Q8",
+        "flash_attention": true
+      }
+    }
+  },
+  {
+    "timestamp": "2026-08-24T16:18:22.977492+00:00",
+    "models": {
+      "Ox Preview F (192.168.50.57)": {
+        "overall_score": 0.5623,
+        "completed_benchmarks": 10,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "bigcodebench_hard": 0.08,
+          "humanevalplus": 1.0,
+          "mbppplus": 0.86,
+          "gpqa": 0.92,
+          "scibench": 0.54,
+          "aime": 0.8,
+          "math_500": 0.92,
+          "mmlu_pro": 0.9,
+          "ifeval": 0.0,
+          "supergpqa": 0.25
+        },
+        "flash_attention": false
+      },
+      "Minicpm 5 1B Modified": {
+        "overall_score": 0.0,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "bigcodebench_hard": 0.0
+        },
+        "quantization": "Q8",
+        "flash_attention": true
+      }
+    }
   }
 ]

@@ -49,6 +49,55 @@ from refresh_site import refresh_site
 
 log = get_logger("web")
 
+# Sandbox code-execution benchmarks require these Python packages inside the
+# child process (BigCodeBench/SciCode import them). If any are missing the
+# harness fails with ModuleNotFoundError and every sandboxed answer scores 0.
+# Checked at server startup so a missing install is surfaced immediately
+# instead of silently deflating scores hours into a run.
+_SANDBOX_REQUIRED_MODULES = [
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "sklearn",
+    "scipy",
+    "seaborn",
+    "flask",
+    "nltk",
+    "sympy",
+]
+
+
+def _check_sandbox_deps() -> None:
+    """Verify the sandbox child's Python dependencies are importable.
+
+    Uses ``importlib.util.find_spec`` (locates the module without executing
+    it) so the server process doesn't pay the multi-second numpy/pandas/
+    matplotlib import cost just to check for their presence."""
+    import importlib.util
+
+    missing: list[str] = []
+    for mod in _SANDBOX_REQUIRED_MODULES:
+        try:
+            if importlib.util.find_spec(mod) is None:
+                missing.append(mod)
+        except ImportError:
+            missing.append(mod)
+    if missing:
+        log.warning(
+            "Sandbox dependencies missing: %s — sandboxed benchmarks (BigCodeBench/SciCode) "
+            "will score 0 for tasks requiring them. Install with: "
+            "py -m pip install %s",
+            ", ".join(missing),
+            " ".join(missing),
+        )
+        print(
+            f"⚠️  Sandbox dependencies missing: {', '.join(missing)} — "
+            f"code benchmarks will fail. Run: py -m pip install {' '.join(missing)}"
+        )
+    else:
+        log.info("Sandbox dependencies OK: %s", ", ".join(_SANDBOX_REQUIRED_MODULES))
+
+
 ROOT_DIR = Path(__file__).parent.resolve()
 WEB_DIR = ROOT_DIR / "web"
 CHARTS_DIR = ROOT_DIR / "charts"
@@ -1718,6 +1767,7 @@ def main() -> None:
     print(f"✨ Lite Benchmarks Web Dashboard running at: {url}")
     print(f"📝 Server log: {server_log}{log_ref()}")
     print(f"   (each benchmark run gets its own file in {logging_utils.LOG_DIR})")
+    _check_sandbox_deps()
 
     if not args.no_browser:
         threading.Thread(target=lambda: (time.sleep(0.5), webbrowser.open(url)), daemon=True).start()

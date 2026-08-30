@@ -174,5 +174,16 @@
     "flash_attention": false,
     "api_base": "http://192.168.50.57:8787/v1",
     "api_key_env": null
+  },
+  {
+    "id": "lm_studio/minicpm5-1b-claude-opus-fable5-v2-thinking-heretic",
+    "name": "Minicpm 5 1B Modified",
+    "thinking_effort": "high",
+    "max_tokens": 16384,
+    "quantization": "Q8",
+    "kv_quant": null,
+    "flash_attention": true,
+    "api_base": "http://localhost:1234/v1",
+    "api_key_env": null
   }
 ]
