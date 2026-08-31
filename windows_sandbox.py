@@ -578,6 +578,9 @@ class _PathGatekeeper:
             path = os.fspath(path)
         if isinstance(path, bytes):
             path = os.fsdecode(path)
+        # Separator normalization MUST happen first: Windows folds '/' into
+        # '\', so "//?/C:/x" and "//host/share" are device/UNC paths too and
+        # would otherwise slip past the prefix gate below.
         s = str(path).replace("/", "\\")
         if not s:
             raise SandboxSecurityError("Sandbox: empty path rejected")
@@ -751,6 +754,11 @@ class ChildJob:
     could let the kernel terminate the offender - unnecessary given the
     subprocess timeout. ``handle`` is None on failure; callers fall back to an
     unconfined child (defense in depth, never fatal).
+
+    The wrapped kernel handle MUST be released. Use it as a context manager
+    (``with create_child_job() as job:``) or call close(); if the caller does
+    neither, the finalizer below still closes it, so a forgotten ChildJob can
+    never leak a Job Object handle for the lifetime of the process.
     """
     handle: int | None
     note: str = ""
@@ -776,9 +784,12 @@ class ChildJob:
         return True
 
     def close(self) -> None:
-        if self.handle:
-            kernel32.CloseHandle(self.handle)
-            self.handle = None
+        # Drop the reference BEFORE closing: CloseHandle must never run twice
+        # on the same value, so a raising call cannot leave a stale handle
+        # behind for the finalizer to double-close.
+        h, self.handle = self.handle, None
+        if h:
+            kernel32.CloseHandle(h)
 
     def terminate(self, exit_code: int = 1) -> bool:
         if not self.handle:
@@ -829,19 +840,32 @@ def create_child_job(*, limit_child_processes: bool = True,
 class _TokenGuard:
     """Impersonates a privilege-stripped token on the calling thread.
 
-    Call engage()/revert() from the SAME thread. engage() returns a list of
-    handles that must stay open while the token is in use and are closed by
-    revert().
+    Call engage()/revert() from the SAME thread, or use it as a context
+    manager (``with _TokenGuard() as guard: ...``) which guarantees the
+    impersonation is detached and every handle released even if the body
+    raises. engage() releases every handle it opened before it propagates ANY
+    error, so a partially-engaged guard can never leak kernel handles.
     """
 
     def __init__(self, low_integrity: bool = False):
         self.low_integrity = low_integrity
         self._handles: list = []
 
+    def __enter__(self) -> _TokenGuard:
+        self.engage()
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        self.revert()
+
     def engage(self) -> None:
         try:
             self._engage_inner()
-        except OSError:
+        except BaseException:
+            # Not just OSError: a ctypes.ArgumentError or any other failure
+            # between the OpenProcessToken and the SetThreadToken must also
+            # release the handles opened so far. Always clean up, then
+            # re-raise - never degrade silently.
             self.revert()
             raise
 
@@ -906,9 +930,11 @@ class _TokenGuard:
         # Token=NULL detaches the impersonation token; the thread returns to
         # the full process token.
         advapi32.SetThreadToken(None, None)
-        for h in self._handles:
+        # Detach the list first so a raising CloseHandle cannot leave handles
+        # behind that a later revert() would close a second time.
+        handles, self._handles = self._handles, []
+        for h in handles:
             kernel32.CloseHandle(h)
-        self._handles.clear()
 
 
 # ===========================================================================
@@ -1260,31 +1286,77 @@ class _PythonHookGuard:
     def __init__(self, policy: SandboxPolicy, gate: _PathGatekeeper):
         self.policy = policy
         self.gate = gate
-        self._originals: list = []          # (owner, name, original)
+        # (owner, name, original, installed_value, critical)
+        self._originals: list = []
         self._saved_modules: dict = {}
         self._blocker = None
         self._temp_state: tuple | None = None
         self._env_state: dict | None = None
+        # Observability. A hook that cannot be installed is a MISSING SECURITY
+        # CONTROL, never a no-op, and it must never be swallowed:
+        #   failed_hooks - nothing covers the missing control,
+        #   degraded     - another control compensates for it (recorded too,
+        #                  so the caller sees the weakened layer).
+        self.failed_hooks: list = []
+        self.degraded: list = []
+        # True once the socket-level guard is verified in place: it is the
+        # compensating control for any TLS/SSL hook that cannot be installed.
+        self._socket_guard_ok = False
         self.blocked_modules = frozenset(
             _DEFAULT_BLOCKED_MODULES | set(policy.extra_blocked_modules))
 
     # -- low-level swap helpers ------------------------------------------
-    def _swap(self, owner: Any, name: str, new: Any) -> None:
-        if hasattr(owner, name):
-            self._originals.append((owner, name, getattr(owner, name)))
-            try:
-                setattr(owner, name, new)
-            except (TypeError, AttributeError):
-                # immutable object: skip this one hook rather than fail run
-                self._originals.pop()
+    @staticmethod
+    def _label(owner: Any, name: str) -> str:
+        return f"{getattr(owner, '__name__', None) or type(owner).__name__}.{name}"
+
+    def _record_miss(self, label: str, why: str, critical: bool) -> None:
+        msg = f"hook {label} NOT installed ({why})"
+        self.failed_hooks.append(msg)
+        if critical:
+            # Fail CLOSED: running with a control everyone believes is
+            # installed is exactly the bug this replaces.
+            raise SandboxSecurityError(
+                f"Sandbox: required security control unavailable - {msg}")
+
+    def _swap(self, owner: Any, name: str, new: Any, *,
+              critical: bool = False) -> bool:
+        """Install one hook. Returns True only if it is verifiably in place.
+
+        ``critical=True`` marks hooks the sandbox's confinement depends on
+        (file I/O, process creation, sockets): if such a hook cannot be
+        installed the run is aborted with SandboxSecurityError rather than
+        executed with a hole where the control should be. Non-critical hooks
+        (best-effort, e.g. the C-extension TLS methods) are recorded in
+        ``failed_hooks`` and reconciled against a compensating control.
+        """
+        if not hasattr(owner, name):
+            return False
+        label = self._label(owner, name)
+        original = getattr(owner, name)
+        try:
+            setattr(owner, name, new)
+        except (TypeError, AttributeError) as e:
+            # e.g. C-extension types reject attribute writes outright.
+            self._record_miss(label, f"{type(e).__name__}: {e}", critical)
+            return False
+        if getattr(owner, name, None) is not new:
+            # Some owners (properties, __slots__ descriptors) accept the
+            # write without storing it. A hook that did not take effect is
+            # indistinguishable from no hook at all - treat it as a miss.
+            self._record_miss(label, "owner silently rejected the write",
+                              critical)
+            return False
+        self._originals.append((owner, name, original, new, critical))
+        return True
 
     def _restore_all(self) -> None:
-        for owner, name, original in reversed(self._originals):
+        while self._originals:
+            owner, name, original, _installed, _critical = self._originals.pop()
             try:
                 setattr(owner, name, original)
             except (TypeError, AttributeError):
                 pass
-        self._originals.clear()
 
     # -- guarded wrappers --------------------------------------------------
     def _make_guards(self):
@@ -1371,14 +1443,30 @@ class _PythonHookGuard:
 
     # -- install ------------------------------------------------------------
     def install(self) -> None:
+        """Install every hook, or none of them.
+
+        A critical hook that cannot be installed raises SandboxSecurityError
+        (fail closed). Whatever was already installed is rolled back first:
+        leaving the interpreter half-hooked would break the host process
+        without providing any of the confinement it claims.
+        """
+        try:
+            self._install_inner()
+        except BaseException:
+            self.remove()
+            raise
+
+    def _install_inner(self) -> None:
         g = self._make_guards()
 
         # --- file I/O ---
-        self._swap(builtins, "open", g["open"])
-        self._swap(io, "open", g["io_open"])
+        # critical=True everywhere the confinement DEPENDS on the hook: a
+        # silent miss here would leave the filesystem policy unenforced.
+        self._swap(builtins, "open", g["open"], critical=True)
+        self._swap(io, "open", g["io_open"], critical=True)
         if getattr(io, "open_code", None):
-            self._swap(io, "open_code", g["open_code"])
-        self._swap(io, "FileIO", g["FileIO"])
+            self._swap(io, "open_code", g["open_code"], critical=True)
+        self._swap(io, "FileIO", g["FileIO"], critical=True)
 
         nt = sys.modules.get("nt")  # raw builtin module behind `os`
         namespaces = [m for m in (os, nt) if m is not None]
@@ -1386,11 +1474,12 @@ class _PythonHookGuard:
                      "utime", "truncate")
         read_one = ("stat", "lstat", "listdir", "scandir", "readlink")
         for mod in namespaces:
-            self._swap(mod, "open", g["os_open"])
+            self._swap(mod, "open", g["os_open"], critical=True)
             for name in write_one:
                 if hasattr(mod, name):
                     self._swap(mod, name,
-                               g["path_guard"](getattr(mod, name), True, name))
+                               g["path_guard"](getattr(mod, name), True, name),
+                               critical=True)
             for name in read_one:
                 if hasattr(mod, name):
                     self._swap(mod, name,
@@ -1398,7 +1487,8 @@ class _PythonHookGuard:
             for name in ("rename", "renames", "replace"):
                 if hasattr(mod, name):
                     self._swap(mod, name,
-                               g["two_path_guard"](getattr(mod, name), name))
+                               g["two_path_guard"](getattr(mod, name), name),
+                               critical=True)
             if hasattr(mod, "access"):
                 self._swap(mod, "access", g["access_guard"](mod.access))
             if hasattr(mod, "chdir"):
@@ -1410,18 +1500,23 @@ class _PythonHookGuard:
             # weaponized to escape the prefix check on later opens.
             for name in ("symlink", "link"):
                 if hasattr(mod, name):
-                    self._swap(mod, name, _raiser(f"os.{name} (link creation)"))
+                    self._swap(mod, name,
+                               _raiser(f"os.{name} (link creation)"),
+                               critical=True)
             for name in self._PROCESS_KILL_NAMES:
                 if hasattr(mod, name):
-                    self._swap(mod, name, _raiser(f"os.{name} (process control)"))
+                    self._swap(mod, name,
+                               _raiser(f"os.{name} (process control)"),
+                               critical=True)
 
         # --- subprocess module (belt; Layer 1 is the suspenders) ---
         subprocess = sys.modules.get("subprocess") or __import__("subprocess")
         for name in ("Popen", "run", "call", "check_call", "check_output"):
             self._swap(subprocess, name,
-                       _raiser(f"subprocess.{name} (process creation)"))
+                       _raiser(f"subprocess.{name} (process creation)"),
+                       critical=True)
 
-        # --- sockets ---
+        # --- sockets: the chokepoint every outbound connection crosses ---
         for mod_name in ("socket", "_socket"):
             mod = sys.modules.get(mod_name)
             if mod is None and mod_name == "socket":
@@ -1437,13 +1532,14 @@ class _PythonHookGuard:
                          "gethostbyaddr", "getnameinfo", "getservbyname",
                          "getservbyport"):
                 if hasattr(mod, name):
-                    self._swap(mod, name, _raiser(f"{mod_name}.{name} (network)"))
-        ssl_mod = sys.modules.get("ssl")
-        if ssl_mod is not None:
-            self._swap(ssl_mod, "wrap_socket", _raiser("ssl.wrap_socket"))
-            for name in ("SSLContext", "create_default_context", "_create_unverified_context", "_create_default_https_context"):
-                if hasattr(ssl_mod, name):
-                    self._swap(ssl_mod, name, _raiser(f"ssl.{name} (network)"))
+                    ok = self._swap(mod, name,
+                                    _raiser(f"{mod_name}.{name} (network)"),
+                                    critical=True)
+                    if name == "socket" and ok:
+                        self._socket_guard_ok = True
+
+        # --- TLS / ssl (best effort + compensating control) ---
+        self._install_ssl_hooks()
 
         # --- introspection / hooks on the interpreter itself ---
         if self.policy.block_introspection:
@@ -1503,13 +1599,59 @@ class _PythonHookGuard:
             os.environ.clear()
             os.environ.update(keep)
 
+    # -- TLS / ssl -----------------------------------------------------------
+    def _install_ssl_hooks(self) -> None:
+        """Hook every TLS entry point reachable from Python, loudly on a miss.
+
+        ``ssl.SSLContext`` is a C-extension type in some CPython builds and a
+        heap type in others, and its METHODS (notably ``wrap_socket``) may or
+        may not be replaceable. The module-level names are therefore the
+        PRIMARY control - they always are - and the type method is a
+        best-effort extra that closes the "pre-captured SSLContext reference"
+        hole on builds where the write is accepted.
+
+        Nothing here is silent. Every miss is recorded in ``failed_hooks`` and
+        then reconciled: if the socket-level guard is in place it compensates
+        (no TLS handshake can happen without a socket, and sockets are
+        blocked), which is recorded as a DEGRADED layer. If both are gone the
+        network control does not exist and the run fails closed.
+        """
+        ssl_mod = sys.modules.get("ssl")
+        if ssl_mod is None:
+            # `ssl` is import-blocked anyway; there is nothing to hook.
+            return
+        # Capture the real class BEFORE the module attribute is replaced.
+        ctx_type = getattr(ssl_mod, "SSLContext", None)
+        misses_before = len(self.failed_hooks)
+        self._swap(ssl_mod, "wrap_socket", _raiser("ssl.wrap_socket"))
+        for name in ("SSLContext", "create_default_context",
+                     "_create_unverified_context",
+                     "_create_default_https_context"):
+            if hasattr(ssl_mod, name):
+                self._swap(ssl_mod, name, _raiser(f"ssl.{name} (network)"))
+        if isinstance(ctx_type, type):
+            self._swap(ctx_type, "wrap_socket",
+                       _raiser("ssl.SSLContext.wrap_socket (network)"))
+        missed = self.failed_hooks[misses_before:]
+        if not missed:
+            return
+        if self._socket_guard_ok:
+            self.degraded.append(
+                f"ssl/TLS hooks partially unavailable ({len(missed)} miss(es))"
+                "; compensated by the verified socket-level guard - no TLS "
+                "connection is possible without a socket")
+        else:
+            raise SandboxSecurityError(
+                "Sandbox: network isolation unavailable - neither the ssl "
+                "hooks nor the socket-level guard could be installed")
+
     # -- removal -------------------------------------------------------------
     def remove(self) -> None:
         # Neutralize any tracer the sandboxed code may have armed via some
         # unpatched path BEFORE we restore originals (a live trace function
         # would observe the restoration frames and could steal originals).
         orig_settrace = orig_setprofile = None
-        for owner, name, original in self._originals:
+        for owner, name, original, _installed, _critical in self._originals:
             if owner is sys and name == "settrace":
                 orig_settrace = original
             elif owner is sys and name == "setprofile":
@@ -1560,6 +1702,14 @@ class SandboxResult:
     value: Any = None
     exception: BaseException | None = None
     timed_out: bool = False
+    # The timeout itself, kept SEPARATE from ``exception``. A timed-out run
+    # can also carry a real error of its own (the worker may have raised
+    # before, or while swallowing, the SystemExit we injected to stop it);
+    # overwriting that error with a TimeoutError would corrupt it, and
+    # dropping the timeout would mask it. So: ``exception`` always holds the
+    # worker's real error (or the TimeoutError when there is none), and
+    # ``timeout_error`` always reports the timeout.
+    timeout_error: BaseException | None = None
     thread_hung: bool = False
     wall_time: float = 0.0
     cpu_time: float = 0.0        # process CPU (all threads) during the run
@@ -1574,7 +1724,9 @@ class SandboxResult:
         return (f"[{state}] wall={self.wall_time:.4f}s "
                 f"cpu={self.cpu_time:.4f}s thread={self.thread_time:.4f}s "
                 f"peak_ws={self.peak_working_set_bytes / 1e6:.1f}MB "
-                f"exception={self.exception!r} layers={self.layers}")
+                f"exception={self.exception!r} "
+                f"timeout_error={self.timeout_error!r} "
+                f"layers={self.layers}")
 
 
 def _peak_working_set() -> int:
@@ -1650,7 +1802,15 @@ def run_in_sandbox(func_to_test: Callable, *args,
                 result.notes.append(job.note)
         if hooks is not None:
             hooks.install()
-            result.layers["python_hooks"] = True
+            # Report the layer TRUTHFULLY: a run with a missing control is
+            # not a run with the control installed. install() has already
+            # raised for the critical ones, so anything listed here is a
+            # best-effort miss the caller must see.
+            result.layers["python_hooks"] = not hooks.failed_hooks
+            for msg in hooks.failed_hooks:
+                result.notes.append(f"python hooks FAILED: {msg}")
+            for msg in hooks.degraded:
+                result.notes.append(f"python hooks degraded: {msg}")
 
         wall0 = time.perf_counter()
         cpu0 = time.process_time()
@@ -1664,6 +1824,8 @@ def run_in_sandbox(func_to_test: Callable, *args,
             # worker. This only interrupts Python bytecode; a thread stuck
             # in a blocking native call cannot be safely killed in-process.
             result.timed_out = True
+            result.timeout_error = TimeoutError(
+                f"sandboxed call exceeded timeout={timeout}")
             tid = thread.ident
             if tid is not None:
                 n = ctypes.pythonapi.PyThreadState_SetAsyncExc(
@@ -1680,17 +1842,25 @@ def run_in_sandbox(func_to_test: Callable, *args,
                 result.notes.append(
                     "worker thread unkillable (native call?); sandbox left "
                     "ENGAGED - terminate this process before reusing it")
-                result.exception = TimeoutError(
+                result.timeout_error = TimeoutError(
                     f"sandboxed call hung beyond timeout={timeout}")
+                result.exception = result.timeout_error
                 return result
             result.notes.append("worker terminated by async SystemExit")
 
         result.thread_time = worker_box.get("thread_time", 0.0)
         result.value = worker_box.get("value")
         result.exception = worker_box.get("exception")
-        if result.timed_out and (result.exception is None or isinstance(result.exception, SystemExit)):
-            result.exception = TimeoutError(
-                f"sandboxed call exceeded timeout={timeout}")
+        if result.timed_out:
+            exc = result.exception
+            if exc is None or isinstance(exc, SystemExit):
+                # Nothing but the SystemExit WE injected to stop the worker:
+                # report the timeout, do not surface an injection artefact.
+                result.exception = result.timeout_error
+            # else: the worker raised a real error of its own before (or
+            # instead of) dying. Keep it verbatim - corrupting it into a
+            # TimeoutError would hide the actual bug - and let the timeout
+            # stay visible through timed_out / timeout_error.
         result.ok = (not result.timed_out) and (result.exception is None)
         return result
     finally:
@@ -1736,11 +1906,15 @@ def run_source_in_sandbox(source: str, timeout: float | None = None,
         exec(compile(source, "<sandbox>", "exec"), glo)
 
     res = run_in_sandbox(_exec_source, timeout=timeout, policy=policy)
+    if res.timed_out:
+        # A timeout is NEVER a controlled script exit: return as-is so the
+        # timeout (and any real error raised underneath it) stays visible.
+        return res
     exc = res.exception
     if isinstance(exc, SystemExit):
         # Controlled script exit: not a sandbox fault.
         res.exception = None
-        res.ok = (not res.timed_out) and (exc.code in (0, None))
+        res.ok = exc.code in (0, None)
     return res
 
 

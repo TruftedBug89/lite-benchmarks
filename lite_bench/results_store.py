@@ -44,11 +44,19 @@ FATAL_PATTERNS = (
 )
 
 def _sanitize_json(obj: Any) -> Any:
+    """Recursively replace NaN/±Inf with None so the output is valid RFC 8259.
+
+    ``json`` emits bare ``NaN`` / ``Infinity`` literals, which strict parsers
+    (including the browser's ``JSON.parse``) reject with a SyntaxError — a
+    single non-finite telemetry value would otherwise make ``latest.json``
+    unreadable for the whole leaderboard. Tuples are walked too: ``json``
+    renders them as arrays, so a NaN nested in a tuple would still escape as a
+    bare literal."""
     if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
         return None
     if isinstance(obj, dict):
         return {k: _sanitize_json(v) for k, v in obj.items()}
-    if isinstance(obj, list):
+    if isinstance(obj, (list, tuple)):
         return [_sanitize_json(v) for v in obj]
     return obj
 
@@ -258,29 +266,94 @@ def save_results(
 
 HISTORY_FILENAME = "history.json"
 
-# A history lock dir older than this is considered abandoned (crashed holder)
-# and stolen so one dead process can't block history saves forever.
+# A history lock older than this is considered abandoned (crashed holder) and
+# stolen so one dead process can't block history saves forever.
 _HISTORY_LOCK_STEAL_SECONDS = 300.0
+
+# How long to wait for the on-disk lock before giving up and appending anyway.
+# Giving up is the lesser evil (a missed lock degrades to the old racy
+# behaviour) versus blocking a run forever on a lock nobody releases — but it
+# must be long enough that a healthy writer is never overtaken.
+_HISTORY_LOCK_WAIT_SECONDS = 30.0
+
+# Polling interval while another writer holds the lock, and how often the
+# (file-reading) staleness check runs. Checking rarely matters: on Windows a
+# concurrent reader can make the holder's delete of the lock fail, which used
+# to leave the lock behind permanently.
+_HISTORY_LOCK_POLL_SECONDS = 0.05
+_HISTORY_LOCK_STALE_CHECK_SECONDS = 1.0
 
 
 def _history_path(results_dir: str) -> Path:
     return Path(results_dir) / HISTORY_FILENAME
 
 
-def _history_lock_is_stale(lock_dir: Path) -> bool:
-    """True when the holder's owner file is older than the steal threshold.
+def _history_lock_path(results_dir: str) -> Path:
+    """Path of the inter-process lock guarding ``history.json``.
 
-    The lock dir contains an ``owner`` file with the PID and acquisition
-    timestamp; if it is missing or unreadable the dir's own mtime decides."""
+    A single lock *file* (not a directory): ``O_CREAT | O_EXCL`` makes creation
+    atomic, and releasing it is one ``unlink`` instead of a recursive delete —
+    a recursive delete of a directory whose "owner" file a waiting process was
+    reading silently failed on Windows, leaving the lock held forever."""
+    return _history_path(results_dir).with_suffix(".lock")
+
+
+def _acquire_history_lock(lock_path: Path) -> bool:
+    """Create the lock file atomically; True if this process now owns it."""
     try:
-        owner_file = lock_dir / "owner"
-        if owner_file.is_file():
-            data = json.loads(owner_file.read_text(encoding="utf-8"))
+        fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        return False
+    except OSError:
+        return False
+    try:
+        os.write(fd, json.dumps({"pid": os.getpid(), "ts": time.time()}).encode("utf-8"))
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+    return True
+
+
+def _release_history_lock(lock_path: Path) -> None:
+    """Delete the lock file (or a legacy lock directory), retrying briefly.
+
+    A transient sharing violation (Windows keeps the file briefly visible to a
+    concurrent poll) must not leave the lock behind: every later append would
+    then fall through to the unlocked, racy path and lose history entries."""
+    last_error: OSError | None = None
+    for _ in range(5):
+        try:
+            if lock_path.is_dir():  # artifact of the pre-fix directory lock
+                shutil.rmtree(lock_path)
+            else:
+                lock_path.unlink()
+            return
+        except FileNotFoundError:
+            return
+        except OSError as e:
+            last_error = e
+            time.sleep(0.05)
+    if last_error is not None:
+        log.warning(
+            f"Could not remove history lock {lock_path}: {last_error}; "
+            f"it will be stolen after {_HISTORY_LOCK_STEAL_SECONDS}s"
+        )
+
+
+def _history_lock_is_stale(lock_path: Path) -> bool:
+    """True when the lock was acquired longer ago than the steal threshold.
+
+    The lock file records the holder's PID and acquisition timestamp; if it is
+    empty or unreadable (created but not yet written) the file's mtime decides."""
+    try:
+        try:
+            data = json.loads(lock_path.read_text(encoding="utf-8"))
             acquired_at = float(data.get("ts", 0.0))
-        else:
-            acquired_at = lock_dir.stat().st_mtime
+        except (ValueError, TypeError):
+            acquired_at = lock_path.stat().st_mtime
         return (time.time() - acquired_at) > _HISTORY_LOCK_STEAL_SECONDS
-    except (OSError, ValueError, TypeError):
+    except OSError:
         return False
 
 
@@ -293,33 +366,28 @@ def append_run_history(results: dict, config: Config, results_dir: str = "result
     os.makedirs(results_dir, exist_ok=True)
     hp = _history_path(results_dir)
 
-    lock_dir = hp.with_suffix(".lock")
+    lock_path = _history_lock_path(results_dir)
     start_time = time.time()
-    acquired_dir_lock = False
+    next_stale_check = start_time + _HISTORY_LOCK_STALE_CHECK_SECONDS
+    acquired_lock = False
     while True:
-        try:
-            os.mkdir(lock_dir)
-            # Record the holder so a crashed process's lock can be stolen.
-            try:
-                (lock_dir / "owner").write_text(
-                    json.dumps({"pid": os.getpid(), "ts": time.time()}), encoding="utf-8"
-                )
-            except OSError:
-                pass
-            acquired_dir_lock = True
+        if _acquire_history_lock(lock_path):
+            acquired_lock = True
             break
-        except FileExistsError:
-            if _history_lock_is_stale(lock_dir):
-                log.warning(f"History lock {lock_dir} is stale; stealing it")
-                shutil.rmtree(lock_dir, ignore_errors=True)
+        now = time.time()
+        if now >= next_stale_check:
+            next_stale_check = now + _HISTORY_LOCK_STALE_CHECK_SECONDS
+            if _history_lock_is_stale(lock_path):
+                log.warning(f"History lock {lock_path} is stale; stealing it")
+                _release_history_lock(lock_path)
                 continue
-            if time.time() - start_time > 30.0:
-                log.warning(f"History lock {lock_dir} held >30s; proceeding without inter-process lock")
-                break
-            time.sleep(0.1)
-        except OSError as e:
-            log.warning(f"Failed to acquire history lock {lock_dir}: {e}")
+        if now - start_time > _HISTORY_LOCK_WAIT_SECONDS:
+            log.warning(
+                f"History lock {lock_path} held >{_HISTORY_LOCK_WAIT_SECONDS}s; "
+                f"proceeding without inter-process lock"
+            )
             break
+        time.sleep(_HISTORY_LOCK_POLL_SECONDS)
 
     try:
         with _history_lock:
@@ -421,11 +489,8 @@ def append_run_history(results: dict, config: Config, results_dir: str = "result
                     except OSError:
                         pass
     finally:
-        if acquired_dir_lock:
-            try:
-                os.rmdir(lock_dir)
-            except OSError:
-                pass
+        if acquired_lock:
+            _release_history_lock(lock_path)
 
 
 def load_run_history(results_dir: str = "results") -> list[dict]:

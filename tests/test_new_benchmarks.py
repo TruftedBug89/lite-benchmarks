@@ -87,6 +87,64 @@ class NewBenchmarksTests(unittest.TestCase):
         wrong_response = 'I cannot help with returns.'
         self.assertEqual(bench.evaluate(q, wrong_response), 0.0)
 
+    # ── Audit 3.1: malformed tool arguments must never score 1.0 ──────────
+
+    def _zero_arg_tau_bench(self) -> tuple[TauBenchBenchmark, dict]:
+        bench = TauBenchBenchmark(self.dummy_config, self.settings)
+        q = {
+            "conversations": [{"role": "user", "content": "What time is it?"}],
+            "answer": [
+                {"tool_calls": [{"function": {"name": "get_time", "arguments": {}}}]}
+            ],
+        }
+        return bench, q
+
+    def test_tau_bench_invalid_arguments_score_zero(self) -> None:
+        """A zero-argument gold tool used to score 1.0 for *any* response whose
+        ``arguments`` field was malformed: the old code collapsed undecodable
+        values to ``{}`` and then compared ``{} == {}`` (audit 3.1)."""
+        bench, q = self._zero_arg_tau_bench()
+
+        # Unparseable string, explicit null, wrong type — all malformed calls.
+        self.assertEqual(
+            bench.evaluate(q, '{"name": "get_time", "arguments": "not json"}'), 0.0
+        )
+        self.assertEqual(bench.evaluate(q, '{"name": "get_time", "arguments": null}'), 0.0)
+        self.assertEqual(bench.evaluate(q, '{"name": "get_time", "arguments": 5}'), 0.0)
+        self.assertEqual(bench.evaluate(q, '{"name": "get_time", "arguments": [1, 2]}'), 0.0)
+        # The tool name matched but the arguments are junk -> still a failure.
+        self.assertEqual(
+            bench.evaluate(q, '{"name": "get_time", "arguments": {"oops": true}}'), 0.0
+        )
+
+        # Genuinely well-formed zero-argument calls still pass.
+        self.assertEqual(bench.evaluate(q, '{"name": "get_time", "arguments": {}}'), 1.0)
+        self.assertEqual(bench.evaluate(q, '{"name": "get_time"}'), 1.0)
+
+    def test_tau_bench_distinguishes_missing_call_from_bad_call(self) -> None:
+        """Both score 0.0, but "no tool call" and "tool called wrongly" are
+        different failures and must stay distinguishable."""
+        bench, q = self._zero_arg_tau_bench()
+
+        self.assertEqual(bench.evaluate_verdict(q, "I cannot help with that.")[1], "no_tool_call")
+        self.assertEqual(
+            bench.evaluate_verdict(q, '{"name": "get_time", "arguments": "oops"}')[1],
+            "invalid_arguments",
+        )
+        self.assertEqual(
+            bench.evaluate_verdict(q, '{"name": "get_time", "arguments": null}')[1],
+            "invalid_arguments",
+        )
+        # A different tool is neither of the two — it is the wrong tool.
+        self.assertEqual(
+            bench.evaluate_verdict(q, '{"name": "send_email", "arguments": {}}')[1],
+            "wrong_tool_name",
+        )
+        self.assertEqual(
+            bench.evaluate_verdict(q, '{"name": "get_time", "arguments": {}}')[1],
+            "tool_call_match",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

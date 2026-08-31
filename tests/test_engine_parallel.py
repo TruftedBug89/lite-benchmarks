@@ -9,6 +9,10 @@ from unittest.mock import MagicMock, patch
 from lite_bench.config import BenchmarkConfig, Config, ModelConfig, Settings
 from lite_bench.engine import run_engine
 
+# Deliberately obvious placeholder. No test in this repo may contain — or read
+# — a real credential.
+FAKE_KEY = "sk-FAKE-TEST-000000"
+
 
 class RecordingCallbacks:
     def __init__(self):
@@ -102,6 +106,128 @@ def test_models_run_in_parallel_but_benchmarks_sequential(tmp_path):
 
     # Checkpoint journals are cleaned up once a benchmark is fully persisted.
     assert not list((tmp_path / "checkpoints").glob("*.jsonl")) if (tmp_path / "checkpoints").exists() else True
+
+
+def test_stop_drains_in_flight_questions_before_returning(tmp_path):
+    """shutdown(wait=False, cancel_futures=True) only drops QUEUED work — it
+    cannot touch what is already running, so run_engine used to return while
+    workers were still inside a provider call, orphaning the thread (and its
+    socket) for the rest of the process. The pool must now be drained."""
+    settings = Settings(max_concurrency=2, max_concurrent_models=1, results_dir=str(tmp_path))
+    config = _make_config(n_models=1, n_benches=1, settings=settings)
+    cb = RecordingCallbacks()
+    stop_event = threading.Event()
+
+    live = {"started": 0, "finished": 0}
+    live_lock = threading.Lock()
+
+    def hung_question(qi, q, bench, model, settings_, should_stop=None, *rest):
+        # Deliberately ignores should_stop: a request wedged in a provider call.
+        with live_lock:
+            live["started"] += 1
+        try:
+            time.sleep(1.5)
+        finally:
+            with live_lock:
+                live["finished"] += 1
+        return _detail(qi)
+
+    with (
+        patch("lite_bench.engine.create_benchmark", side_effect=lambda *a, **k: _fake_bench([{"i": i} for i in range(4)])),
+        patch("lite_bench.engine.process_question", side_effect=hung_question),
+        patch("lite_bench.engine.aggregate", lambda *a, **k: None),
+        patch("lite_bench.engine.save_results", lambda *a, **k: None),
+    ):
+        timer = threading.Timer(0.15, stop_event.set)
+        timer.start()
+        run_engine(
+            config,
+            config.models,
+            config.benchmarks,
+            callbacks=cb,
+            should_stop=stop_event.is_set,
+        )
+        timer.cancel()
+
+    # run_engine has returned: no worker may still be running our code.
+    with live_lock:
+        assert live["started"] > 0, "no question started — test did not exercise the pool"
+        assert live["started"] == live["finished"], (
+            f"{live['started'] - live['finished']} in-flight question(s) abandoned"
+        )
+
+
+def test_hung_question_cannot_wedge_shutdown_forever(tmp_path):
+    """The drain is bounded: a question that never comes back is abandoned
+    after the grace period instead of blocking run_engine indefinitely."""
+    settings = Settings(max_concurrency=1, max_concurrent_models=1, results_dir=str(tmp_path))
+    config = _make_config(n_models=1, n_benches=1, settings=settings)
+    cb = RecordingCallbacks()
+    stop_event = threading.Event()
+    release = threading.Event()
+
+    def wedged_question(qi, q, bench, model, settings_, should_stop=None, *rest):
+        release.wait(30)  # never returns until the test releases it
+        return _detail(qi)
+
+    started = time.monotonic()
+    try:
+        with (
+            patch("lite_bench.engine.create_benchmark", side_effect=lambda *a, **k: _fake_bench([{"i": i} for i in range(4)])),
+            patch("lite_bench.engine.process_question", side_effect=wedged_question),
+            patch("lite_bench.engine.aggregate", lambda *a, **k: None),
+            patch("lite_bench.engine.save_results", lambda *a, **k: None),
+            patch("lite_bench.engine._EXECUTOR_STOP_GRACE", 0.3),
+            patch("lite_bench.engine._EXECUTOR_DRAIN_TIMEOUT", 0.3),
+        ):
+            timer = threading.Timer(0.15, stop_event.set)
+            timer.start()
+            run_engine(
+                config,
+                config.models,
+                config.benchmarks,
+                callbacks=cb,
+                should_stop=stop_event.is_set,
+            )
+            timer.cancel()
+        elapsed = time.monotonic() - started
+    finally:
+        release.set()
+
+    # A 30s-wedged question must not hold run_engine for anything like 30s.
+    assert elapsed < 10, f"shutdown was wedged by a hung task: {elapsed:.1f}s"
+
+
+def test_run_engine_never_persists_key_material(tmp_path):
+    """_run_model stores ``str(exc)`` straight into the results and the crash
+    journal, and pushes it to the UI — a provider error that echoes the key
+    must already be redacted by then."""
+
+    class DetailRecorder(RecordingCallbacks):
+        def on_question_done(self, model_name, bench_name, detail):
+            self.events.append(("detail", model_name, dict(detail)))
+
+        def on_event(self, model_name, message):
+            self.events.append(("event", model_name, str(message)))
+
+    settings = Settings(max_concurrency=1, max_concurrent_models=1, results_dir=str(tmp_path))
+    config = _make_config(n_models=1, n_benches=1, settings=settings)
+    cb = DetailRecorder()
+
+    def exploding_question(qi, q, bench, model, settings_, should_stop=None, *rest):
+        raise RuntimeError(f"upstream 500: rejected api_key={FAKE_KEY}")
+
+    with (
+        patch("lite_bench.engine.create_benchmark", side_effect=lambda *a, **k: _fake_bench([{"i": 0}, {"i": 1}])),
+        patch("lite_bench.engine.process_question", side_effect=exploding_question),
+        patch("lite_bench.engine.aggregate", lambda *a, **k: None),
+        patch("lite_bench.engine.save_results", lambda *a, **k: None),
+    ):
+        run_engine(config, config.models, config.benchmarks, callbacks=cb)
+
+    rendered = [e[2] for e in cb.events if e[0] in ("detail", "event")]
+    assert rendered, "no detail/event was rendered — test did not exercise the path"
+    assert all(FAKE_KEY not in str(item) for item in rendered)
 
 
 def test_force_stop_cancels_queued_models_fast(tmp_path):

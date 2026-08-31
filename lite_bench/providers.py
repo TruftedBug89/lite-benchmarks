@@ -15,15 +15,16 @@ import ipaddress
 import threading
 import time
 import warnings
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 from urllib.parse import urlsplit
 
 import litellm
 from rich.console import Console
 
 from .config import ModelConfig, Settings
-from .logging_utils import get_logger
+from .logging_utils import get_logger, scrub
 
 console = Console()
 log = get_logger("providers")
@@ -38,6 +39,50 @@ litellm.suppress_debug_info = True
 # LiteLLM response objects trigger noisy Pydantic v2 serializer warnings
 # (optional fields not always populated). Harmless — silence them.
 warnings.filterwarnings("ignore", message="Pydantic serializer warnings")
+
+def redact_secrets(text: Any, *known: str) -> str:
+    """Return ``text`` with credential material replaced by ``[REDACTED]``.
+
+    Two passes, because either alone leaks:
+    - exact replacement of every secret the caller knows it handed to the SDK
+      (a key need not look like a key — LiteLLM happily accepts opaque router
+      tokens, and ``kwargs["api_key"]`` is echoed verbatim by some errors);
+    - a pattern pass (:func:`scrub`) for key-shaped material this module never
+      saw, e.g. a key litellm picked up from the environment on its own.
+
+    Every exception crossing this module's boundary and every error string the
+    engine renders goes through here, so no key can reach a log line, a
+    traceback, a console print or a results file."""
+    out = str(text)
+    for secret in known:
+        if secret:
+            out = out.replace(secret, "[REDACTED]")
+    return scrub(out)
+
+
+def _redact_exception(exc: Exception, *known: str) -> Exception:
+    """Return ``exc`` with its text redacted, preserving type and traceback.
+
+    Provider SDKs embed the request headers (``Authorization: Bearer sk-…``)
+    in ``str(exc)``, and litellm echoes the ``api_key`` kwarg back. Re-raising
+    that verbatim prints the key in every traceback that renders it.
+    If the concrete type cannot be rebuilt from a single string argument the
+    redacted text is carried by a plain ``RuntimeError`` instead — never the
+    original, unredacted exception."""
+    original = str(exc)
+    safe = redact_secrets(original, *known)
+    if safe == original:
+        return exc
+    try:
+        new_exc = type(exc)(safe)
+    except Exception:
+        new_exc = RuntimeError(safe)
+    new_exc.__traceback__ = exc.__traceback__
+    # Callers MUST re-raise this with ``from None``: raising inside an except
+    # block makes the interpreter link the unredacted original as __context__,
+    # and only __suppress_context__ keeps it out of rendered tracebacks.
+    return new_exc
+
 
 LOCAL_PREFIXES = ("lm_studio/", "ollama/")
 
@@ -375,9 +420,15 @@ def _streaming_completion_with_continue(
                 seg_kwargs["max_completion_tokens"] = remaining
             kwargs = seg_kwargs
 
-        text, seg_finish, seg_usage, was_cut = _stream_once(
-            kwargs, msgs, dropped, on_token
-        )
+        try:
+            text, seg_finish, seg_usage, was_cut = _stream_once(
+                kwargs, msgs, dropped, on_token
+            )
+        except Exception as e:
+            # The streaming path bypasses _completion_with_fallback, so nothing
+            # has scrubbed this exception yet. ``from None`` also stops the
+            # original, key-bearing exception being rendered as __context__.
+            raise _redact_exception(e, str(kwargs.get("api_key") or "")) from None
         texts.append(text)
         accumulated = "".join(texts)
         if seg_usage is not None:
@@ -480,20 +531,10 @@ def _completion_with_fallback(kwargs: dict[str, Any]) -> tuple[Any, list[str], i
     model_key = str(kwargs.get("model", ""))
 
     def _sanitize(exc: Exception) -> Exception:
-        if not api_key:
-            return exc
-        err_str = str(exc)
-        if api_key in err_str:
-            safe_str = err_str.replace(api_key, "***")
-            try:
-                new_exc = type(exc)(safe_str)
-                new_exc.__traceback__ = exc.__traceback__
-                return new_exc
-            except Exception:
-                new_exc = RuntimeError(safe_str)
-                new_exc.__traceback__ = exc.__traceback__
-                return new_exc
-        return exc
+        # Redact the key we handed litellm AND anything key-shaped that a
+        # provider SDK echoed back — including a key litellm resolved from the
+        # environment itself, which never appears in kwargs.
+        return _redact_exception(exc, str(api_key) if api_key else "")
 
     def _current_max() -> int:
         return int(kwargs.get("max_tokens") or kwargs.get("max_completion_tokens") or 0)
@@ -822,7 +863,9 @@ def generate(
             response, dropped, eff_max = _completion_with_fallback(kwargs)
         except Exception as e:
             if not _is_midstream_cut(e):
-                raise
+                # generate() is the public boundary: nothing unredacted escapes
+                # it, even if a future fallback path forgets to sanitize.
+                raise _redact_exception(e, str(kwargs.get("api_key") or "")) from None
             with _stream_first_lock:
                 _stream_first_models.add(litellm_model)
             log.warning(

@@ -49,6 +49,19 @@ def _reset_provider_state():
 MODEL = ModelConfig(id="openai/gpt-4o-mini", name="GPT-4o mini")
 SETTINGS = Settings(max_tokens=4096, temperature=0.0, request_timeout=5)
 
+# Deliberately obvious placeholder. No test in this repo may contain — or read
+# — a real credential.
+FAKE_KEY = "sk-FAKE-TEST-000000"
+
+
+def _raise_leaky_provider_error(**_kwargs):
+    """The shape litellm/openai raise: the request headers come back inside
+    ``str(exc)``, so a verbatim re-raise prints the key in every traceback."""
+    raise Exception(
+        "litellm.AuthenticationError: OpenAIException - Error code: 401 - "
+        f"api_key={FAKE_KEY} Authorization: Bearer {FAKE_KEY}"
+    )
+
 
 def test_is_local_api_base():
     assert is_local_api_base("http://127.0.0.1:1234/v1")
@@ -360,6 +373,55 @@ def test_stream_first_model_streams_immediately_without_buffered_attempt(mock_co
     # Only one provider call — the buffered attempt was skipped entirely.
     assert mock_comp.call_count == 1
     assert mock_comp.call_args.kwargs.get("stream") is True
+
+
+# --- Credential redaction (audit 4.2) ---------------------------------------
+
+
+def test_redact_secrets_catches_known_and_key_shaped_material():
+    from lite_bench.providers import redact_secrets
+
+    # Exact match: a router token need not LOOK like a key, so a pattern scan
+    # alone would miss it.
+    opaque = "rt-9f2c1a7b4e8d0c3a6b5f"
+    assert opaque not in redact_secrets(f"Authorization: Bearer {opaque}", opaque)
+    # Pattern pass: key-shaped material this module never saw (e.g. a key
+    # litellm resolved from the environment by itself) is caught too.
+    assert FAKE_KEY not in redact_secrets(f"boom: {FAKE_KEY}")
+    assert FAKE_KEY not in redact_secrets(f"api_key={FAKE_KEY}")
+    # Ordinary provider text is left alone.
+    assert redact_secrets("429 rate limit exceeded") == "429 rate limit exceeded"
+
+
+@patch("lite_bench.providers.litellm.completion")
+def test_buffered_errors_never_render_the_api_key(mock_comp):
+    """A key litellm picked up from the environment never appears in kwargs, so
+    an exact-match scrub is not enough — the pattern pass must catch it before
+    the exception leaves generate()."""
+    mock_comp.side_effect = _raise_leaky_provider_error
+    with pytest.raises(Exception) as excinfo:
+        generate(MODEL, "hi", SETTINGS)
+    assert FAKE_KEY not in str(excinfo.value)
+    assert "[REDACTED]" in str(excinfo.value)
+
+
+@patch("lite_bench.providers.litellm.completion")
+def test_streaming_errors_never_render_the_api_key(mock_comp):
+    """The streaming path bypasses _completion_with_fallback entirely, so it
+    needs its own scrub at the boundary (and must not leave the original,
+    key-bearing exception hanging off as __context__)."""
+    from lite_bench import providers
+
+    providers._stream_first_models.add("openai/gpt-4o-mini")
+    mock_comp.side_effect = _raise_leaky_provider_error
+    with pytest.raises(Exception) as excinfo:
+        generate(MODEL, "hi", SETTINGS)
+    assert FAKE_KEY not in str(excinfo.value)
+    assert "[REDACTED]" in str(excinfo.value)
+    # The unredacted original is still linked as __context__ (the interpreter
+    # does that on any raise inside an except block), so the re-raise MUST
+    # suppress it — otherwise every traceback renders the key after it.
+    assert excinfo.value.__suppress_context__ is True
 
 
 @patch("lite_bench.providers.litellm.completion_cost", side_effect=Exception("no cost"))

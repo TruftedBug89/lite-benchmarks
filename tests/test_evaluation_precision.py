@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import string
+import tempfile
 import unittest
 
 from lite_bench.benchmarks import (
@@ -14,6 +16,8 @@ from lite_bench.benchmarks import (
     _extract_boxed,
     _extract_letter,
     _strip_code_blocks,
+    _symbolic_equivalent,
+    _sympy_parse_namespace,
 )
 from lite_bench.config import BenchmarkConfig, Settings
 from lite_bench.ifeval_verifiers import (
@@ -220,6 +224,77 @@ class EvaluationPrecisionTests(unittest.TestCase):
         self.assertEqual(bench.evaluate(q, "\\boxed{4.4e-9}"), 1.0)
         # A genuinely wrong value still scores 0.
         self.assertEqual(bench.evaluate(q, "\\boxed{9.9 \\times 10^{-9}}"), 0.0)
+
+    # ── Audit 1.1: sympy parsing must not execute model-controlled code ────
+
+    def test_sympy_payload_cannot_execute_code(self) -> None:
+        r"""Model output extracted from ``\boxed{...}`` is handed to
+        ``sympy.parsing.sympy_parser.parse_expr``, which is built on ``eval``.
+        With ``global_dict.update(sympy.__dict__)`` the parser re-exposed full
+        builtins and an attribute-traversal payload reached ``__import__`` and
+        ran ``os.system`` while scoring. The payload must now be rejected and
+        stay completely inert."""
+        bench = MATH500Benchmark(self.config, self.settings)
+        payloads = [
+            # Walks Symbol -> __globals__ -> __builtins__ -> __import__ -> os.
+            "Symbol.__new__.__globals__['__builtins__']['__import__']('os')"
+            ".system('echo>pwned_marker.txt')",
+            "().__class__.__base__.__subclasses__()",
+            "__import__('os').system('echo pwned')",
+            "open('pwned_marker.txt','w')",
+            "Symbol.__new__.__globals__['sys'].modules",
+        ]
+
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                for payload in payloads:
+                    with self.subTest(payload=payload):
+                        response = f"Answer: \\boxed{{{payload}}}"
+                        self.assertEqual(bench.evaluate({"answer": "\\boxed{1}"}, response), 0.0)
+                        self.assertIs(_symbolic_equivalent(payload, "1"), False)
+                # A created file would mean the payload actually ran.
+                self.assertEqual(os.listdir(tmp), [])
+            finally:
+                os.chdir(cwd)
+
+    def test_sympy_parse_namespace_exposes_no_escape_route(self) -> None:
+        """Defence in depth: the evaluation namespace itself must be inert."""
+        namespace = _sympy_parse_namespace()
+        self.assertEqual(namespace["__builtins__"], {})
+        for forbidden in ("__import__", "eval", "exec", "open", "globals", "locals", "os", "sys"):
+            self.assertNotIn(forbidden, namespace)
+        # Real mathematics still parses, so scoring does not silently regress.
+        self.assertIs(_symbolic_equivalent("2**5", "32"), True)
+        self.assertIs(_symbolic_equivalent("sqrt(4)", "2"), True)
+        self.assertIs(_symbolic_equivalent("\\frac{1}{2}", "0.5"), True)
+
+    # ── Audit 3.2: scientific notation must not be scored wrong ───────────
+
+    def test_math500_scientific_notation_is_accepted(self) -> None:
+        """Gold and prediction written in scientific notation are legitimate
+        answers and must compare equal to their decimal form."""
+        bench = MATH500Benchmark(self.config, self.settings)
+        self.assertEqual(bench.evaluate({"answer": "1e-05"}, "\\boxed{0.00001}"), 1.0)
+        self.assertEqual(bench.evaluate({"answer": "\\boxed{1e-05}"}, "So 0.00001."), 1.0)
+        self.assertEqual(bench.evaluate({"answer": "0.00001"}, "\\boxed{1.0e-5}"), 1.0)
+        self.assertEqual(
+            bench.evaluate({"answer": "\\boxed{1.5 \\times 10^{-6}}"}, "\\boxed{0.0000015}"), 1.0
+        )
+        self.assertEqual(
+            bench.evaluate({"answer": "4.4e-09"}, "\\boxed{4.4 \\times 10^{-9}}"), 1.0
+        )
+
+    def test_math500_scientific_notation_stays_strict(self) -> None:
+        """Accepting scientific notation must not smuggle in a sloppy
+        tolerance: a flat 1e-6 window would accept a 400% error at 1e-9."""
+        bench = MATH500Benchmark(self.config, self.settings)
+        self.assertEqual(bench.evaluate({"answer": "1e-05"}, "\\boxed{0.00005}"), 0.0)
+        self.assertEqual(bench.evaluate({"answer": "1e-09"}, "\\boxed{5e-09}"), 0.0)
+        # A symbolic gold is still never reduced to a bare digit.
+        self.assertEqual(bench.evaluate({"answer": "2\\pi"}, "\\boxed{2}"), 0.0)
+        self.assertEqual(bench.evaluate({"answer": "\\frac{3}{5}"}, "\\boxed{2}"), 0.0)
 
     def test_verify_json_format_malformed(self) -> None:
         self.assertFalse(verify_json_format("{malformed json"))

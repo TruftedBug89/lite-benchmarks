@@ -24,9 +24,9 @@ from .continue_run import (
     update_manifest_progress,
 )
 from .llm_verifier import PAUSE_CONTROLLER, VerifierUnavailableError, preflight_judge
-from .logging_utils import get_logger, log_ref, run_log_rel, scrub
+from .logging_utils import get_logger, log_ref, run_log_rel
 from .metadata import detect_local_model_metadata
-from .providers import GenerationResult, generate, is_local_api_base
+from .providers import GenerationResult, generate, is_local_api_base, redact_secrets
 from .results_store import (
     aggregate,
     append_run_history,
@@ -70,6 +70,97 @@ def _is_retryable_error(e: Exception) -> bool:
     return not any(hint in s for hint in _NON_RETRYABLE_HINTS)
 
 
+# --- Retry backoff ---------------------------------------------------------
+#
+# Rate limits are the one case where a fixed wait is actively harmful: every
+# worker that tripped the same 429 would wake on the same millisecond and
+# re-hit the limit together (thundering herd). So a rate-limit retry gets a
+# 60s floor PLUS a full random window on top, spreading the workers across
+# 60-120s instead of stacking them at 60s.
+_RETRY_BACKOFF_CAP = 60.0
+_RETRY_JITTER_WINDOW = 5.0
+_RATE_LIMIT_BACKOFF_FLOOR = 60.0
+_RATE_LIMIT_JITTER_WINDOW = 60.0
+
+
+def _retry_backoff(attempt: int, err_text: str) -> float:
+    """Seconds to wait before retry number ``attempt`` (1-based) of a failure
+    whose lower-cased text is ``err_text``.
+
+    Non-rate-limit errors keep the old exponential ramp (capped at 60s) with a
+    small wobble; rate-limit errors get full jitter over the window above."""
+    if "429" in err_text or "rate limit" in err_text:
+        return _RATE_LIMIT_BACKOFF_FLOOR + random.uniform(0.0, _RATE_LIMIT_JITTER_WINDOW)
+    backoff = min(_RETRY_BACKOFF_CAP, 5.0 * (2 ** min(attempt - 1, 4)))
+    return backoff + random.uniform(0.0, _RETRY_JITTER_WINDOW)
+
+
+# Volatile fields that differ on every attempt of the SAME underlying failure:
+# request/correlation ids, UUIDs, long hex ids and fractional seconds. Without
+# normalising them the circuit breaker's equality test never fires.
+_VOLATILE_ERROR_TEXT = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    r"|(?:request|correlation|trace|x-)[\s_-]?id['\"\s:=]+\S+"
+    r"|\b[0-9a-f]{16,}\b"
+    r"|\d+\.\d+",
+    re.IGNORECASE,
+)
+
+
+def _error_signature(e: Exception) -> str:
+    """Stable identity for a repeated failure, used by the circuit breaker.
+
+    Type-agnostic by construction: provider SDK errors
+    (``openai.APIError``, ``httpx.HTTPStatusError``, ``litellm.APIError``) are
+    not :class:`RuntimeError` subclasses, so gating the breaker on one
+    exception type lets a hard-down upstream retry forever. Text is redacted
+    first (so a key echoed by the SDK is never retained here) and then
+    normalised, so two attempts of the same failure compare equal."""
+    stable = _VOLATILE_ERROR_TEXT.sub("#", redact_secrets(e))
+    return f"{type(e).__name__}:{stable[:300]}"
+
+
+# --- Executor teardown -----------------------------------------------------
+#
+# shutdown(wait=False, cancel_futures=True) returns while workers are still
+# inside a provider call: cancel_futures only drops QUEUED items, it cannot
+# touch what is already running. Those orphans keep their sockets, threads and
+# in-flight requests alive for the rest of the process — one leaked pool per
+# (model, benchmark). Drain the futures first, then join the threads.
+_EXECUTOR_DRAIN_TIMEOUT = 30.0
+# Force Stop must still feel immediate, so a stop unwind gets a much shorter
+# grace before genuinely hung work is abandoned.
+_EXECUTOR_STOP_GRACE = 2.0
+
+
+def _shutdown_executor(
+    executor: ThreadPoolExecutor,
+    pending: set,
+    timeout: float = _EXECUTOR_DRAIN_TIMEOUT,
+) -> bool:
+    """Wind ``executor`` down deterministically. Returns True when everything
+    it was running finished.
+
+    Futures still running are awaited for up to ``timeout``; only then is the
+    pool shut down without waiting, so a genuinely hung provider call can never
+    wedge the process forever. Anything abandoned is logged, never silent."""
+    running = [f for f in pending if not f.done()]
+    if running:
+        _, still_running = wait(running, timeout=timeout)
+        if still_running:
+            log.warning(
+                f"{len(still_running)} task(s) still running after the "
+                f"{timeout:.0f}s shutdown grace period; abandoning them"
+            )
+            executor.shutdown(wait=False, cancel_futures=True)
+            return False
+    # Nothing of ours is running, so the workers exit as soon as they drain the
+    # (already cancelled) queue — joining here is bounded and reaps the threads
+    # immediately instead of leaving them until interpreter exit.
+    executor.shutdown(wait=True, cancel_futures=True)
+    return True
+
+
 class EngineCallbacks(Protocol):
     def on_event(self, model_name: str, message: str) -> None: ...
     def on_benchmark_start(self, model_name: str, bench_name: str, total_questions: int) -> None: ...
@@ -88,7 +179,7 @@ class EngineCallbacks(Protocol):
 class DefaultEngineCallbacks:
     def on_event(self, model_name: str, message: str) -> None:
         console.print(f"[{model_name}] {message}{log_ref()}")
-        log.info(f"[{model_name}] {scrub(message)}")
+        log.info(f"[{model_name}] {redact_secrets(message)}")
 
     def on_benchmark_start(self, model_name: str, bench_name: str, total_questions: int) -> None:
         log.info(
@@ -109,7 +200,7 @@ class DefaultEngineCallbacks:
         log.warning(
             f"[{model_name}] [{bench_name}] Q#{q_num} retry "
             f"{info.get('attempt', '?')}/{info.get('max_attempts') or '∞'} after "
-            f"{info.get('backoff', 0):.0f}s: {scrub(str(info.get('error', '')))}"
+            f"{info.get('backoff', 0):.0f}s: {redact_secrets(info.get('error', ''))}"
         )
 
     def on_question_done(self, model_name: str, bench_name: str, detail: dict) -> None:
@@ -120,7 +211,7 @@ class DefaultEngineCallbacks:
             f"{detail.get('thinking_tokens', 0)} time={detail.get('total_time_ms')}ms "
             f"tps={detail.get('tokens_per_second')} cost={detail.get('cost_usd')} "
             f"trunc={bool(detail.get('is_truncated'))} finish={detail.get('finish_reason')} "
-            f"err={scrub(str(detail.get('error_msg', '')))}"
+            f"err={redact_secrets(detail.get('error_msg', ''))}"
         )
 
     def on_benchmark_done(self, model_name: str, bench_name: str, summary: dict) -> None:
@@ -137,7 +228,7 @@ class DefaultEngineCallbacks:
             f"[bold red]⚠️ [{model_name}] Verifier paused on {bench_name} (Q#{info.get('question_id', 0)}): "
             f"{info.get('primary_error', '')} — awaiting admin update...[/bold red]{log_ref()}"
         )
-        log.warning(f"[{model_name}] verifier paused on {bench_name}: {info}")
+        log.warning(f"[{model_name}] verifier paused on {bench_name}: {redact_secrets(info)}")
 
     def on_verifier_resumed(self, model_name: str, bench_name: str) -> None:
         console.print(
@@ -221,7 +312,7 @@ def process_question(
     stopped = False
     attempt = 0
     consecutive_same_error = 0
-    last_error_msg = ""
+    last_error_sig = ""
 
     while True:
         if should_stop and should_stop():
@@ -236,16 +327,16 @@ def process_question(
             if is_fatal_error(e):
                 log.error(
                     f"[{model.name}] [{bench_name}] Q#{qi} FATAL provider error: "
-                    f"{scrub(str(e)[:500])}"
+                    f"{redact_secrets(str(e))[:500]}"
                 )
-                raise FatalModelError(f"Fatal error for {model.name}: {scrub(str(e)[:500])}") from e
+                raise FatalModelError(f"Fatal error for {model.name}: {redact_secrets(str(e))[:500]}") from e
 
             # Permanent errors (bad request, context too long, content filter)
             # will never succeed no matter how long we wait — record and move on.
             if not _is_retryable_error(e):
                 log.warning(
                     f"[{model.name}] [{bench_name}] Q#{qi} permanent error "
-                    f"(no retry): {scrub(str(e)[:500])}"
+                    f"(no retry): {redact_secrets(str(e))[:500]}"
                 )
                 break
 
@@ -253,16 +344,19 @@ def process_question(
             # never succeed — this covers the engine's own deterministic
             # RuntimeErrors (empty completion) AND provider failures, so a
             # hard-down upstream cannot burn max_retries per question forever.
-            err_msg_str = str(e)
-            if err_msg_str == last_error_msg:
+            # Matching is on a normalised signature rather than the raw text:
+            # provider SDKs stamp a fresh request id / elapsed time on every
+            # attempt, so raw equality never fires and the breaker never trips.
+            err_sig = _error_signature(e)
+            if err_sig == last_error_sig:
                 consecutive_same_error += 1
             else:
                 consecutive_same_error = 1
-                last_error_msg = err_msg_str
+                last_error_sig = err_sig
             if consecutive_same_error >= 3:
                 log.warning(
                     f"[{model.name}] [{bench_name}] Q#{qi} same error 3x "
-                    f"in a row (circuit breaker), giving up: {scrub(str(e)[:500])}"
+                    f"in a row (circuit breaker), giving up: {redact_secrets(str(e))[:500]}"
                 )
                 break
 
@@ -271,13 +365,10 @@ def process_question(
                 break
 
             err_str = str(e).lower()
-            backoff = min(60.0, 5.0 * (2 ** min(attempt - 1, 4)))
-            if "429" in err_str or "rate limit" in err_str:
-                backoff = max(60.0, backoff)
-            backoff += random.uniform(0, 5.0)
+            backoff = _retry_backoff(attempt, err_str)
             log.debug(
                 f"[{model.name}] [{bench_name}] Q#{qi} attempt {attempt} failed "
-                f"({scrub(str(e)[:500])}); backing off {backoff:.0f}s"
+                f"({redact_secrets(str(e))[:500]}); backing off {backoff:.0f}s"
             )
             if on_retry:
                 on_retry(
@@ -288,7 +379,9 @@ def process_question(
                         "attempt": attempt,
                         "max_attempts": max_attempts,
                         "backoff": backoff,
-                        "error": str(e)[:200],
+                        # Rendered on the console and stored in results —
+                        # redact before it leaves this function.
+                        "error": redact_secrets(str(e))[:200],
                     },
                 )
             if _interruptible_sleep(backoff, should_stop):
@@ -305,7 +398,7 @@ def process_question(
                 "prompt": prompt[:8000],
                 "response": "",
             }
-        err_msg = scrub(str(gen_error)) if gen_error else "Max retries exceeded"
+        err_msg = redact_secrets(str(gen_error)) if gen_error else "Max retries exceeded"
         err_type = type(gen_error).__name__ if gen_error else "ProviderError"
         log.warning(
             f"[{model.name}] [{bench_name}] Q#{qi} gave up after "
@@ -389,7 +482,8 @@ def process_question(
                     pass
             console.print(
                 f"[bold red]⚠️ VERIFIER OFFLINE for {model.name} [{bench_name}] Q#{qi + 1}: "
-                f"{vue}. Benchmark execution is PAUSED awaiting admin intervention.[/bold red]{log_ref()}"
+                f"{redact_secrets(vue)}. Benchmark execution is PAUSED awaiting "
+                f"admin intervention.[/bold red]{log_ref()}"
             )
             stopped = PAUSE_CONTROLLER.wait_if_paused(should_stop)
             if stopped or (should_stop and should_stop()):
@@ -413,15 +507,17 @@ def process_question(
             score = 0.0
             expected_answer = str(q.get("answer") or q.get("target") or "")
             extracted_answer = "N/A"
-            judge_response = f"Evaluator Error: {eval_exc}"
+            # A scorer error is persisted into results AND printed, so the key
+            # an upstream judge echoed back must be scrubbed here too.
+            judge_response = f"Evaluator Error: {redact_secrets(eval_exc)}"
             status = "eval_error"
-            err_msg = scrub(str(eval_exc))
+            err_msg = redact_secrets(str(eval_exc))
             log.exception(
                 f"[{model.name}] [{bench_name}] Q#{qi} scorer error: {err_msg[:500]}"
             )
             console.print(
                 f"[bold red]Scorer error on benchmark {bench_obj.name} Q#{qi + 1}: "
-                f"{eval_exc}[/bold red]{log_ref()}"
+                f"{redact_secrets(eval_exc)}[/bold red]{log_ref()}"
             )
             break
 
@@ -680,7 +776,10 @@ def run_engine(
                 try:
                     bench_obj = create_benchmark(bench_name, bench_cfg, settings)
                 except ValueError as e:
-                    callbacks.on_event(model.name, f"Skipping benchmark {bench_name}: {e}")
+                    callbacks.on_event(
+                        model.name,
+                        f"Skipping benchmark {bench_name}: {redact_secrets(e)}",
+                    )
                     continue
 
                 # Code execution safety check
@@ -696,7 +795,10 @@ def run_engine(
                 try:
                     questions = bench_obj.load()
                 except Exception as e:
-                    callbacks.on_event(model.name, f"Failed to load dataset for {bench_name}: {e}")
+                    callbacks.on_event(
+                        model.name,
+                        f"Failed to load dataset for {bench_name}: {redact_secrets(e)}",
+                    )
                     continue
 
                 if not questions:
@@ -871,7 +973,7 @@ def run_engine(
                             try:
                                 detail = future.result()
                             except FatalModelError as fe:
-                                callbacks.on_event(model.name, f"[CRITICAL] {fe}")
+                                callbacks.on_event(model.name, f"[CRITICAL] {redact_secrets(fe)}")
                                 fatal_encountered = True
                                 continue  # collect the other done futures first
                             except Exception as exc:
@@ -879,7 +981,10 @@ def run_engine(
                                 err_detail = {
                                     "question_id": qi,
                                     "status": "error",
-                                    "error_msg": str(exc),
+                                    # Persisted to the journal and to
+                                    # latest.json — never store raw provider
+                                    # text that may carry the API key.
+                                    "error_msg": redact_secrets(exc),
                                     "score": 0.0,
                                 }
                                 details.append(err_detail)
@@ -919,9 +1024,16 @@ def run_engine(
                             pending = {f for f in pending if not f.done()}
                             break
                 except Exception as loop_err:
-                    callbacks.on_event(model.name, f"Execution error in benchmark pool: {loop_err}")
+                    callbacks.on_event(
+                        model.name,
+                        f"Execution error in benchmark pool: {redact_secrets(loop_err)}",
+                    )
                 finally:
-                    executor.shutdown(wait=False, cancel_futures=True)
+                    _shutdown_executor(
+                        executor,
+                        pending,
+                        _EXECUTOR_STOP_GRACE if _stopped() else _EXECUTOR_DRAIN_TIMEOUT,
+                    )
 
                 if fatal_encountered:
                     callbacks.on_event(
@@ -1028,7 +1140,8 @@ def run_engine(
                     except Exception as persist_err:
                         callbacks.on_event(
                             model.name,
-                            f"Warning: checkpoint save failed after {bench_name}: {persist_err}",
+                            f"Warning: checkpoint save failed after {bench_name}: "
+                            f"{redact_secrets(persist_err)}",
                         )
                 update_manifest_progress(
                     settings.results_dir,
@@ -1043,7 +1156,7 @@ def run_engine(
                 callbacks.on_benchmark_done(model.name, bench_name, b_summary)
 
         except Exception as model_err:
-            callbacks.on_event(model.name, f"Model run error: {model_err}")
+            callbacks.on_event(model.name, f"Model run error: {redact_secrets(model_err)}")
         finally:
             with done_lock:
                 done_models.add(model.name)
@@ -1054,6 +1167,7 @@ def run_engine(
 
     workers = max(1, min(settings.max_concurrent_models, len(models)))
     pool = ThreadPoolExecutor(max_workers=workers)
+    pending_models: set = set()
     try:
         model_futures = [pool.submit(_run_model, m) for m in models]
         pending_models = set(model_futures)
@@ -1071,7 +1185,11 @@ def run_engine(
                     f.cancel()
                 pending_models = {f for f in pending_models if not f.done()}
     finally:
-        pool.shutdown(wait=False, cancel_futures=True)
+        _shutdown_executor(
+            pool,
+            pending_models,
+            _EXECUTOR_STOP_GRACE if _stopped() else _EXECUTOR_DRAIN_TIMEOUT,
+        )
 
     # Queued models cancelled on stop never reached on_model_done — close them
     # out so the UI doesn't leave them "Running".
@@ -1090,13 +1208,13 @@ def run_engine(
         try:
             append_run_history(results, config, settings.results_dir)
         except Exception as hist_err:
-            log.warning(f"Failed to append run history: {hist_err}")
+            log.warning(f"Failed to append run history: {redact_secrets(hist_err)}")
         try:
             finalize_manifest(
                 settings.results_dir,
                 "stopped" if _stopped() else "completed",
             )
         except Exception as man_err:
-            log.warning(f"Failed to finalize run manifest: {man_err}")
+            log.warning(f"Failed to finalize run manifest: {redact_secrets(man_err)}")
 
     return results

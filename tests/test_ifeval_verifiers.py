@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import unittest
 
-from lite_bench.ifeval_verifiers import verify_all, verify_instruction
+from lite_bench.ifeval_verifiers import (
+    verify_all,
+    verify_constrained_response,
+    verify_forbidden_words,
+    verify_instruction,
+    verify_keywords_existence,
+)
 
 
 class IFEvalVerifierTests(unittest.TestCase):
@@ -66,6 +72,51 @@ class IFEvalVerifierTests(unittest.TestCase):
                 [],
             )
         )
+
+
+class ScalarSequenceTests(unittest.TestCase):
+    """Audit 3.3: ``str``/``bytes`` are ``Sequence``s but are single values.
+
+    Iterating them element-wise made the verifiers walk characters (or ints),
+    so a bytes ``forbidden_words`` value was skipped entirely and the check
+    passed vacuously.
+    """
+
+    def test_string_kwargs_are_one_item_not_characters(self) -> None:
+        # "world" is present -> the forbidden-word check must fail.
+        self.assertFalse(verify_forbidden_words("hello world", forbidden_words="world"))
+        # A missing word still passes.
+        self.assertTrue(verify_forbidden_words("hello world", forbidden_words="goodbye"))
+        self.assertTrue(verify_keywords_existence("hello", keywords="hello"))
+        self.assertTrue(
+            verify_constrained_response("My answer is yes.", options="My answer is yes.")
+        )
+        self.assertFalse(verify_constrained_response("Maybe.", options="My answer is yes."))
+
+    def test_bytes_kwargs_are_not_iterated_as_integers(self) -> None:
+        # Before the fix this iterated ints (119, 111, ...), none of which is a
+        # str, so the loop never fired and the verifier returned True.
+        self.assertFalse(verify_forbidden_words("hello world", forbidden_words=b"world"))
+        self.assertFalse(verify_forbidden_words("hello world", forbidden_words=bytearray(b"world")))
+        self.assertTrue(verify_keywords_existence("hello", keywords=b"hello"))
+        self.assertTrue(
+            verify_constrained_response("My answer is yes.", options=b"My answer is yes.")
+        )
+        self.assertFalse(verify_constrained_response("Maybe.", options=b"My answer is yes."))
+
+    def test_non_sequence_kwargs_fail_closed(self) -> None:
+        self.assertFalse(verify_forbidden_words("hello world", forbidden_words=17))
+        self.assertFalse(verify_keywords_existence("hello", keywords=None))
+        self.assertFalse(verify_constrained_response("My answer is yes.", options={"a": 1}))
+
+    def test_verify_all_rejects_scalar_sequences(self) -> None:
+        # A bare instruction id / kwargs mapping is one element, not a list to
+        # be zipped character by character.
+        self.assertFalse(verify_all("punctuation:no_comma", "No commas here", [{}]))
+        self.assertFalse(verify_all(["punctuation:no_comma"], "No commas here", "oops"))
+        self.assertFalse(verify_all(b"punctuation:no_comma", "No commas here", [{}]))
+        # The real list form is unaffected.
+        self.assertTrue(verify_all(["punctuation:no_comma"], "No commas here", [{}]))
 
 
 class OfficialSemanticsTests(unittest.TestCase):

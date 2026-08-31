@@ -9,9 +9,8 @@ import {
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { MODEL_COLORS, modelColor, summary } from "./data";
-
-const escapeHtml = (unsafe: string): string => 
-  unsafe.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+import { kFmt } from "./format";
+import { costTooltip, heatmapTooltip, thinkingTooltip } from "./tooltip";
 
 echarts.use([
   BarChart,
@@ -83,11 +82,6 @@ const axisLabel = (t: Theme) => ({ color: t.muted, fontFamily: MONO, fontSize: 1
 
 const scored = summary.models.filter((m) => m.overall != null);
 
-const kFmt = (v: number): string => {
-  if (!Number.isFinite(v)) return "—";
-  return v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${Math.round(v / 1e3)}K` : `${v}`;
-};
-
 function costOption(t: Theme): Opt {
   const pts = scored.filter((m) => m.cost_usd != null);
   if (pts.length === 0) {
@@ -99,10 +93,7 @@ function costOption(t: Theme): Opt {
     tooltip: {
       ...tooltip(t),
       trigger: "item",
-      formatter: (p: any) => {
-        const [cost, score, tps, name] = p.data;
-        return `<b style="color:${t.fg}">${escapeHtml(name)}</b><br/>score ${score.toFixed(1)} · $${cost.toFixed(4)}/run<br/>${tps} tok/s out`;
-      },
+      formatter: (p: any) => costTooltip(t.fg, p.data ?? []),
     },
     xAxis: {
       type: "value",
@@ -235,11 +226,13 @@ function heatmapOption(t: Theme): Opt {
     tooltip: {
       ...tooltip(t),
       formatter: (p: any) => {
-        const [x, y, v, correct, total, wilson] = p.data;
-        const name = `<b style="color:${t.fg}">${escapeHtml(models[y].name)}</b> · ${escapeHtml(benches[x].display)}`;
-        return v == null
-          ? `${name}<br/>not attempted`
-          : `${name}<br/>${v}% (${correct}/${total}) ±${wilson}pp`;
+        const data = p.data ?? [];
+        return heatmapTooltip(
+          t.fg,
+          models[Number(data[1])]?.name,
+          benches[Number(data[0])]?.display,
+          data,
+        );
       },
     },
     xAxis: {
@@ -351,10 +344,7 @@ function thinkingOption(t: Theme): Opt {
     tooltip: {
       ...tooltip(t),
       trigger: "item",
-      formatter: (p: any) => {
-        const [think, score, name] = p.data;
-        return `<b style="color:${t.fg}">${escapeHtml(name)}</b><br/>score ${score.toFixed(1)} · ${kFmt(think)} thinking tok`;
-      },
+      formatter: (p: any) => thinkingTooltip(t.fg, p.data ?? []),
     },
     xAxis: {
       type: "value",

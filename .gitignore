@@ -64,3 +64,4 @@ brain/
 # Benchmark rig & verifier configs — committed intentionally (deduped 192.168 rig)
 !results/verifier_config.json
 !results/bench_192.json
+.venv/

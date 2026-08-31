@@ -1,5 +1,6 @@
 ---
 import { fmtInt, heatColor, modelColor, pct, summary } from "../lib/data";
+import { computeRanks, rankBadge } from "../lib/rank";
 
 const models = summary.models;
 const cats = summary.categories;
@@ -7,12 +8,9 @@ const benchBykey = Object.fromEntries(summary.benchmarks.map((b) => [b.key, b]))
 
 const providers = Array.from(new Set(models.map((m) => m.provider))).sort();
 
-const rankBadge = (idx: number) => {
-  if (idx === 0) return "🥇";
-  if (idx === 1) return "🥈";
-  if (idx === 2) return "🥉";
-  return String(idx + 1);
-};
+/* Initial render: ranks are derived from the overall score, not from array
+   position, so the badges stay correct even if summary.json is reordered. */
+const ranks = computeRanks(models.map((m) => m.overall));
 ---
 
 <section id="leaderboard" class="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">

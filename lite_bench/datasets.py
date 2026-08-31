@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import random
 import threading
+import types
 from collections.abc import Callable
+from typing import Any
 
 from datasets import DatasetDict, load_dataset
 from rich.console import Console
@@ -28,6 +31,112 @@ _load_lock = threading.Lock()
 # unifies the schema across ALL files, then fails generating the split whose
 # file is missing the column).
 _SCHEMA_MISMATCH_HINTS = ("must have the same columns", "missing columns")
+
+_MISSING = object()
+
+
+def _stable_repr(value: Any, depth: int = 0) -> str:
+    """Address-free repr, safe for use inside a cache key.
+
+    Plain ``repr()`` falls back to ``<Foo object at 0x...>`` for objects without
+    a custom ``__repr__``; embedding that in a cache key would change the key on
+    every run and silently disable the dataset cache.
+    """
+    if depth > 4:
+        return "..."
+    if value is None or isinstance(value, (bool, int, float, str, bytes)):
+        return f"{type(value).__name__}:{value!r}"
+    if isinstance(value, types.ModuleType):
+        return f"<module {getattr(value, '__name__', '?')}>"
+    if isinstance(value, (list, tuple)):
+        return "[" + ",".join(_stable_repr(v, depth + 1) for v in value) + "]"
+    if isinstance(value, (set, frozenset)):
+        return "{" + ",".join(sorted(_stable_repr(v, depth + 1) for v in value)) + "}"
+    if isinstance(value, dict):
+        return (
+            "{"
+            + ",".join(
+                f"{_stable_repr(k, depth + 1)}:{_stable_repr(v, depth + 1)}"
+                for k, v in value.items()
+            )
+            + "}"
+        )
+    return f"<{type(value).__module__}.{type(value).__qualname__}>"
+
+
+def _filter_fingerprint(row_filter: Callable[[dict], bool]) -> str:
+    """Return a stable, content-derived identity for a row filter callable.
+
+    ``__qualname__`` alone cannot tell two filters apart — every lambda is
+    literally named ``"<lambda>"`` — so two benchmarks sharing a dataset, split,
+    seed and sample count but using *different* predicates would collide in the
+    dataset cache and one would silently be served the other's questions.
+
+    The digest therefore covers the callable's bytecode, its constants and
+    nested code objects, the names it references (resolved against its globals,
+    so two same-named module-level thresholds do not collide), its closure
+    cells, and any ``functools.partial`` arguments / bound-method state. Two
+    filters that really are the same predicate keep the same digest and still
+    share a cache entry.
+    """
+    parts: list[str] = []
+
+    def walk(func: Any, depth: int = 0) -> None:
+        if func is None or depth > 4:
+            return
+        parts.append(str(getattr(func, "__qualname__", None) or type(func).__qualname__))
+
+        code = getattr(func, "__code__", None)
+        if isinstance(code, types.CodeType):
+            # No co_firstlineno: two textually identical lambdas on different
+            # lines are the same predicate and must share the cache entry.
+            parts.append(code.co_filename)
+            parts.append(hashlib.sha1(code.co_code).hexdigest())
+            parts.append("|".join(code.co_names))
+            for const in code.co_consts:
+                if isinstance(const, types.CodeType):
+                    parts.append(hashlib.sha1(const.co_code).hexdigest())
+                else:
+                    parts.append(_stable_repr(const))
+            globals_ = getattr(func, "__globals__", None)
+            if isinstance(globals_, dict):
+                for name in code.co_names:
+                    value = globals_.get(name, _MISSING)
+                    parts.append(f"{name}={_stable_repr(value)}")
+
+        closure = getattr(func, "__closure__", None) or ()
+        for cell in closure:
+            try:
+                parts.append(_stable_repr(cell.cell_contents))
+            except ValueError:  # not yet bound (recursive closure)
+                parts.append("<empty>")
+
+        owner = getattr(func, "__self__", None)
+        if owner is not None and not isinstance(owner, types.ModuleType):
+            owner_state = getattr(owner, "__dict__", None)
+            parts.append(
+                _stable_repr(owner_state) if isinstance(owner_state, dict) else "<no-state>"
+            )
+        # Callable objects (and configured instances) carry their configuration
+        # as attributes — two instances of the same class must not share a key.
+        state = getattr(func, "__dict__", None)
+        if isinstance(state, dict) and state:
+            parts.append(_stable_repr(state))
+
+        for attr in ("func", "__func__"):  # functools.partial / bound method
+            inner = getattr(func, attr, None)
+            if inner is not None and inner is not func:
+                walk(inner, depth + 1)
+        for arg in getattr(func, "args", ()) or ():  # functools.partial
+            parts.append(_stable_repr(arg))
+        keywords = getattr(func, "keywords", None)
+        if isinstance(keywords, dict):
+            parts.append(_stable_repr(keywords))
+
+    walk(row_filter)
+    digest = hashlib.sha1("\x00".join(parts).encode("utf-8", "replace")).hexdigest()[:16]
+    label = str(getattr(row_filter, "__qualname__", None) or type(row_filter).__qualname__)
+    return f"{label}#{digest}"
 
 
 def _matching_split_files(dataset: str, split: str) -> dict[str, list[str]] | None:
@@ -69,14 +178,17 @@ def load_questions(
     is supplied and a filter is active, it is populated with ``available`` /
     ``pool`` / ``excluded`` counts so callers can report how many rows were
     dropped and why (e.g. code tasks the sandbox cannot run). ``bench_key``
-    identifies the calling benchmark class for the cache — bound methods must
-    not be used (their id() differs per instance and can even be reused after
-    garbage collection, which would serve one benchmark another's questions).
+    identifies the calling benchmark class for the cache and takes precedence
+    over the filter's own content-derived identity (see
+    :func:`_filter_fingerprint`), which is what keeps two benchmarks with
+    different filters from being served each other's questions.
     """
     if bench_key is not None:
         filter_id = bench_key
     elif row_filter is not None:
-        filter_id = getattr(row_filter, "__qualname__", "lambda")
+        # Content-derived identity: two different filters must never share a
+        # cache entry, even when both are lambdas (see _filter_fingerprint).
+        filter_id = _filter_fingerprint(row_filter)
     else:
         filter_id = "all"
     cache_key = (

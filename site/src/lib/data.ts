@@ -80,7 +80,8 @@ export const CATEGORY_HUES: Record<string, string> = {
 export const pct = (v: number | null, digits = 1): string =>
   v == null ? "—" : `${(v * 100).toFixed(digits)}%`;
 
-export const fmtInt = (v: number | null | undefined): string => v == null ? "—" : v.toLocaleString("en-US");
+/** Re-exported from `./format` (kept there so it stays dependency-free and testable). */
+export { fmtInt } from "./format";
 
 export const fmtCost = (v: number | null): string =>
   v == null ? "—" : `$${v.toFixed(v < 1 ? 4 : 2)}`;

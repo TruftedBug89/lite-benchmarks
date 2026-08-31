@@ -6,6 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import yaml
+
 from lite_bench.config import Config, load_config
 
 
@@ -137,23 +139,47 @@ models:
             self.assertEqual(cfg.models[0].thinking_effort, "max")
             self.assertEqual(cfg.models[0].extra_params, {"custom_param": 123})
 
+    def test_empty_config_file_is_rejected(self) -> None:
+        """An empty (or comment-only) file must not load as a valid, empty
+        config: a truncated or wiped config would otherwise benchmark nothing
+        and report success. The error must name the offending file."""
+        for content in ("", "   \n\n", "# no config yet\n# models: []\n"):
+            with self.subTest(content=content):
+                with tempfile.TemporaryDirectory() as directory:
+                    path = Path(directory) / "config.yaml"
+                    path.write_text(content, encoding="utf-8")
+                    with self.assertRaises(ValueError) as ctx:
+                        load_config(path)
+                message = str(ctx.exception)
+                self.assertIn("contains no configuration", message)
+                self.assertIn(str(path), message)
 
-    def test_thinking_effort_and_extra_params_are_loaded(self) -> None:
-        content = """
-models:
-  - id: provider/model-one
-    name: Model One (Max Thinking)
-    thinking_effort: max
-    extra_params:
-      custom_param: 123
-"""
+    def test_top_level_list_config_is_rejected_not_coerced(self) -> None:
+        """`yaml.safe_load(...) or {}` turned a top-level list (including the
+        empty list) into `{}`, silently bypassing schema validation."""
+        for content in ("[]\n", "- one\n- two\n"):
+            with self.subTest(content=content):
+                with tempfile.TemporaryDirectory() as directory:
+                    path = Path(directory) / "config.yaml"
+                    path.write_text(content, encoding="utf-8")
+                    with self.assertRaises(ValueError) as ctx:
+                        load_config(path)
+                self.assertIn("must be a mapping", str(ctx.exception))
+                self.assertIn(str(path), str(ctx.exception))
+
+    def test_malformed_yaml_raises_actionable_value_error(self) -> None:
+        """A syntax error must surface as a ValueError naming the file, not as
+        a raw yaml ScannerError/ParserError escaping to the caller."""
+        content = "models:\n  - id: provider/one\n   name: Broken\n"
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.yaml"
             path.write_text(content, encoding="utf-8")
-            cfg = load_config(path)
-            self.assertEqual(cfg.models[0].thinking_effort, "max")
-            self.assertEqual(cfg.models[0].extra_params, {"custom_param": 123})
-
+            with self.assertRaises(ValueError) as ctx:
+                load_config(path)
+        message = str(ctx.exception)
+        self.assertNotIsInstance(ctx.exception, yaml.YAMLError)
+        self.assertIn(str(path), message)
+        self.assertIn("Invalid YAML syntax", message)
 
 
 if __name__ == "__main__":

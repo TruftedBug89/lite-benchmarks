@@ -1,3 +1,6 @@
+import { escapeHtml } from "./escape";
+import { computeRanks, rankBadge } from "./rank";
+
 const $ = (s: string, r: ParentNode = document) => r.querySelector<HTMLElement>(s);
 const $$ = (s: string, r: ParentNode = document) => Array.from(r.querySelectorAll<HTMLElement>(s));
 
@@ -137,19 +140,20 @@ function initLeaderboard() {
       if (b.v == null) return -1;
       return (b.v - a.v) * dir;
     });
+    // Ranks come from the metric values themselves, never from display order,
+    // so sorting a column ascending cannot hand the medals to the worst models.
+    const ranks = computeRanks(pairs.map((p) => p.v));
     pairs.forEach((p, i) => {
       tbody.appendChild(p.row);
       if (p.detail) tbody.appendChild(p.detail);
       const rank = $(".lb-rank", p.row);
       if (rank) {
-        if (key === "overall" && dir === 1) {
-          if (i === 0) rank.textContent = "🥇";
-          else if (i === 1) rank.textContent = "🥈";
-          else if (i === 2) rank.textContent = "🥉";
-          else rank.textContent = String(i + 1);
-        } else {
-          rank.textContent = String(i + 1);
-        }
+        const place = ranks[i];
+        rank.textContent = rankBadge(place);
+        const medal = place != null && place <= 3;
+        rank.classList.toggle("font-bold", medal);
+        rank.classList.toggle("text-accent", medal);
+        rank.classList.toggle("text-muted", !medal);
       }
     });
   }
@@ -273,7 +277,7 @@ function initChartExpansion() {
       const title = btn.getAttribute("aria-label")?.replace(/^Expand\s+/, "") ?? "Chart";
       modal.innerHTML = `
         <div class="flex items-center justify-between pb-4 border-b border-edge">
-          <h3 class="font-display text-lg font-semibold tracking-tight">${title}</h3>
+          <h3 class="font-display text-lg font-semibold tracking-tight">${escapeHtml(title)}</h3>
           <button type="button" aria-label="Close dialog" class="close-modal text-muted hover:text-fg font-mono text-xl p-1">\u2715</button>
         </div>
         <div class="modal-chart-container h-[70vh] w-full mt-4"></div>

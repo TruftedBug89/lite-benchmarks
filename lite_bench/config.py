@@ -185,15 +185,28 @@ def load_config(path: str | Path = "config.yaml") -> Config:
     if not config_path.is_file():
         raise FileNotFoundError(f"Config file not found: {config_path}")
 
-    with config_path.open(encoding="utf-8") as config_file:
-        try:
-            raw = yaml.safe_load(config_file)
-        except yaml.YAMLError as e:
-            raise ValueError(f"Invalid YAML syntax in config file: {e}") from e
-        
-        if raw is None:
-            raw = {}
-    raw = _mapping(raw, "Configuration")
+    try:
+        with config_path.open(encoding="utf-8") as config_file:
+            try:
+                raw = yaml.safe_load(config_file)
+            except yaml.YAMLError as e:
+                # Re-raised as ValueError (with the offending path) so callers get
+                # one actionable message instead of a raw ScannerError/ParserError.
+                raise ValueError(f"Invalid YAML syntax in config file {config_path}: {e}") from e
+    except UnicodeDecodeError as e:
+        raise ValueError(f"Config file {config_path} is not valid UTF-8 text: {e}") from e
+
+    if raw is None or raw == {}:
+        # An empty / comment-only file used to fall back to `{}` and load a
+        # config with no models and no benchmarks, so a truncated or wiped
+        # config looked like a successful load that silently benchmarked
+        # nothing. Fail loudly instead.
+        raise ValueError(
+            f"Config file {config_path} contains no configuration: the document is "
+            "empty or holds only comments/whitespace. A runnable config needs at "
+            'least a "models:" list and a "benchmarks:" mapping.'
+        )
+    raw = _mapping(raw, f"Configuration in {config_path}")
 
     raw_models = raw.get("models", [])
     if not isinstance(raw_models, list):

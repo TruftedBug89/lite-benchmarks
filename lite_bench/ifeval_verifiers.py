@@ -20,6 +20,26 @@ from langdetect import DetectorFactory, LangDetectException, detect
 DetectorFactory.seed = 0
 
 
+def _as_item_list(value: Any) -> list[Any] | None:
+    """Normalise a "list of things" kwarg, or None when it is not a real list.
+
+    ``str``/``bytes``/``bytearray`` all register as ``collections.abc.Sequence``
+    but are single scalar values here: iterating them yields characters (or
+    ints), which made a forbidden-words check pass vacuously on ``b"word"``
+    (audit 3.3). ``Mapping`` is rejected too — a dict is a set of key/value
+    pairs, not a list of words.
+    """
+    if isinstance(value, (bytes, bytearray)):
+        return [value.decode("utf-8", "replace")]
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, Mapping):
+        return None
+    if isinstance(value, Sequence):
+        return list(value)
+    return None
+
+
 def _count_sentences(value: str) -> int:
     return len([sentence for sentence in re.split(r"[.!?]+", value) if sentence.strip()])
 
@@ -123,12 +143,10 @@ def verify_number_bullet_lists(response: str, **kwargs: Any) -> bool:
 
 
 def verify_constrained_response(response: str, **kwargs: Any) -> bool:
-    options = kwargs.get(
-        "options", ("My answer is yes.", "My answer is no.", "My answer is maybe.")
+    options = _as_item_list(
+        kwargs.get("options", ("My answer is yes.", "My answer is no.", "My answer is maybe."))
     )
-    if isinstance(options, str):
-        options = [options]
-    elif not isinstance(options, Sequence):
+    if options is None:
         return False
     return any(isinstance(option, str) and option in response.strip() for option in options)
 
@@ -170,10 +188,8 @@ def verify_title(response: str, **kwargs: Any) -> bool:
 
 
 def verify_keywords_existence(response: str, **kwargs: Any) -> bool:
-    keywords = kwargs.get("keywords")
-    if isinstance(keywords, str):
-        keywords = [keywords]
-    elif not isinstance(keywords, Sequence):
+    keywords = _as_item_list(kwargs.get("keywords"))
+    if keywords is None:
         return False
     return all(
         isinstance(keyword, str) and re.search(re.escape(keyword), response, flags=re.IGNORECASE)
@@ -190,10 +206,8 @@ def verify_keyword_frequency(response: str, **kwargs: Any) -> bool:
 
 
 def verify_forbidden_words(response: str, **kwargs: Any) -> bool:
-    forbidden_words = kwargs.get("forbidden_words")
-    if isinstance(forbidden_words, str):
-        forbidden_words = [forbidden_words]
-    elif not isinstance(forbidden_words, Sequence):
+    forbidden_words = _as_item_list(kwargs.get("forbidden_words"))
+    if forbidden_words is None:
         return False
     for word in forbidden_words:
         if isinstance(word, str) and word.strip():
@@ -335,6 +349,14 @@ def verify_all(
     instruction_ids: Sequence[str], response: str, kwargs_list: Sequence[Mapping[str, Any]]
 ) -> bool:
     """Return true only when every instruction in a prompt is satisfied."""
+    # Same str-as-Sequence trap as above: a bare instruction id or a bare kwargs
+    # mapping is a single element, not a list to zip character-by-character.
+    if isinstance(instruction_ids, (str, bytes, bytearray)) or isinstance(
+        kwargs_list, (str, bytes, bytearray)
+    ):
+        return False
+    if not isinstance(instruction_ids, Sequence) or not isinstance(kwargs_list, Sequence):
+        return False
     if len(instruction_ids) != len(kwargs_list):
         return False
     return all(

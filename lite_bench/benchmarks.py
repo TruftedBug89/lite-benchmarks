@@ -7,6 +7,7 @@ import math
 import random
 import re
 import textwrap
+import tokenize
 from abc import ABC, abstractmethod
 
 from rich.console import Console
@@ -1224,17 +1225,210 @@ def _latex_to_sympy(s: str) -> str:
     return t
 
 
+# ``sympy.parsing.sympy_parser.parse_expr`` is built on ``eval``, so the answer
+# strings handed to it are untrusted code. Building the namespace from
+# ``sympy.__dict__`` (the previous approach) was NOT safe: a module dict carries
+# ``__builtins__``, so ``{"__builtins__": {}}`` was overwritten again and the
+# parser could reach ``__import__`` through attribute traversal
+# (``Symbol.__new__.__globals__['__builtins__']['__import__']('os')`` executed
+# arbitrary commands). Two independent layers now prevent that:
+#   1. the namespace is an explicit allowlist of pure-math SymPy names only,
+#      with ``__builtins__`` pinned empty (no modules, no callables that can
+#      touch the outside world);
+#   2. a token-level guard rejects dunder names, blocked builtins, attribute
+#      access (``.``) and f-strings before anything is compiled.
+_SYMPY_ALLOWED_NAMES = frozenset(
+    {
+        # Names sympy's own parser machinery emits for numbers / symbols.
+        "Symbol",
+        "Function",
+        "Integer",
+        "Float",
+        "Rational",
+        # Operators injected by EvaluateFalseTransformer (evaluate=False).
+        "Add",
+        "Mul",
+        "Pow",
+        "Or",
+        "And",
+        "Not",
+        "Ne",
+        "Lt",
+        "Le",
+        "Gt",
+        "Ge",
+        "Eq",
+        # Functions wrapped by EvaluateFalseTransformer.
+        "Abs",
+        "im",
+        "re",
+        "sign",
+        "arg",
+        "conjugate",
+        "acos",
+        "acot",
+        "acsc",
+        "asec",
+        "asin",
+        "atan",
+        "acosh",
+        "acoth",
+        "acsch",
+        "asech",
+        "asinh",
+        "atanh",
+        "cos",
+        "cot",
+        "csc",
+        "sec",
+        "sin",
+        "tan",
+        "cosh",
+        "coth",
+        "csch",
+        "sech",
+        "sinh",
+        "tanh",
+        "exp",
+        "ln",
+        "log",
+        "sqrt",
+        "cbrt",
+        # Constants and arithmetic helpers answers commonly need.
+        "pi",
+        "E",
+        "I",
+        "oo",
+        "zoo",
+        "nan",
+        "factorial",
+        "binomial",
+        "gcd",
+        "lcm",
+        "floor",
+        "ceiling",
+        "Min",
+        "Max",
+        "root",
+    }
+)
+
+# Names that must never survive into the parsed expression. Dunder names are
+# rejected structurally (any ``__*`` / ``*__`` token) — this list catches the
+# remaining builtins that are not dunder but still escape the sandbox.
+_SYMPY_BLOCKED_NAMES = frozenset(
+    {
+        "__import__",
+        "breakpoint",
+        "bytearray",
+        "bytes",
+        "compile",
+        "delattr",
+        "dir",
+        "eval",
+        "exec",
+        "exit",
+        "getattr",
+        "globals",
+        "hasattr",
+        "help",
+        "id",
+        "input",
+        "iter",
+        "lambda",
+        "locals",
+        "memoryview",
+        "next",
+        "object",
+        "open",
+        "print",
+        "quit",
+        "setattr",
+        "super",
+        "type",
+        "vars",
+    }
+)
+
+_SYMPY_NAMESPACE: dict[str, object] | None = None
+_SYMPY_TRANSFORMATIONS: tuple[object, ...] | None = None
+
+
+def _reject_unsafe_sympy_tokens(
+    tokens: list[tuple[int, str]], local_dict: dict, global_dict: dict
+) -> list[tuple[int, str]]:
+    """SymPy token transformation that refuses anything but pure mathematics.
+
+    Runs first in the transformation chain, so it inspects exactly the tokens
+    the model produced (before ``auto_symbol`` rewrites them).
+    """
+    for token_type, token_value in tokens:
+        if token_type == tokenize.NAME:
+            if token_value.startswith("__") or token_value.endswith("__"):
+                raise ValueError(f"dunder name rejected: {token_value}")
+            if token_value in _SYMPY_BLOCKED_NAMES:
+                raise ValueError(f"blocked name: {token_value}")
+        elif token_type == tokenize.OP and token_value == ".":
+            # Attribute access is the only route from an allowlisted object to
+            # ``__globals__`` / ``__subclasses__`` / ``__builtins__``.
+            raise ValueError("attribute access rejected")
+        elif token_type == tokenize.STRING and token_value[:1] in ("f", "F"):
+            # f-strings are evaluated as code and are tokenised as one opaque
+            # string in 3.12+, so the checks above would never see inside.
+            raise ValueError("f-string rejected")
+    return tokens
+
+
+def _sympy_parse_namespace() -> dict[str, object]:
+    """Lazily build (and return a copy of) the allowlisted parse namespace."""
+    global _SYMPY_NAMESPACE
+    if _SYMPY_NAMESPACE is None:
+        import sympy
+
+        namespace: dict[str, object] = {"__builtins__": {}}
+        for name in sorted(_SYMPY_ALLOWED_NAMES):
+            obj = getattr(sympy, name, None)
+            if obj is not None:
+                namespace[name] = obj
+        _SYMPY_NAMESPACE = namespace
+    # parse_expr mutates the mapping it is handed (auto_symbol records neutral
+    # definitions in it), so hand out a copy and keep the original pristine.
+    return dict(_SYMPY_NAMESPACE)
+
+
+def _sympy_transformations() -> tuple[object, ...]:
+    global _SYMPY_TRANSFORMATIONS
+    if _SYMPY_TRANSFORMATIONS is None:
+        from sympy.parsing.sympy_parser import standard_transformations
+
+        _SYMPY_TRANSFORMATIONS = (_reject_unsafe_sympy_tokens,) + tuple(standard_transformations)
+    return _SYMPY_TRANSFORMATIONS
+
+
 def _symbolic_equivalent(pred: str, gold: str) -> bool:
     if not pred or not gold or len(pred) > 120 or len(gold) > 120:
+        return False
+    # Cheap structural gate: dunder escapes cannot survive this, and it
+    # short-circuits hostile payloads before any parsing work happens.
+    if "__" in pred or "__" in gold:
         return False
     try:
         import sympy
         from sympy.parsing.sympy_parser import parse_expr
 
-        global_dict = {"__builtins__": {}}
-        global_dict.update(sympy.__dict__)
-        gp = parse_expr(_latex_to_sympy(gold), evaluate=False, global_dict=global_dict)
-        pp = parse_expr(_latex_to_sympy(pred), evaluate=False, global_dict=global_dict)
+        transformations = _sympy_transformations()
+        gp = parse_expr(
+            _latex_to_sympy(gold),
+            evaluate=False,
+            global_dict=_sympy_parse_namespace(),
+            transformations=transformations,
+        )
+        pp = parse_expr(
+            _latex_to_sympy(pred),
+            evaluate=False,
+            global_dict=_sympy_parse_namespace(),
+            transformations=transformations,
+        )
         free = gp.free_symbols | pp.free_symbols
         if free:
             return bool(sympy.simplify(gp - pp) == 0)
@@ -1245,6 +1439,58 @@ def _symbolic_equivalent(pred: str, gold: str) -> bool:
         return abs(diff) <= 1e-9 * scale
     except Exception:
         return False
+
+
+# A bare numeric literal, scientific notation included: "42", "-3.5", "1e-05",
+# "5.07E1". Anything that is not *entirely* a number returns None, so a LaTeX
+# gold such as "2\pi" or "\frac{3}{5}" is never reduced to a stray digit.
+_PLAIN_NUMBER_RE = re.compile(r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?")
+
+
+def _parse_numeric_literal(text: str) -> float | None:
+    """Parse an answer that is a plain number, honouring scientific notation.
+
+    Falls back to :func:`_extract_sci_number` for the LaTeX form
+    (``1.5 \\times 10^{-6}``). That helper only fires on an explicit
+    mantissa+exponent pair, so symbolic golds keep falling through to the
+    symbolic comparison instead of being truncated to a number.
+    """
+    if not text:
+        return None
+    stripped = text.strip().replace(",", "")
+    if not stripped:
+        return None
+    if _PLAIN_NUMBER_RE.fullmatch(stripped):
+        try:
+            return float(stripped)
+        except ValueError:
+            return None
+    sci = _extract_sci_number(stripped)
+    if sci is not None:
+        try:
+            return float(sci)
+        except ValueError:
+            return None
+    return None
+
+
+def _numeric_answer_matches(pred: float, gold: float) -> bool:
+    """Numeric comparison that stays meaningful at every magnitude.
+
+    The historical window was a flat ``< 1e-6``. That is fine for ordinary
+    answers but meaningless once scientific notation is accepted: a gold of
+    ``1e-9`` would have matched ``5e-9`` (a 400% error). Below ``1e-3`` the
+    window therefore switches to a relative one (1e-6 relative, 1e-9 absolute
+    floor); at or above it the existing behaviour is unchanged.
+    """
+    if not (math.isfinite(pred) and math.isfinite(gold)):
+        return False
+    diff = abs(pred - gold)
+    if diff > 1e-6:
+        return False
+    if abs(gold) < 1e-3:
+        return diff <= max(1e-9, 1e-6 * abs(gold))
+    return True
 
 
 class MATH500Benchmark(BenchmarkBase):
@@ -1279,16 +1525,13 @@ class MATH500Benchmark(BenchmarkBase):
         ):
             return 1.0
 
-        m_gold = re.match(r"^-?[\d,]+(?:\.\d+)?$", gold_boxed.replace(",", "").strip())
-        if m_gold:
-            gold_num = float(m_gold.group(0))
+        gold_num = _parse_numeric_literal(gold_boxed)
+        if gold_num is not None:
             pred_box = _extract_number(pred_boxed) if pred_boxed else None
-            pred_num = pred_box or _extract_number(response)
-            if pred_num is not None and re.fullmatch(r"-?[\d.]+(?:[eE][+-]?\d+)?", pred_num):
-                try:
-                    return 1.0 if abs(gold_num - float(pred_num)) < 1e-6 else 0.0
-                except ValueError:
-                    pass
+            pred_raw = pred_box or _extract_number(response)
+            pred_num = _parse_numeric_literal(pred_raw) if pred_raw else None
+            if pred_num is not None and _numeric_answer_matches(pred_num, gold_num):
+                return 1.0
         return 0.0
 
 
@@ -1488,6 +1731,91 @@ def _norm_arg_value(v: object) -> str:
         return s
 
 
+# Verdict codes for :func:`_tau_tool_call_verdict`. Both "the model never called
+# a tool" and "the model called a tool badly" score 0.0, but they are different
+# failures, so the reason travels next to the score instead of being flattened
+# into a bare float.
+TAU_UNGRADEABLE = "ungradeable"
+TAU_NO_TOOL_CALL = "no_tool_call"
+TAU_WRONG_TOOL = "wrong_tool_name"
+TAU_INVALID_ARGUMENTS = "invalid_arguments"
+TAU_ARGUMENT_MISMATCH = "argument_mismatch"
+TAU_TOOL_CALL_MATCH = "tool_call_match"
+TAU_TEXT_MATCH = "text_match"
+TAU_TEXT_MISMATCH = "text_mismatch"
+
+
+def _coerce_tool_arguments(raw: object) -> dict | None:
+    """Normalise a tool-call ``arguments`` field, or None when it is invalid.
+
+    ``arguments`` is a JSON object, or a string holding one. Anything else — an
+    unparseable string, ``null``, a number, an array — is a malformed call and
+    must never be silently collapsed to ``{}``: that turned a corrupt call into
+    a 1.0 whenever the gold tool expected no arguments (audit 3.1).
+    """
+    if raw is None:
+        return {}
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str):
+        try:
+            parsed = json.loads(raw)
+        except (json.JSONDecodeError, ValueError):
+            return None
+        return parsed if isinstance(parsed, dict) else None
+    return None
+
+
+def _tau_tool_call_verdict(q: dict, response: str) -> tuple[float, str]:
+    """Score one Tau-Bench tool call and explain *why* it scored that way."""
+    gold_answers = q.get("answer", [])
+    if not gold_answers or not isinstance(gold_answers, list):
+        return 0.0, TAU_UNGRADEABLE
+
+    first_ans = gold_answers[0]
+    if not isinstance(first_ans, dict):
+        return 0.0, TAU_UNGRADEABLE
+
+    gold_tool_calls = first_ans.get("tool_calls", [])
+    if not gold_tool_calls:
+        gold_text = str(first_ans.get("content") or "")
+        if not gold_text.strip():
+            return 0.0, TAU_UNGRADEABLE
+        hit = gold_text.strip().lower() in response.strip().lower()
+        return (1.0, TAU_TEXT_MATCH) if hit else (0.0, TAU_TEXT_MISMATCH)
+
+    if not isinstance(gold_tool_calls[0], dict):
+        return 0.0, TAU_UNGRADEABLE
+    gold_func = gold_tool_calls[0].get("function", {})
+    if not isinstance(gold_func, dict):
+        return 0.0, TAU_UNGRADEABLE
+    gold_name = str(gold_func.get("name", "")).strip()
+    gold_args = _coerce_tool_arguments(gold_func.get("arguments", {}))
+    if gold_args is None:
+        return 0.0, TAU_UNGRADEABLE
+
+    pred_json = _extract_tool_json(response)
+    if not isinstance(pred_json, dict):
+        return 0.0, TAU_NO_TOOL_CALL
+
+    pred_name = str(pred_json.get("name") or pred_json.get("function", "")).strip()
+    if pred_name.lower() != gold_name.lower():
+        return 0.0, TAU_WRONG_TOOL
+
+    # A missing "arguments" key is a well-formed zero-argument call. An
+    # explicitly null / non-object / undecodable one is a malformed call and
+    # scores 0.0 instead of being coerced into "no arguments" (audit 3.1).
+    if pred_json.get("arguments", None) is None and "arguments" in pred_json:
+        return 0.0, TAU_INVALID_ARGUMENTS
+    pred_args = _coerce_tool_arguments(pred_json.get("arguments", {}))
+    if pred_args is None:
+        return 0.0, TAU_INVALID_ARGUMENTS
+
+    p_norm = {str(k).lower(): _norm_arg_value(v) for k, v in pred_args.items()}
+    g_norm = {str(k).lower(): _norm_arg_value(v) for k, v in gold_args.items()}
+    return (1.0, TAU_TOOL_CALL_MATCH) if g_norm == p_norm else (0.0, TAU_ARGUMENT_MISMATCH)
+
+
 class TauBenchBenchmark(BenchmarkBase):
     name = "tau_bench"
     display_name = "Tau-Bench (Retail)"
@@ -1517,55 +1845,15 @@ class TauBenchBenchmark(BenchmarkBase):
         return f"Expected Tool Call / Action:\n{json.dumps(q.get('answer', []), indent=2)}"
 
     def evaluate(self, q: dict, response: str) -> float:
-        gold_answers = q.get("answer", [])
-        if not gold_answers or not isinstance(gold_answers, list):
-            return 0.0
+        return _tau_tool_call_verdict(q, response)[0]
 
-        first_ans = gold_answers[0]
-        if not isinstance(first_ans, dict):
-            return 0.0
+    def evaluate_verdict(self, q: dict, response: str) -> tuple[float, str]:
+        """Score plus a machine-readable reason (see ``TAU_*`` constants).
 
-        gold_tool_calls = first_ans.get("tool_calls", [])
-        if not gold_tool_calls:
-            gold_text = str(first_ans.get("content") or "")
-            if not gold_text.strip():
-                return 0.0
-            return 1.0 if gold_text.strip().lower() in response.strip().lower() else 0.0
-
-        gold_func = gold_tool_calls[0].get("function", {})
-        gold_name = str(gold_func.get("name", "")).strip()
-        gold_args_raw = gold_func.get("arguments", {})
-        if isinstance(gold_args_raw, str):
-            try:
-                gold_args = json.loads(gold_args_raw)
-            except Exception:
-                gold_args = {}
-        elif isinstance(gold_args_raw, dict):
-            gold_args = gold_args_raw
-        else:
-            gold_args = {}
-
-        pred_json = _extract_tool_json(response)
-        if not isinstance(pred_json, dict):
-            return 0.0
-
-        pred_name = str(pred_json.get("name") or pred_json.get("function", "")).strip()
-        if pred_name.lower() != gold_name.lower():
-            return 0.0
-
-        pred_args = pred_json.get("arguments", {})
-        if isinstance(pred_args, str):
-            try:
-                pred_args = json.loads(pred_args)
-            except Exception:
-                pred_args = {}
-        if not isinstance(pred_args, dict):
-            return 0.0
-        p_norm = {str(k).lower(): _norm_arg_value(v) for k, v in pred_args.items()}
-        if not gold_args:
-            return 1.0 if not p_norm else 0.0
-        g_norm = {str(k).lower(): _norm_arg_value(v) for k, v in gold_args.items()}
-        return 1.0 if g_norm == p_norm else 0.0
+        Used to tell "no tool was called" apart from "a tool was called with
+        invalid arguments" — both score 0.0 but they are different failures.
+        """
+        return _tau_tool_call_verdict(q, response)
 
 
 # ---------------------------------------------------------------------------
