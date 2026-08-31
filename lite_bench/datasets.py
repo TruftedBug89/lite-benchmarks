@@ -1,4 +1,14 @@
-"""HuggingFace dataset loading and deterministic sampling."""
+"""HuggingFace dataset loading and deterministic sampling.
+
+Invariant (do not "simplify" this away): **a cache key must be a pure function
+of dataset identity + filter identity.** The key covers
+name/dataset/subset/split/revision/num_samples/seed *and* the row filter's
+content-derived fingerprint (see :func:`_filter_fingerprint`). Reducing the
+filter back to a ``"filtered"``/``"all"`` flag re-introduces audit 4.1: two
+benchmarks on the same dataset/seed/count with different predicates collide,
+and the second is silently served the first's questions — corrupting every
+score it produces.
+"""
 
 from __future__ import annotations
 

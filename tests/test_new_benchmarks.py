@@ -121,6 +121,40 @@ class NewBenchmarksTests(unittest.TestCase):
         self.assertEqual(bench.evaluate(q, '{"name": "get_time", "arguments": {}}'), 1.0)
         self.assertEqual(bench.evaluate(q, '{"name": "get_time"}'), 1.0)
 
+    def test_tau_bench_every_non_object_argument_shape_is_malformed(self) -> None:
+        """`arguments` is a JSON object *or a string holding one*. A boolean,
+        and a string that decodes to anything but an object, are all malformed
+        calls and must not be collapsed into "no arguments"."""
+        bench, q = self._zero_arg_tau_bench()
+        malformed = [
+            "true",
+            '"null"',
+            '"[1]"',
+            '"5"',
+            '{"a": 1}',
+        ]
+        for raw in malformed:
+            with self.subTest(arguments=raw):
+                response = f'{{"name": "get_time", "arguments": {raw}}}'
+                self.assertEqual(bench.evaluate(q, response), 0.0)
+
+    def test_tau_bench_nameless_gold_tool_is_ungradeable(self) -> None:
+        """Degenerate form of audit 3.1: a gold tool call whose ``function``
+        carries no ``name`` resolved the name to ``""`` on both sides, so ANY
+        JSON object in the response scored 1.0. A gold call with no tool name
+        cannot be satisfied by a specific call, so the row is ungradeable."""
+        nameless_gold = {"answer": [{"tool_calls": [{"function": {"arguments": {}}}]}]}
+        bench = TauBenchBenchmark(self.dummy_config, self.settings)
+        for response in ("{}", '{"arguments": {}}', '{"arguments": "garbage"}'):
+            with self.subTest(response=response):
+                self.assertEqual(bench.evaluate(nameless_gold, response), 0.0)
+                self.assertEqual(
+                    bench.evaluate_verdict(nameless_gold, response), (0.0, "ungradeable")
+                )
+        # A well-formed gold row is unaffected: naming the tool still works.
+        bench_ok, q_ok = self._zero_arg_tau_bench()
+        self.assertEqual(bench_ok.evaluate(q_ok, '{"name": "get_time"}'), 1.0)
+
     def test_tau_bench_distinguishes_missing_call_from_bad_call(self) -> None:
         """Both score 0.0, but "no tool call" and "tool called wrongly" are
         different failures and must stay distinguishable."""

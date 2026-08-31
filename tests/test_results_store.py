@@ -282,6 +282,18 @@ def test_non_finite_floats_are_written_as_null(tmp_path: Path):
     assert gpqa["details"][1]["ok"] == 1.0
 
 
+def test_non_finite_dict_keys_do_not_break_serialization(tmp_path: Path):
+    """json stringifies a float key with repr(), so `{nan: ...}` is the one
+    place a non-finite value can bypass a values-only sanitizer. With
+    allow_nan=False (the write-path backstop) it would raise and abort the run,
+    so the sanitizer has to cover keys too."""
+    results = {"m": {"gpqa": {float("nan"): float("inf"), "score": 1.0}}}
+    path = save_results(results, _config(), results_dir=str(tmp_path), filename="latest.json")
+    text = Path(path).read_text(encoding="utf-8")
+    assert "NaN" not in text and "Infinity" not in text
+    assert _strict_json(text, str(path))["models"]["m"]["gpqa"]["score"] == 1.0
+
+
 def test_history_with_non_finite_scores_is_strict_json(tmp_path: Path):
     """A NaN score must not make history.json unparseable for the leaderboard."""
     import lite_bench.results_store as store

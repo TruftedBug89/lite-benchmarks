@@ -212,6 +212,26 @@ def test_child_job_finalizer_closes_a_forgotten_handle(monkeypatch):
     assert handle in closed
 
 
+def test_sandbox_lock_is_released_when_the_policy_cannot_be_applied(tmp_path):
+    """1.3: a failing policy setup must not wedge every later sandbox run.
+
+    _SANDBOX_LOCK is held for the whole run and released only in the
+    runner's finally. Anything that can raise BEFORE that try (an
+    unresolvable root_dir, for instance) used to leave the lock held for the
+    lifetime of the process, after which every run failed with a misleading
+    'run_in_sandbox is not re-entrant' RuntimeError.
+    """
+    bad = SandboxPolicy(root_dir="//?/C:/no-such-sandbox-root")
+    with pytest.raises(SandboxSecurityError):
+        run_in_sandbox(lambda: 1, timeout=10, policy=bad)
+    assert not ws._SANDBOX_LOCK.locked(), "sandbox lock leaked on a failed setup"
+    # The real proof: a subsequent, perfectly valid run is not wedged.
+    res = run_in_sandbox(lambda: 7, timeout=15,
+                         policy=_policy(str(tmp_path / "root")))
+    assert res.ok, res.notes
+    assert res.value == 7
+
+
 def test_token_guard_context_manager_releases_handles():
     """1.3: `with _TokenGuard()` detaches the token and frees its handles."""
     guard = ws._TokenGuard(low_integrity=False)

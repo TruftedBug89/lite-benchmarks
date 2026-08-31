@@ -1,4 +1,15 @@
-"""Configuration loading, validation, and score aggregation."""
+"""Configuration loading, validation, and score aggregation.
+
+Invariants (do not "simplify" these away):
+
+* **The YAML parse is strict and its errors are actionable.** ``yaml.YAMLError``
+  never escapes as a raw ``ScannerError``/``ParserError``; it is re-raised as a
+  ``ValueError`` naming the file.
+* **No falsy-coalescing fallback.** ``yaml.safe_load(...) or {}`` would turn a
+  top-level ``[]`` (and other falsey documents) into ``{}``, silently skipping
+  schema validation. ``None`` (empty document) and ``[]`` (wrong shape) raise
+  distinct, greppable errors instead.
+"""
 
 from __future__ import annotations
 

@@ -87,6 +87,31 @@ Layer 3 - Python runtime hooks (precise policy + clear security errors)
         harness process itself cannot be killed from inside.
 
 =============================================================================
+INVARIANTS - do not weaken these when refactoring
+=============================================================================
+  1. FAIL CLOSED ON A MISSING CONTROL. A security hook that cannot be
+     installed is a missing control, never a no-op. Critical hooks (file I/O,
+     process creation, sockets) abort the run with SandboxSecurityError;
+     best-effort hooks are recorded in `failed_hooks` and only tolerated when
+     a verified compensating control covers them (recorded in `degraded`).
+     Never catch TypeError/AttributeError around a hook install and move on.
+  2. NO SILENT HOOK FAILURE. Every miss must be visible to the caller through
+     SandboxResult.layers["python_hooks"] and .notes.
+  3. ALWAYS RELEASE WHAT YOU OPEN. Every Win32 handle (Job Object, token,
+     pipe, process) is owned by a context manager or a finalizer, and is
+     released on EVERY path, including failures. Handle close is idempotent.
+  4. NORMALIZE BEFORE YOU CLASSIFY. Filesystem paths are separator-normalized
+     (and collapsed) BEFORE the device/UNC prefix test - Windows folds '/'
+     into '\\', so a gate that tests prefixes first is trivially bypassed.
+  5. NEVER MASK AN ERROR. A timeout and the worker's real exception are
+     reported separately (timed_out / timeout_error / exception). A timeout
+     is never rewritten into None, and a real error is never overwritten by
+     the timeout.
+  6. TEAR DOWN LAST, AND LEAVE IT ENGAGED IF IT IS UNSAFE. Restrictions are
+     stripped only once the worker thread is provably finished; if the thread
+     cannot be killed, every restriction stays in place.
+
+=============================================================================
 HONEST RESIDUAL LIMITATIONS (read before trusting)
 =============================================================================
   * An in-process Python sandbox can never be a perfect boundary: the
@@ -1765,10 +1790,10 @@ def run_in_sandbox(func_to_test: Callable, *args,
                            "run one sandbox at a time per process")
 
     result = SandboxResult()
-    gate = _PathGatekeeper(policy)
-    job = _JobGuard(policy) if policy.use_job else None
-    hooks = (_PythonHookGuard(policy, gate)
-             if policy.use_python_hooks else None)
+    # Bound before the try: the finally below tears these down, and it runs
+    # even when their construction never happened.
+    job = None
+    hooks = None
     worker_box: dict = {}
 
     def _worker():
@@ -1795,6 +1820,15 @@ def run_in_sandbox(func_to_test: Callable, *args,
     thread = threading.Thread(target=_worker, name="sandbox-worker",
                               daemon=True)
     try:
+        # Everything that can raise belongs INSIDE this try. _SANDBOX_LOCK is
+        # released only in the finally below, so building the gatekeeper or
+        # the hook guard outside it would leave the lock held forever after a
+        # policy error (e.g. an unresolvable root_dir) and wedge every later
+        # sandbox run in this process with a bogus "not re-entrant" error.
+        gate = _PathGatekeeper(policy)
+        job = _JobGuard(policy) if policy.use_job else None
+        hooks = (_PythonHookGuard(policy, gate)
+                 if policy.use_python_hooks else None)
         if job is not None:
             job.engage()
             result.layers["job"] = job.engaged

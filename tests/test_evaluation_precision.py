@@ -259,6 +259,55 @@ class EvaluationPrecisionTests(unittest.TestCase):
             finally:
                 os.chdir(cwd)
 
+    def test_sympy_statement_injection_and_bare_builtins_are_inert(self) -> None:
+        """Two more rejection routes, both independent of the dunder guard.
+
+        ``parse_expr`` compiles in ``eval`` mode, so a *statement* never parses
+        even though ``;`` itself is an allowed operator token. And because the
+        namespace is an allowlist with ``__builtins__`` pinned empty, naming
+        any other builtin is simply a NameError rather than a call."""
+        payloads = [
+            "1;import os",
+            "1;__import__('os')",
+            "1\nimport os",
+            "lambda: 1",
+            "(lambda: 1)()",
+            "[(y := 1)]",
+            "F'{1}'",
+            "exec('1')",
+            "setattr(Symbol, 'x', 1)",
+            "bytes(1)",
+            "sorted([1])",
+            "repr(1)",
+            "id(1)",
+            "iter([1])",
+            "issubclass(Symbol, object)",
+            "''.__class__.__mro__[1].__subclasses__()",
+            "Symbol['__globals__']",
+        ]
+        for payload in payloads:
+            with self.subTest(payload=payload):
+                self.assertIs(_symbolic_equivalent(payload, "1"), False)
+
+    def test_hostile_payload_never_executes_even_when_it_scores(self) -> None:
+        r"""Extraction leniency is not execution. A payload such as
+        ``\boxed{eval('1')}`` can still *score* 1.0 against a gold of 1,
+        because the numeric fallback pulls the digit out of the string — but
+        the string must never reach ``eval``. This pins the property that
+        actually matters: no side effect, ever, for any payload."""
+        bench = MATH500Benchmark(self.config, self.settings)
+        payloads = ["eval('1')", "1;import os", "(lambda: 1)()", "id(1)", "repr(1)"]
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                for payload in payloads:
+                    with self.subTest(payload=payload):
+                        bench.evaluate({"answer": "1"}, f"Answer: \\boxed{{{payload}}}")
+                self.assertEqual(os.listdir(tmp), [])
+            finally:
+                os.chdir(cwd)
+
     def test_sympy_parse_namespace_exposes_no_escape_route(self) -> None:
         """Defence in depth: the evaluation namespace itself must be inert."""
         namespace = _sympy_parse_namespace()
@@ -295,6 +344,20 @@ class EvaluationPrecisionTests(unittest.TestCase):
         # A symbolic gold is still never reduced to a bare digit.
         self.assertEqual(bench.evaluate({"answer": "2\\pi"}, "\\boxed{2}"), 0.0)
         self.assertEqual(bench.evaluate({"answer": "\\frac{3}{5}"}, "\\boxed{2}"), 0.0)
+
+    def test_math500_extra_numeric_literal_forms_are_accepted(self) -> None:
+        """Literal forms the old ``-?[\\d.]+`` fullmatch rejected: an uppercase
+        exponent, a leading-dot mantissa, an explicit plus sign and a
+        comma-grouped number."""
+        bench = MATH500Benchmark(self.config, self.settings)
+        self.assertEqual(bench.evaluate({"answer": "1E5"}, "\\boxed{100000}"), 1.0)
+        self.assertEqual(bench.evaluate({"answer": ".5e2"}, "\\boxed{50}"), 1.0)
+        self.assertEqual(bench.evaluate({"answer": "+1.5e3"}, "\\boxed{1500}"), 1.0)
+        self.assertEqual(bench.evaluate({"answer": "1,000"}, "\\boxed{1000}"), 1.0)
+        self.assertEqual(bench.evaluate({"answer": "1e-05"}, "\\boxed{1e-5}"), 1.0)
+        # A gold that is only *partly* numeric is still never truncated to a digit.
+        self.assertEqual(bench.evaluate({"answer": "\\text{5}"}, "\\boxed{5}"), 0.0)
+        self.assertEqual(bench.evaluate({"answer": "10^{-9}"}, "\\boxed{0.000000001}"), 0.0)
 
     def test_verify_json_format_malformed(self) -> None:
         self.assertFalse(verify_json_format("{malformed json"))

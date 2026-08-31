@@ -142,6 +142,20 @@ class BenchmarkRegistryDeterminismTests(unittest.TestCase):
                 self.assertIsInstance(result.get("score"), float)
                 self.assertNotIn("judge_used", result)
 
+    def test_evaluate_agrees_with_evaluate_detailed_for_every_benchmark(self) -> None:
+        """Several benchmarks used to carry near-duplicate ``evaluate`` and
+        ``evaluate_detailed`` bodies; the copies were removed in favour of the
+        base-class ``evaluate``. This pins both entry points to one score so a
+        future edit cannot let them drift apart again."""
+        for name, cls in BENCHMARK_CLASSES.items():
+            with self.subTest(benchmark=name):
+                bench = cls(self.config, self.settings)
+                question = dict(self.GENERIC_QUESTION)
+                self.assertEqual(
+                    bench.evaluate(question, "The answer is A."),
+                    bench.evaluate_detailed(question, "The answer is A.")["score"],
+                )
+
     def test_previously_judge_scored_benchmarks_are_deterministic_end_to_end(self) -> None:
         """scibench / aime / math_500 / supergpqa / scicode / tau_bench:
         evaluate_detailed must agree exactly with the deterministic evaluate()
@@ -214,6 +228,142 @@ class ExtractLetterHardeningTests(unittest.TestCase):
         self.assertEqual(_extract_letter("The correct choice is (C).", {"A", "B", "C", "D"}), "C")
         self.assertEqual(_extract_letter("I believe A is possible, but \\boxed{B} is right.", {"A", "B", "C", "D"}), "B")
         self.assertEqual(_extract_letter("I think option J is correct.", set("ABCDEFGHIJ")), "J")
+
+
+class BenchmarkPackageSurfaceTests(unittest.TestCase):
+    """``lite_bench.benchmarks`` was split from one 1888-line module into a
+    package. The split is navigational only: every name the module exported must
+    still resolve from the package root, with the same semantics."""
+
+    # Every name the old single-file module exposed at module level, minus the
+    # stdlib imports (which are importable regardless).
+    EXPECTED_SURFACE = [
+        "BENCHMARK_CLASSES",
+        "create_benchmark",
+        "BenchmarkBase",
+        "HumanEvalBenchmark",
+        "HumanEvalPlusBenchmark",
+        "MBPPBenchmark",
+        "MBPPPlusBenchmark",
+        "BigCodeBenchBenchmark",
+        "BigCodeBenchHardBenchmark",
+        "GPQABenchmark",
+        "ARCBenchmark",
+        "GSM8KBenchmark",
+        "MMLUProBenchmark",
+        "IFEvalBenchmark",
+        "SciBenchBenchmark",
+        "AIMEBenchmark",
+        "MATH500Benchmark",
+        "SuperGPQABenchmark",
+        "SciCodeBenchmark",
+        "TauBenchBenchmark",
+        "_clean_latex",
+        "_strip_code_blocks",
+        "_extract_sci_number",
+        "_extract_number",
+        "_extract_boxed",
+        "_candidate_letter_matches",
+        "_candidate_letters",
+        "_extract_letter",
+        "_negation_before",
+        "_PRONOUN_I",
+        "_NEGATION_HINTS",
+        "_canonical_solution_gradeable",
+        "_bigcodebench_gradeable",
+        "_execute_code",
+        "_execute_code_with_details",
+        "_normalize_latex",
+        "_latex_to_sympy",
+        "_symbolic_equivalent",
+        "_parse_numeric_literal",
+        "_numeric_answer_matches",
+        "_PLAIN_NUMBER_RE",
+        "_reject_unsafe_sympy_tokens",
+        "_sympy_parse_namespace",
+        "_sympy_transformations",
+        "_SYMPY_ALLOWED_NAMES",
+        "_SYMPY_BLOCKED_NAMES",
+        "_SYMPY_NAMESPACE",
+        "_SYMPY_TRANSFORMATIONS",
+        "_extract_tool_json",
+        "_norm_arg_value",
+        "_coerce_tool_arguments",
+        "_tau_tool_call_verdict",
+        "TAU_UNGRADEABLE",
+        "TAU_NO_TOOL_CALL",
+        "TAU_WRONG_TOOL",
+        "TAU_INVALID_ARGUMENTS",
+        "TAU_ARGUMENT_MISMATCH",
+        "TAU_TOOL_CALL_MATCH",
+        "TAU_TEXT_MATCH",
+        "TAU_TEXT_MISMATCH",
+        # Incidental module-level names other code could have imported.
+        "load_questions",
+        "BenchmarkConfig",
+        "Settings",
+        "verify_all",
+        "execute_sandboxed",
+        "scan_code",
+        "console",
+    ]
+
+    def test_every_legacy_name_still_resolves_from_the_package(self) -> None:
+        import lite_bench.benchmarks as benchmarks
+
+        missing = [n for n in self.EXPECTED_SURFACE if not hasattr(benchmarks, n)]
+        self.assertEqual(missing, [], f"names lost in the package split: {missing}")
+
+    def test_benchmarks_is_a_package_not_a_module(self) -> None:
+        """The package must fully replace benchmarks.py — a leftover
+        benchmarks.py beside the package would shadow it on some import paths."""
+        import lite_bench.benchmarks as benchmarks
+
+        self.assertEqual(benchmarks.__name__, "lite_bench.benchmarks")
+        self.assertTrue(
+            (benchmarks.__file__ or "").replace("\\", "/").endswith(
+                "lite_bench/benchmarks/__init__.py"
+            ),
+            f"lite_bench.benchmarks resolved to {benchmarks.__file__}",
+        )
+
+    def test_monkeypatching_the_package_loader_still_reaches_load(self) -> None:
+        """``BenchmarkBase.load`` lives in a submodule but must stay patchable
+        through ``lite_bench.benchmarks.load_questions`` — that is how tests
+        inject a fake dataset."""
+        import lite_bench.benchmarks as benchmarks
+
+        captured = {}
+
+        class Probe(benchmarks.BenchmarkBase):
+            name = "probe"
+
+            def format_prompt(self, question: dict) -> str:
+                return ""
+
+            def evaluate(self, question: dict, response: str) -> float:
+                return 0.0
+
+        def fake_load(cfg, settings, row_filter=None, filter_stats=None, bench_key=None):
+            captured["called"] = True
+            return [{"answer": "A"}]
+
+        original = benchmarks.load_questions
+        benchmarks.load_questions = fake_load
+        try:
+            bench = Probe(self._config(), self._settings())
+            bench.load()
+        finally:
+            benchmarks.load_questions = original
+        self.assertTrue(captured.get("called"), "submodule did not see the patched loader")
+
+    @staticmethod
+    def _config():
+        return BenchmarkConfig(name="test", enabled=True, dataset="test/dataset", num_samples=10)
+
+    @staticmethod
+    def _settings():
+        return Settings(code_exec_timeout=5)
 
 
 if __name__ == "__main__":

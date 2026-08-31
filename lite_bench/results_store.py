@@ -1,4 +1,22 @@
-"""Results persistence, atomic writing, schema v2, and aggregation."""
+"""Results persistence, atomic writing, schema v2, and aggregation.
+
+Invariants (do not "simplify" these away):
+
+* **Every JSON file this module writes is strictly RFC 8259-valid.** Python's
+  ``json`` emits bare ``NaN`` / ``Infinity`` / ``-Infinity`` literals, which are
+  not JSON and make ``JSON.parse`` throw in the browser, taking down the whole
+  leaderboard. Every payload is passed through :func:`_sanitize_json` *and*
+  written with ``allow_nan=False``, so a non-finite value can never reach disk
+  — it is converted to ``null``, or the write fails loudly.
+* **Writes are atomic.** Content goes to a temp file in the destination
+  directory, is flushed + fsynced, then ``os.replace``d over the target. A crash
+  mid-write leaves the previous file intact.
+* **`history.json` is guarded across processes, not just threads.**
+  :data:`_history_lock` only synchronises threads *within* one process; the
+  on-disk ``history.lock`` file is what stops two processes from clobbering
+  each other's appended runs. Both are always held around the read-append-write
+  window.
+"""
 
 from __future__ import annotations
 
@@ -25,6 +43,11 @@ from .logging_utils import get_logger
 console = Console()
 log = get_logger("results_store")
 
+# Intra-process only. It does NOT protect against a second process appending to
+# the same history.json — that is what the on-disk history.lock is for (see
+# append_run_history). Both are held for the whole read -> append -> replace
+# window, because two readers that both see N entries and both write N+1 lose
+# one of the runs.
 _history_lock = threading.Lock()
 
 SCHEMA_VERSION = 2
@@ -49,13 +72,18 @@ def _sanitize_json(obj: Any) -> Any:
     ``json`` emits bare ``NaN`` / ``Infinity`` literals, which strict parsers
     (including the browser's ``JSON.parse``) reject with a SyntaxError — a
     single non-finite telemetry value would otherwise make ``latest.json``
-    unreadable for the whole leaderboard. Tuples are walked too: ``json``
-    renders them as arrays, so a NaN nested in a tuple would still escape as a
-    bare literal."""
+    unreadable for the whole leaderboard.
+
+    Tuples are walked too: ``json`` renders them as arrays, so a NaN nested in
+    a tuple would still escape as a bare literal. Dict *keys* are cleaned for
+    the same reason — ``json`` stringifies a float key with ``repr()``, so
+    ``{nan: 1}`` would otherwise be written as ``{"NaN": 1}``, and with
+    ``allow_nan=False`` it would raise instead of being fixed.
+    """
     if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
         return None
     if isinstance(obj, dict):
-        return {k: _sanitize_json(v) for k, v in obj.items()}
+        return {_sanitize_json(k): _sanitize_json(v) for k, v in obj.items()}
     if isinstance(obj, (list, tuple)):
         return [_sanitize_json(v) for v in obj]
     return obj
@@ -230,7 +258,10 @@ def save_results(
     try:
         with tempfile.NamedTemporaryFile("w", dir=dir_path, delete=False, encoding="utf-8") as tf:
             temp_name = tf.name
-            json.dump(payload, tf, indent=2, ensure_ascii=False, default=str)
+            # allow_nan=False is the backstop for _sanitize_json: if a non-finite
+            # value ever evades it, fail the write loudly instead of emitting a
+            # file the browser cannot JSON.parse.
+            json.dump(payload, tf, indent=2, ensure_ascii=False, default=str, allow_nan=False)
             # Flush to disk before the atomic replace so a crash between
             # write and rename can never leave a truncated results file.
             tf.flush()
@@ -461,7 +492,9 @@ def append_run_history(results: dict, config: Config, results_dir: str = "result
             try:
                 with tempfile.NamedTemporaryFile("w", dir=hp.parent, delete=False, encoding="utf-8") as tf:
                     tmp_name = tf.name
-                    json.dump(history, tf, indent=2, ensure_ascii=False)
+                    # See save_results: allow_nan=False guarantees the leaderboard
+                    # can always JSON.parse history.json.
+                    json.dump(history, tf, indent=2, ensure_ascii=False, allow_nan=False)
                     tf.flush()
                     os.fsync(tf.fileno())
                 last_err: Exception | None = None
