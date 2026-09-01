@@ -966,6 +966,24 @@ def run_engine(
                                     pending.discard(f)
                             for f in pending:
                                 f.cancel()
+                            running = {f for f in pending if f.running()}
+                            if running:
+                                finished, _still = wait(
+                                    running, timeout=5.0
+                                )
+                                for f in finished:
+                                    try:
+                                        detail = f.result()
+                                    except Exception:
+                                        continue
+                                    details.append(detail)
+                                    if journal_path is not None:
+                                        with results_lock:
+                                            _journal_append(journal_path, q_hash, detail)
+                                    try:
+                                        callbacks.on_question_done(model.name, bench_name, detail)
+                                    except Exception:
+                                        pass
                             break
                         done, pending = wait(pending, timeout=0.5, return_when=FIRST_COMPLETED)
                         abort_benchmark = False

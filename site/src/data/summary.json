@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-09-01T01:43:55.177715+00:00",
-  "run_timestamp": "2026-09-01T01:35:37.221775+00:00",
+  "generated_at": "2026-09-01T01:46:23.673863+00:00",
+  "run_timestamp": "2026-09-01T01:45:02.984495+00:00",
   "seed": 42,
   "temperature": 0.0,
   "max_tokens": 16384,
@@ -429,6 +429,56 @@
       "avg_time_ms": 23840
     },
     {
+      "name": "Qwen 3.8 Flash (192.168.50.57)",
+      "model_id": "bai/qwen3.8-flash",
+      "provider": "Qwen",
+      "thinking_effort": "max",
+      "overall": 0.59,
+      "categories": {
+        "coding": 0.54,
+        "science": 0.64,
+        "math": null,
+        "knowledge": null,
+        "instruction": null
+      },
+      "benchmarks": {
+        "bigcodebench_hard": {
+          "score": 0.02,
+          "correct": 1.0,
+          "total": 50,
+          "wilson": 5.1
+        },
+        "humanevalplus": {
+          "score": 0.9,
+          "correct": 45.0,
+          "total": 50,
+          "wilson": 8.5
+        },
+        "mbppplus": {
+          "score": 0.7,
+          "correct": 35.0,
+          "total": 50,
+          "wilson": 12.3
+        },
+        "gpqa": {
+          "score": 0.64,
+          "correct": 32.0,
+          "total": 50,
+          "wilson": 12.9
+        }
+      },
+      "completed_benchmarks": 4,
+      "tokens": {
+        "input": 38602,
+        "output": 23461,
+        "thinking": 980709,
+        "total": 1042772
+      },
+      "cost_usd": null,
+      "avg_tps": 103.9,
+      "avg_time_ms": 54781
+    },
+    {
       "name": "DeepSeek v4 Flash (192.168.50.57)",
       "model_id": "bai/deepseek-v4-flash",
       "provider": "DeepSeek",
@@ -623,50 +673,6 @@
       "cost_usd": null,
       "avg_tps": 85.0,
       "avg_time_ms": 61574
-    },
-    {
-      "name": "Qwen 3.8 Flash (192.168.50.57)",
-      "model_id": "bai/qwen3.8-flash",
-      "provider": "Qwen",
-      "thinking_effort": "max",
-      "overall": 0.54,
-      "categories": {
-        "coding": 0.54,
-        "science": null,
-        "math": null,
-        "knowledge": null,
-        "instruction": null
-      },
-      "benchmarks": {
-        "bigcodebench_hard": {
-          "score": 0.02,
-          "correct": 1.0,
-          "total": 50,
-          "wilson": 5.1
-        },
-        "humanevalplus": {
-          "score": 0.9,
-          "correct": 45.0,
-          "total": 50,
-          "wilson": 8.5
-        },
-        "mbppplus": {
-          "score": 0.7,
-          "correct": 35.0,
-          "total": 50,
-          "wilson": 12.3
-        }
-      },
-      "completed_benchmarks": 3,
-      "tokens": {
-        "input": 27159,
-        "output": 23345,
-        "thinking": 763188,
-        "total": 813692
-      },
-      "cost_usd": null,
-      "avg_tps": 102.7,
-      "avg_time_ms": 52897
     },
     {
       "name": "HY3 (192.168.50.57)",

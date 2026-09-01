@@ -230,12 +230,12 @@
         "updated_at": "2026-09-01T01:04:41.454272+00:00"
       },
       "gpqa": {
-        "status": "running",
-        "done": 0,
+        "status": "complete",
+        "done": 50,
         "total": 50,
         "question_hash": "bfcf437034fc",
         "conditions_hash": "24d7d63bfcc9",
-        "updated_at": "2026-09-01T00:59:55.068280+00:00"
+        "updated_at": "2026-09-01T01:45:03.383472+00:00"
       },
       "scicode": {
         "status": "running",
@@ -244,6 +244,14 @@
         "question_hash": "9993fb6a852e",
         "conditions_hash": "0cbf75756281",
         "updated_at": "2026-09-01T01:04:41.469227+00:00"
+      },
+      "scibench": {
+        "status": "running",
+        "done": 0,
+        "total": 50,
+        "question_hash": "e220735cbc6f",
+        "conditions_hash": "39ebf5d53aae",
+        "updated_at": "2026-09-01T01:45:03.399500+00:00"
       }
     }
   }
