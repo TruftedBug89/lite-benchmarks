@@ -230,4 +230,16 @@ def run_engine(
         except Exception as man_err:
             log.warning(f"Failed to finalize run manifest: {redact_secrets(man_err)}")
 
+        # Saturation check: a 100% score means the benchmark no longer
+        # discriminates models - surface the replace/rerun guidance.
+        try:
+            from ..saturation import saturation_report
+
+            report = saturation_report(results, config)
+            if report:
+                callbacks.on_event("engine", report)
+                log.warning(report)
+        except Exception as sat_err:
+            log.warning(f"Saturation check failed: {redact_secrets(sat_err)}")
+
     return results

@@ -129,11 +129,20 @@ def build_summary(config: Config, results: dict, run_timestamp: str | None = Non
             total = entry.get("total", 0)
             if isinstance(score, (int, float)):
                 bench_scores[bname] = score
+                entry_total_q = entry.get("total_questions") or total
                 bench_entries[bname] = {
                     "score": round(score, 4),
                     "correct": correct,
                     "total": total,
                     "wilson": wilson_half_width(int(correct), int(total)) if total else 0.0,
+                    # Partial = the run answered fewer questions than the
+                    # benchmark's configured sample size (interrupted run).
+                    "partial": bool(entry.get("partial")) or (total < entry_total_q),
+                    "answered": total,
+                    "expected": entry_total_q,
+                    # Saturation flag: a perfect score means the benchmark can
+                    # no longer discriminate this model from the ceiling.
+                    "saturated": isinstance(score, (int, float)) and score >= 1.0,
                 }
             else:
                 bench_entries[bname] = {"score": None, "correct": correct, "total": total, "wilson": 0.0}

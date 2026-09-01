@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Visualizer - Lite Benchmarks</title>
+  <style>
+    :root {
+      --bg: #0a0e17;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #e8edf4;
+      --dim: #7d8ba1;
+      --accent: #6366f1;
+      --cyan: #06b6d4;
+      --green: #10b981;
+      --rose: #f43f5e;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .menu {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.5rem 0.9rem;
+      background: rgba(12, 17, 28, 0.95);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      font-size: 0.78rem;
+    }
+    .menu .logo { font-weight: 700; color: var(--accent); }
+    .menu .status {
+      display: flex; align-items: center; gap: 0.4rem;
+      padding: 0.18rem 0.6rem; border-radius: 12px;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
+    .dot.live { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 1.6s infinite; }
+    .dot.idle { background: var(--dim); }
+    @keyframes pulse { 50% { opacity: 0.45; } }
+    .menu .spacer { flex: 1; }
+    .menu a {
+      color: var(--dim); text-decoration: none; padding: 0.22rem 0.55rem;
+      border: 1px solid var(--border); border-radius: 6px; font-size: 0.72rem;
+    }
+    .menu a:hover { color: var(--text); border-color: var(--accent); }
+    .menu .verdicts-toggle {
+      cursor: pointer; padding: 0.22rem 0.55rem; border-radius: 6px;
+      border: 1px solid var(--border); font-size: 0.72rem; color: var(--dim);
+      user-select: none;
+    }
+    .menu .verdicts-toggle.on { color: var(--accent); border-color: var(--accent); }
+    .columns {
+      flex: 1;
+      display: flex;
+      gap: 1px;
+      background: var(--border);
+      overflow: hidden;
+    }
+    .column {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      overflow: hidden;
+    }
+    .column-header {
+      padding: 0.55rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+    .column-header .name { font-weight: 700; font-size: 0.85rem; }
+    .column-header .bench { font-size: 0.68rem; color: var(--dim); }
+    .column-header .progress {
+      font-size: 0.68rem; color: var(--dim);
+      padding: 0.12rem 0.5rem; border-radius: 10px;
+      background: rgba(99, 102, 241, 0.12); border: 1px solid rgba(99, 102, 241, 0.3);
+    }
+    .column-header .tps { font-size: 0.68rem; color: var(--cyan); }
+    .stream {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.75rem 0.9rem;
+      font-size: 0.76rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .stream .thinking { color: #a78bfa; font-style: italic; opacity: 0.85; }
+    .stream .cursor {
+      display: inline-block; width: 7px; height: 0.95em;
+      background: var(--accent); vertical-align: text-bottom;
+      animation: blink 1s step-end infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+    .stream.idle::before {
+      content: "-- idle --";
+      color: var(--dim); font-size: 0.72rem;
+    }
+    .verdicts {
+      flex-shrink: 0;
+      max-height: 30vh;
+      overflow-y: auto;
+      border-top: 1px solid var(--border);
+      padding: 0.4rem 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      font-size: 0.7rem;
+    }
+    .verdicts.hidden { display: none; }
+    .verdicts .v-title {
+      color: var(--dim); font-size: 0.64rem; text-transform: uppercase;
+      letter-spacing: 0.08em; margin-bottom: 0.15rem;
+    }
+    .verdict {
+      display: flex; align-items: center; gap: 0.5rem;
+      padding: 0.28rem 0.5rem; border-radius: 6px;
+      background: rgba(255,255,255,0.025); border: 1px solid var(--border);
+      animation: slideIn 0.25s ease-out;
+    }
+    @keyframes slideIn { from { opacity: 0; transform: translateY(-4px); } }
+    .verdict .q { color: var(--dim); flex-shrink: 0; }
+    .verdict .bench { color: var(--cyan); flex-shrink: 0; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .verdict .answer { flex: 1; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .verdict .chip {
+      flex-shrink: 0; padding: 0.1rem 0.45rem; border-radius: 9px;
+      font-weight: 700; font-size: 0.64rem;
+    }
+    .chip.pass { background: rgba(16,185,129,0.15); color: var(--green); border: 1px solid rgba(16,185,129,0.4); }
+    .chip.fail { background: rgba(244,63,94,0.15); color: var(--rose); border: 1px solid rgba(244,63,94,0.4); }
+    .chip.err { background: rgba(245,158,11,0.15); color: var(--amber); border: 1px solid rgba(245,158,11,0.4); }
+    .empty {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      color: var(--dim); font-size: 0.8rem; text-align: center; padding: 2rem;
+      flex-direction: column; gap: 0.8rem;
+    }
+    .empty .big { font-size: 2rem; }
+    .empty a { color: var(--accent); }
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+<div class="menu">
+  <span class="logo">&#9670; lite-bench live</span>
+  <span class="status"><span class="dot idle" id="run-dot"></span><span id="run-label">idle</span></span>
+  <span class="spacer"></span>
+  <span class="verdicts-toggle on" id="verdicts-toggle" onclick="toggleVerdicts()">&#9878; verdicts</span>
+  <a href="/index.html" title="Full dashboard">&#9638; dashboard</a>
+  <a href="/inspector.html" title="Post-run question inspector">&#128269; inspector</a>
+</div>
+
+<div class="columns" id="columns">
+  <div class="empty" id="empty-state">
+    <div class="big">&#128225;</div>
+    <div>Waiting for a benchmark run&#8230;</div>
+    <div>Start one from the <a href="/index.html">dashboard</a>, then this page streams each model's tokens, thinking, and judge verdicts live.</div>
+  </div>
+</div>
+
+<script>
+  var MAX_VERDICTS = 40;
+  var verdictsVisible = true;
+  var columns = new Map();
+  var BENCH_DISPLAY = {};
+  var lastQ = new Map();
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function toggleVerdicts() {
+    verdictsVisible = !verdictsVisible;
+    var t = document.getElementById('verdicts-toggle');
+    t.classList.toggle('on', verdictsVisible);
+    columns.forEach(function (col) {
+      col.verdictsEl.classList.toggle('hidden', !verdictsVisible);
+    });
+  }
+
+  function ensureColumn(name) {
+    var col = columns.get(name);
+    if (col) return col;
+    var empty = document.getElementById('empty-state');
+    if (empty) empty.remove();
+
+    var root = document.createElement('div');
+    root.className = 'column';
+    root.innerHTML =
+      '<div class="column-header">' +
+        '<div><div class="name">' + esc(name) + '</div>' +
+        '<div class="bench" data-role="bench"></div></div>' +
+        '<div style="text-align:right">' +
+        '<div class="progress" data-role="progress"></div>' +
+        '<div class="tps" data-role="tps"></div></div>' +
+      '</div>' +
+      '<div class="stream idle" data-role="stream"></div>' +
+      '<div class="verdicts" data-role="verdicts">' +
+        '<div class="v-title">&#9878; judge verdicts</div>' +
+        '<div data-role="vlist"></div>' +
+      '</div>';
+    document.getElementById('columns').appendChild(root);
+    col = {
+      root: root,
+      streamEl: root.querySelector('[data-role=stream]'),
+      verdictsEl: root.querySelector('[data-role=verdicts]'),
+      vlistEl: root.querySelector('[data-role=vlist]'),
+      benchEl: root.querySelector('[data-role=bench]'),
+      progressEl: root.querySelector('[data-role=progress]'),
+      tpsEl: root.querySelector('[data-role=tps]'),
+      lastLen: 0,
+      stick: true
+    };
+    col.streamEl.addEventListener('scroll', function () {
+      var el = col.streamEl;
+      col.stick = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    });
+    col.verdictsEl.classList.toggle('hidden', !verdictsVisible);
+    columns.set(name, col);
+    return col;
+  }
+
+  function renderStream(col, state) {
+    var stream = state.stream || {};
+    var text = stream.text || '';
+    var thinking = (state.thinking_tokens || 0) > 0;
+    col.streamEl.classList.toggle('idle', !stream.active && !text);
+    if (text.length < col.lastLen) {
+      col.streamEl.textContent = '';
+    }
+    if (text.length > col.lastLen) {
+      var delta = text.slice(col.lastLen);
+      var span = document.createElement('span');
+      if (thinking) span.className = 'thinking';
+      span.textContent = delta;
+      col.streamEl.appendChild(span);
+      col.lastLen = text.length;
+    }
+    var cur = col.streamEl.querySelector('.cursor');
+    if (stream.active) {
+      if (!cur) {
+        cur = document.createElement('span');
+        cur.className = 'cursor';
+        col.streamEl.appendChild(cur);
+      }
+    } else if (cur) {
+      cur.remove();
+    }
+    if (col.stick) col.streamEl.scrollTop = col.streamEl.scrollHeight;
+  }
+
+  function renderHeader(col, state) {
+    var bench = state.current_benchmark || '';
+    col.benchEl.textContent = BENCH_DISPLAY[bench] || state.current_benchmark_display || bench;
+    var done = state.q_index || 0;
+    var total = state.q_total || 0;
+    col.progressEl.textContent = total > 0 ? 'Q ' + done + '/' + total : '--';
+    var stream = state.stream || {};
+    col.tpsEl.textContent = stream.active ? (stream.rate || 0) + ' tok/s' : '';
+  }
+
+  function pushVerdict(col, q) {
+    var list = col.vlistEl;
+    var isErr = q.status === 'eval_error';
+    var chipClass = isErr ? 'err' : (q.score >= 1.0 ? 'pass' : 'fail');
+    var chipText = isErr ? 'ERR' : ((q.score >= 1.0 ? 'PASS' : 'FAIL') + ' ' + q.score);
+    var el = document.createElement('div');
+    el.className = 'verdict';
+    el.innerHTML =
+      '<span class="q">Q' + esc(String(q.index == null ? '?' : q.index)) + '</span>' +
+      '<span class="bench">' + esc(q.benchmark || '') + '</span>' +
+      '<span class="answer" title="' + esc(q.extracted_answer || '') + '">' +
+      esc(q.extracted_answer || q.response_text || '--') + '</span>' +
+      '<span class="chip ' + chipClass + '">' + esc(chipText) + '</span>';
+    list.insertBefore(el, list.firstChild);
+    while (list.children.length > MAX_VERDICTS) list.removeChild(list.lastChild);
+  }
+
+  function loadBenchNames() {
+    return fetch('/api/config').then(function (r) { return r.json(); }).then(function (cfg) {
+      BENCH_DISPLAY = {};
+      var benches = cfg.benchmarks || {};
+      Object.keys(benches).forEach(function (k) {
+        BENCH_DISPLAY[k] = benches[k].display || benches[k].name || k;
+      });
+    }).catch(function () {});
+  }
+
+  function poll() {
+    return fetch('/api/status').then(function (r) { return r.json(); }).then(function (data) {
+      var dot = document.getElementById('run-dot');
+      var label = document.getElementById('run-label');
+      if (data.is_running) {
+        dot.className = 'dot live';
+        var e = Math.floor(data.elapsed_seconds || 0);
+        label.textContent = 'live / ' + Math.floor(e / 60) + 'm ' + (e % 60) + 's';
+      } else {
+        dot.className = 'dot idle';
+        label.textContent = 'idle';
+      }
+      var models = data.models || {};
+      Object.keys(models).forEach(function (name) {
+        var state = models[name];
+        var col = ensureColumn(name);
+        renderHeader(col, state);
+        renderStream(col, state);
+      });
+      columns.forEach(function (col, name) {
+        if (!models[name]) { col.root.remove(); columns.delete(name); }
+      });
+    }).catch(function () {});
+  }
+
+  function pollVerdicts() {
+    return fetch('/api/status').then(function (r) { return r.json(); }).then(function (data) {
+      var models = data.models || {};
+      var names = Object.keys(models);
+      var chain = Promise.resolve();
+      names.forEach(function (name) {
+        var state = models[name];
+        var done = state.q_index || 0;
+        var prev = lastQ.get(name);
+        lastQ.set(name, done);
+        if (prev != null && done > prev) {
+          var col = columns.get(name);
+          if (!col) return;
+          chain = chain.then(function () {
+            return fetch('/api/model-questions?model=' + encodeURIComponent(name))
+              .then(function (r) { return r.json(); })
+              .then(function (qdata) {
+                var qs = qdata.questions || [];
+                var q = null;
+                for (var i = qs.length - 1; i >= 0; i--) {
+                  var idx = qs[i].index == null ? qs[i].question_id : qs[i].index;
+                  if (idx === done - 1) { q = qs[i]; break; }
+                }
+                if (!q && qs.length) q = qs[qs.length - 1];
+                if (q) pushVerdict(col, q);
+              }).catch(function () {});
+          });
+        }
+      });
+      return chain;
+    }).catch(function () {});
+  }
+
+  function loadBenchAndStart() {
+    var booted = false;
+    function boot() {
+      if (booted) return;
+      booted = true;
+      poll();
+      pollVerdicts();
+      setInterval(function () { poll(); }, 400);
+      setInterval(function () { pollVerdicts(); }, 2000);
+    }
+    fetch('/api/config').then(function (r) { return r.json(); }).then(function (cfg) {
+      var benches = cfg.benchmarks || {};
+      Object.keys(benches).forEach(function (k) {
+        BENCH_DISPLAY[k] = benches[k].display || benches[k].name || k;
+      });
+      boot();
+    }).catch(boot);
+    setTimeout(boot, 1500);
+  }
+
+  loadBenchAndStart();
+</script>
+
+</body>
+</html>

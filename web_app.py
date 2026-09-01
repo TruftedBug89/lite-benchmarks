@@ -1070,6 +1070,10 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
             self._send_file(WEB_DIR / "index.html", "text/html; charset=utf-8")
             return
 
+        if path == "/inspector" or path == "/inspector.html":
+            self._send_file(WEB_DIR / "inspector.html", "text/html; charset=utf-8")
+            return
+
         if path == "/visualizer" or path == "/visualizer.html":
             self._send_file(WEB_DIR / "visualizer.html", "text/html; charset=utf-8")
             return

@@ -178,6 +178,18 @@ def _string(value: Any, label: str) -> str:
     return value.strip()
 
 
+def _sample_count(value: Any, label: str) -> int:
+    """Parse a sample count.
+
+    Accepts a positive integer, or the string "all" / 0 (both meaning the
+    full dataset). Sampling caps the graded questions; "all" evaluates every
+    gradeable row in the dataset.
+    """
+    if isinstance(value, str) and value.strip().lower() == "all":
+        return 0
+    return _positive_int(value, label)
+
+
 def _positive_int(value: Any, label: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         raise ValueError(f"{label} must be a positive integer.")
@@ -346,7 +358,7 @@ def load_config(path: str | Path = "config.yaml") -> Config:
             name=benchmark_name,
             enabled=enabled,
             dataset=dataset,
-            num_samples=_positive_int(
+            num_samples=_sample_count(
                 item.get("num_samples", 50), f"benchmarks.{benchmark_name}.num_samples"
             ),
             split=_string(item.get("split", "test"), f"benchmarks.{benchmark_name}.split"),

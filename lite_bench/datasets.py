@@ -325,12 +325,14 @@ def load_questions(
             pool = list(range(available))
 
         pool_size = len(pool)
-        n = min(bench.num_samples, pool_size)
-        if pool_size <= n:
+        # num_samples <= 0 (or "all") means take the ENTIRE filtered pool, so a
+        # benchmark can be run on its full dataset instead of a fixed sample.
+        full_coverage = bench.num_samples is None or bench.num_samples <= 0
+        if full_coverage or pool_size <= bench.num_samples:
             indices = pool
         else:
             rng = random.Random(settings.seed)
-            indices = sorted(rng.sample(pool, n))
+            indices = sorted(rng.sample(pool, bench.num_samples))
 
         questions = []
         for idx in indices:

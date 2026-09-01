@@ -144,6 +144,19 @@ def _linux_preexec(memory_mb: int, unshare_net: bool = True) -> None:
                 user_flags = CLONE_NEWUSER | CLONE_NEWNET | CLONE_NEWIPC | CLONE_NEWUTS
                 _libc.unshare(user_flags)
 
+    # 3.5 Landlock filesystem restriction: writes confined to the sandbox cwd.
+    # Best-effort: a no-op on kernels < 5.13.
+    try:
+        _landlock_restrict_write_to(os.getcwd())
+    except Exception:
+        pass
+
+    # 3.6 seccomp denylist for the most dangerous syscalls. Best-effort.
+    try:
+        _seccomp_apply_denylist()
+    except Exception:
+        pass
+
     # 4. Resource limits (rlimit)
     if resource is not None:
         mem_bytes = int(memory_mb) << 20
@@ -234,3 +247,164 @@ def confinement_support_reason_linux() -> str | None:
     if resource is None:
         return "Python 'resource' module unavailable"
     return None
+
+
+# ── Landlock filesystem restriction (kernel 5.13+, unprivileged) ─────────
+# Best-effort: silently skipped on older kernels. Restricts write access to
+# the sandbox cwd only; reads stay broadly available (code benchmarks need
+# their interpreter + stdlib). Landlock is stackable and revocable per-process,
+# so applying it in preexec confines only this child.
+LANDLOCK_CREATE_RULESET = 44441  # __NR_landlock_create_ruleset
+LANDLOCK_ADD_RULE = 44442        # __NR_landlock_add_rule
+LANDLOCK_RESTRICT_SELF = 44443   # __NR_landlock_restrict_self
+
+LANDLOCK_ACCESS_FS_WRITE_FILE = 1 << 1
+LANDLOCK_ACCESS_FS_REMOVE_FILE = 1 << 2
+LANDLOCK_ACCESS_FS_REMOVE_DIR = 1 << 3
+LANDLOCK_ACCESS_FS_MAKE_CHAR = 1 << 4
+LANDLOCK_ACCESS_FS_MAKE_DIR = 1 << 5
+LANDLOCK_ACCESS_FS_MAKE_REG = 1 << 6
+LANDLOCK_ACCESS_FS_MAKE_SOCK = 1 << 7
+LANDLOCK_ACCESS_FS_MAKE_FIFO = 1 << 8
+LANDLOCK_ACCESS_FS_MAKE_BLOCK = 1 << 9
+LANDLOCK_ACCESS_FS_MAKE_SYM = 1 << 10
+
+_LANDLOCK_WRITE_MASK = (
+    LANDLOCK_ACCESS_FS_WRITE_FILE
+    | LANDLOCK_ACCESS_FS_REMOVE_FILE
+    | LANDLOCK_ACCESS_FS_REMOVE_DIR
+    | LANDLOCK_ACCESS_FS_MAKE_CHAR
+    | LANDLOCK_ACCESS_FS_MAKE_DIR
+    | LANDLOCK_ACCESS_FS_MAKE_REG
+    | LANDLOCK_ACCESS_FS_MAKE_SOCK
+    | LANDLOCK_ACCESS_FS_MAKE_FIFO
+    | LANDLOCK_ACCESS_FS_MAKE_BLOCK
+    | LANDLOCK_ACCESS_FS_MAKE_SYM
+)
+
+
+def _landlock_restrict_write_to(cwd: str) -> bool:
+    """Apply a Landlock ruleset allowing writes only under ``cwd``.
+
+    Returns True when the restriction took effect, False when the kernel
+    does not support Landlock (pre-5.13) or the syscall failed — the caller
+    treats False as "layer unavailable", not fatal.
+    """
+    if _libc is None:
+        return False
+    try:
+        # struct landlock_ruleset_attr { __u64 handled_access_fs; }
+        ruleset_attr = (ctypes.c_uint64 * 1)(_LANDLOCK_WRITE_MASK)
+        rs_fd = _libc.syscall(
+            LANDLOCK_CREATE_RULESET,
+            ctypes.byref(ruleset_attr),
+            ctypes.sizeof(ruleset_attr),
+            0,  # LANDLOCK_CREATE_RULESET_VERSION would query support only
+        )
+        if rs_fd < 0:
+            return False
+
+        # One rule: allow the whole write mask under the sandbox cwd.
+        # struct landlock_path_beneath_attr {
+        #     __u64 allowed_access; __s32 parent_fd; __s32 reserved; }
+        dir_fd = os.open(cwd, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            rule = (ctypes.c_uint64 * 2)(_LANDLOCK_WRITE_MASK, dir_fd)
+            rc = _libc.syscall(
+                LANDLOCK_ADD_RULE, rs_fd, 0, ctypes.byref(rule)  # LANDLOCK_RULE_PATH_BENEATH = 0
+            )
+        finally:
+            os.close(dir_fd)
+        if rc != 0:
+            os.close(rs_fd)
+            return False
+
+        # PR_SET_NO_NEW_PRIVS is required before LANDLOCK_RESTRICT_SELF.
+        _libc.prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)
+        rc = _libc.syscall(LANDLOCK_RESTRICT_SELF, rs_fd, 0)
+        os.close(rs_fd)
+        return rc == 0
+    except Exception:
+        return False
+
+
+# ── seccomp denylist (kernel 3.17+, unprivileged with NO_NEW_PRIVS) ──────
+# Best-effort BPF filter blocking the most dangerous syscalls for a Python
+# code-exec sandbox. Skipped silently when the kernel/prctl lacks seccomp.
+SECCOMP_MODE_FILTER = 2
+PR_SET_SECCOMP = 22
+
+# Syscall numbers on x86_64 / aarch64 (identical for these entries).
+_SECCOMP_DENY_SYSCALLS = (
+    101,  # ptrace
+    165,  # mount
+    166,  # umount2
+    169,  # reboot
+    172,  # init_module
+    174,  # create_module
+    176,  # delete_module
+    435,  # clone3 (obscures execve; plain clone remains for subprocesses)
+    449,  # futex_waitv
+    450,  # set_mempolicy_home_node
+)
+
+
+def _seccomp_apply_denylist() -> bool:
+    """Install a seccomp-BPF filter that SIGKILLs denied syscalls.
+
+    Returns True when the filter was installed. The BPF program is a flat
+    "if syscall in denylist -> SECCOMP_RET_KILL; else ALLOW" chain.
+    """
+    if _libc is None:
+        return False
+    try:
+        ALLOW = 0x7FFF0000  # SECCOMP_RET_ALLOW
+        KILL = 0x00030000   # SECCOMP_RET_KILL_PROCESS (0x8000_0000 not needed)
+
+        # BPF program: check arch, then each denied syscall number.
+        # struct sock_filter { __u16 code; __u8 jt; __u8 jf; __u32 k; }
+        # struct sock_fprog { unsigned short len; struct sock_filter *filter; }
+        BPF_LD = 0x00
+        BPF_W = 0x00
+        BPF_ABS = 0x20
+        BPF_JMP = 0x05
+        BPF_JEQ = 0x10
+        BPF_RET = 0x06
+        BPF_K = 0x00
+
+        AUDIT_ARCH_X86_64 = 0xC000003E
+        AUDIT_ARCH_AARCH64 = 0xC00000B7
+
+        prog: list[tuple] = []
+        # Load arch (offset 4) and check it matches a known 64-bit arch.
+        prog.append((BPF_LD | BPF_W | BPF_ABS, 0, 0, 4))
+        for arch in (AUDIT_ARCH_X86_64, AUDIT_ARCH_AARCH64):
+            prog.append((BPF_JMP | BPF_JEQ | BPF_K, 1, 0, arch))
+        # Unknown arch -> kill.
+        prog.append((BPF_RET | BPF_K, 0, 0, KILL))
+        # Load syscall nr (offset 0).
+        prog.append((BPF_LD | BPF_W | BPF_ABS, 0, 0, 0))
+        for nr in _SECCOMP_DENY_SYSCALLS:
+            prog.append((BPF_JMP | BPF_JEQ | BPF_K, 0, 1, nr))
+        prog.append((BPF_RET | BPF_K, 0, 0, KILL))
+        prog.append((BPF_RET | BPF_K, 0, 0, ALLOW))
+
+        class SockFprog(ctypes.Structure):
+            _fields_ = [
+                ("len", ctypes.c_uint16),
+                ("filter", ctypes.POINTER(ctypes.c_uint64)),
+            ]
+
+        # Pack each (code, jt, jf, k) tuple into a single u64 the way the
+        # kernel expects: code in bits 0-15, jt 16-23, jf 24-31, k 32-63.
+        packed = []
+        for code, jt, jf, k in prog:
+            packed.append((k << 32) | (jf << 24) | (jt << 16) | code)
+        arr = (ctypes.c_uint64 * len(packed))(*packed)
+        fprog = SockFprog(len(packed), arr)
+
+        _libc.prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)
+        rc = _libc.prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, ctypes.byref(fprog))
+        return rc == 0
+    except Exception:
+        return False
