@@ -1,0 +1,145 @@
+---
+import { CATEGORY_HUES, fmtInt, fmtTps, modelColor, pct, summary } from "../lib/data";
+
+const cats = summary.categories;
+
+// Calculate top model per category
+const topPerCat: Record<string, { model: (typeof summary.models)[0]; score: number } | null> = {};
+cats.forEach((c) => {
+  let best: { model: (typeof summary.models)[0]; score: number } | null = null;
+  summary.models.forEach((m) => {
+    const s = m.categories[c.key];
+    if (s != null && (!best || s > best.score)) {
+      best = { model: m, score: s };
+    }
+  });
+  topPerCat[c.key] = best;
+});
+---
+
+<section id="category-arenas" class="border-t border-edge bg-panel-2/10">
+  <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="font-mono text-[11px] tracking-[0.28em] text-accent-2">DOMAIN SPECIALISTS</p>
+        <h2 class="mt-2 font-display text-2xl font-semibold tracking-tight sm:text-3xl">Category Arenas</h2>
+        <p class="mt-1 text-sm text-muted">
+          Compare models strictly against peers within specialized task domains.
+        </p>
+      </div>
+      <!-- Category Tab Buttons -->
+      <div class="flex flex-wrap gap-1.5 rounded-lg border border-edge bg-panel p-1" id="cat-tabs" role="tablist">
+        {
+          cats.map((c, idx) => (
+            <button
+              type="button"
+              role="tab"
+              data-cat-tab={c.key}
+              aria-selected={idx === 0 ? "true" : "false"}
+              class={`flex items-center gap-2 rounded-md px-3.5 py-1.5 font-mono text-xs font-medium transition-all ${
+                idx === 0
+                  ? "bg-accent text-[#0e131f] font-semibold shadow-xs"
+                  : "text-muted hover:text-fg hover:bg-panel-2"
+              }`}
+            >
+              <span>{c.icon}</span>
+              <span>{c.label}</span>
+            </button>
+          ))
+        }
+      </div>
+    </div>
+
+    <!-- Category Panels -->
+    {
+      cats.map((c, idx) => {
+        const top = topPerCat[c.key];
+        const constituentBenches = summary.benchmarks.filter((b) => c.benchmarks.includes(b.key));
+        return (
+          <div
+            id={`cat-panel-${c.key}`}
+            class={`mt-8 transition-all duration-300 ${idx === 0 ? "block" : "hidden"}`}
+            role="tabpanel"
+          >
+            <div class="grid gap-6 lg:grid-cols-3">
+              <!-- Left: Category Overview Card & Champion -->
+              <div class="flex flex-col justify-between rounded-xl border border-edge bg-panel p-6 shadow-xs">
+                <div>
+                  <div class="flex items-center justify-between">
+                    <span class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold font-mono" style={`background: color-mix(in srgb, ${CATEGORY_HUES[c.key] || 'var(--accent)'} 15%, transparent); color: ${CATEGORY_HUES[c.key] || 'var(--accent)'}`}>
+                      {c.icon} {c.label} Domain
+                    </span>
+                    <span class="font-mono text-xs text-muted">{constituentBenches.length} benchmarks</span>
+                  </div>
+
+                  <h3 class="mt-4 font-display text-lg font-semibold tracking-tight">
+                    Best {c.label} AI Leader
+                  </h3>
+                  <p class="mt-1 text-xs text-muted leading-relaxed">
+                    Evaluated exclusively across {constituentBenches.map((b) => b.display).join(", ")}.
+                  </p>
+
+                  {top ? (
+                    <div class="mt-6 rounded-lg border border-edge bg-panel-2/50 p-4">
+                      <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-mono uppercase tracking-wider text-accent-2 font-medium">Domain Champion</span>
+                        <span class="text-xl">👑</span>
+                      </div>
+                      <div class="mt-2 text-base font-semibold font-display text-fg">{top.model.name}</div>
+                      <div class="mt-1 flex items-center gap-2 text-xs text-muted font-mono">
+                        <span>{top.model.provider}</span>
+                        {top.model.avg_tps && <span>· {fmtTps(top.model.avg_tps)} tok/s</span>}
+                      </div>
+                      <div class="mt-4 flex items-baseline gap-2">
+                        <span class="text-2xl font-bold font-mono text-accent">{(top.score * 100).toFixed(1)}%</span>
+                        <span class="text-xs text-muted font-mono">aggregate category pass rate</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div class="mt-6 rounded-lg border border-edge bg-panel-2/30 p-4 text-center text-xs text-muted font-mono">
+                      No models evaluated in this category yet.
+                    </div>
+                  )}
+                </div>
+
+                <!-- Benchmarks in this category -->
+                <div class="mt-6 border-t border-edge pt-4">
+                  <div class="text-[11px] font-mono text-muted uppercase tracking-wider mb-2">Constituent Benchmarks</div>
+                  <div class="space-y-2">
+                    {constituentBenches.map((b) => (
+                      <div class="flex items-center justify-between text-xs">
+                        <span class="font-medium text-fg">{b.display}</span>
+                        <span class="font-mono text-muted">{b.sampled} questions</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: Comparison Chart across models in this domain -->
+              <div class="lg:col-span-2 rounded-xl border border-edge bg-panel p-6 shadow-xs">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <h3 class="font-display text-[15px] font-semibold tracking-tight">
+                      {c.label} Domain Ranking
+                    </h3>
+                    <p class="mt-0.5 text-xs text-muted">
+                      Aggregated pass rate across {c.label.toLowerCase()} benchmarks (hover bar for sub-test breakdown)
+                    </p>
+                  </div>
+                  <span class="font-mono text-xs text-muted">higher is better</span>
+                </div>
+                <div
+                  class="lb-chart mt-4 h-80 sm:h-96"
+                  data-chart={`cat:${c.key}`}
+                  role="img"
+                  aria-label={`${c.label} domain ranking chart`}
+                ></div>
+              </div>
+            </div>
+          </div>
+        );
+      })
+    }
+  </div>
+</section>

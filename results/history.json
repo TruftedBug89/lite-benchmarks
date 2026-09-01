@@ -1,73 +1,15 @@
 [
   {
-    "timestamp": "2026-08-23T13:32:37.043330+00:00",
+    "timestamp": "2026-08-31T23:41:33.027246+00:00",
     "models": {
-      "Ox Preview F (192.168.50.57)": {
-        "overall_score": 0.5623,
-        "completed_benchmarks": 10,
-        "total_benchmarks": 12,
-        "is_complete": false,
+      "Model 0": {
+        "overall_score": null,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 1,
+        "is_complete": true,
         "benchmarks": {
-          "bigcodebench_hard": 0.08,
-          "humanevalplus": 1.0,
-          "mbppplus": 0.86,
-          "gpqa": 0.92,
-          "scibench": 0.54,
-          "aime": 0.8,
-          "math_500": 0.92,
-          "mmlu_pro": 0.9,
-          "ifeval": 0.0,
-          "supergpqa": 0.25
-        },
-        "flash_attention": false
-      }
-    }
-  },
-  {
-    "timestamp": "2026-08-23T17:18:56.309181+00:00",
-    "models": {
-      "Ox Preview F (192.168.50.57)": {
-        "overall_score": 0.5623,
-        "completed_benchmarks": 10,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "bigcodebench_hard": 0.08,
-          "humanevalplus": 1.0,
-          "mbppplus": 0.86,
-          "gpqa": 0.92,
-          "scibench": 0.54,
-          "aime": 0.8,
-          "math_500": 0.92,
-          "mmlu_pro": 0.9,
-          "ifeval": 0.0,
-          "supergpqa": 0.25
-        },
-        "flash_attention": false
-      }
-    }
-  },
-  {
-    "timestamp": "2026-08-23T17:34:01.823399+00:00",
-    "models": {
-      "Ox Preview F (192.168.50.57)": {
-        "overall_score": 0.5623,
-        "completed_benchmarks": 10,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "bigcodebench_hard": 0.08,
-          "humanevalplus": 1.0,
-          "mbppplus": 0.86,
-          "gpqa": 0.92,
-          "scibench": 0.54,
-          "aime": 0.8,
-          "math_500": 0.92,
-          "mmlu_pro": 0.9,
-          "ifeval": 0.0,
-          "supergpqa": 0.25
-        },
-        "flash_attention": false
+          "b0": 1.0
+        }
       }
     }
   },

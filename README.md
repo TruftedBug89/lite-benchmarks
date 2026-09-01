@@ -15,6 +15,10 @@
 
 *Small, repeatable samples of established benchmarks with **100% programmatic scoring**. No LLM-as-judge. Deterministic sampling. Sandboxed code execution.*
 
+<br/>
+
+👉 **[Explore the Live Interactive Leaderboard & Graphs on Netlify ↗](https://lite-benchmarks.netlify.app/)**
+
 </div>
 
 > [!WARNING]

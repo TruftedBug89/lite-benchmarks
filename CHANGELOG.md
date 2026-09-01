@@ -1,5 +1,47 @@
 # Changelog
 
+## [Unreleased] — 2026-08-25
+
+Security & reliability fixes from the follow-up audit sweep.
+
+### Security
+- **MATH-500 sympy RCE closed** (`lite_bench/benchmarks.py`): `_symbolic_equivalent`
+  feeds model output to `sympy.parse_expr`, which `eval()`s its input. The previous
+  `global_dict = {"__builtins__": {}}` mitigation was nullified by
+  `.update(sympy.__dict__)`, which smuggled the full builtins back in (module dicts
+  carry their own `__builtins__` entry), and dunder chains like
+  `(1).__class__.__mro__[1].__subclasses__()` evaluated fine. Both operands must now
+  match a strict math alphabet (no underscores, quotes or brackets — i.e. no escape
+  syntax) *before* parsing, and the eval namespace is restricted to sympy's public
+  names with builtins explicitly emptied. Regression test spies on `parse_expr` input.
+
+### Scoring integrity
+- **TauBench malformed arguments no longer score** (`lite_bench/benchmarks.py`): an
+  `arguments` string that fails JSON parsing used to degrade to `{}`, awarding 1.0
+  against zero-argument gold tools. Malformed arguments now fail the prediction.
+
+### Engine
+- **Force Stop no longer orphans in-flight questions** (`lite_bench/engine.py`):
+  `Future.cancel()` only stops QUEUED work, so on stop, already-running questions
+  kept executing in background threads after `run_engine` returned — burning API
+  credit and discarding the results. Both executors now reap running work with a
+  short bounded grace (`_STOP_REAP_GRACE_SECONDS = 5`): questions finishing inside
+  the grace keep their results (the spend is already paid), anything still running
+  after it is left to finish on its own, and stop stays fast (the existing <1s
+  force-stop contract is preserved).
+
+### Hygiene
+- Fixed ruff F811: `tests/test_config.py` defined
+  `test_thinking_effort_and_extra_params_are_loaded` twice; the duplicate shadowed
+  the original so one copy never ran. Removed.
+- Fixed ruff UP035: `lite_bench/providers.py` imports `Callable` from
+  `collections.abc` instead of the deprecated `typing` alias.
+
+New tests: sympy sandbox-escape regression (positive controls + parse_expr spy),
+TauBench malformed-argument cases, stop grace-period result retention and
+no-orphaned-threads. 336 tests pass.
+
+
 ## [Unreleased] — 2026-08-22
 
 ### Continue / resume runs (new)

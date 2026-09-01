@@ -442,10 +442,13 @@ def _normalize_model_for_litellm(model_id: str, api_base: str | None = None) -> 
     m = (model_id or "").strip()
     if not m:
         return m
+    if m.startswith("openai/"):
+        return m
+    # When a custom api_base is supplied, route via OpenAI-compatible completion
+    if api_base:
+        return f"openai/{m}"
     if any(m.startswith(p) for p in KNOWN_LITELLM_PROVIDERS):
         return m
-    # When api_base is given or model is custom (e.g. orcarouter/free, free, etc.),
-    # prefix with openai/ so LiteLLM invokes OpenAI-compatible chat completion.
     return f"openai/{m}"
 
 

@@ -429,9 +429,21 @@ def install() -> None:
                 _check_send_address(args, "sendto")
                 return super().sendto(data, *args)
 
-            def sendmsg(self, data, *args):
+        # sendmsg exists only on some platforms (notably NOT on Windows).
+        # Defining the guard unconditionally would make
+        # hasattr(socket.socket, "sendmsg") true everywhere, which tricks
+        # stdlib asyncio into treating sendmsg as available and calling
+        # os.sysconf("SC_IOV_MAX") at import time. os.sysconf does not exist
+        # on Windows and the resulting AttributeError is NOT caught by
+        # asyncio's "except OSError", so "import asyncio" — and everything
+        # that pulls it in (joblib, sklearn, ...) — dies inside the sandbox.
+        # Attach the guard only where the real socket supports sendmsg.
+        if hasattr(orig_socket_cls, "sendmsg"):
+            def _guarded_sendmsg(self, data, *args):
                 _check_send_address(args, "sendmsg")
-                return super().sendmsg(data, *args)
+                return orig_socket_cls.sendmsg(self, data, *args)
+
+            GuardedSocket.sendmsg = _guarded_sendmsg
 
         def guarded_create_connection(address, *a, **k):
             if not _is_loopback_host(_host_of(address)):
@@ -584,10 +596,45 @@ def install() -> None:
     try:
         import subprocess
 
-        for name in ("Popen", "run", "call", "check_call", "check_output"):
+        class _BlockedPopen:
+            # A class, not a function: asyncio.windows_utils subclasses
+            # subprocess.Popen at import time on Windows, and a plain
+            # function raiser makes that subclass statement fail with
+            # TypeError ("function() argument 'code' must be code, not
+            # str"), breaking "import asyncio" and everything that pulls
+            # it in (joblib, sklearn, ...). Subclassing this stand-in is
+            # harmless; INSTANTIATING it - the actual process creation -
+            # still raises. The real Popen is not retained anywhere.
+            def __init__(self, *a, **k):
+                raise _SandboxViolation(
+                    "sandbox: subprocess.Popen (process creation) is blocked"
+                )
+
+        if hasattr(subprocess, "Popen"):
+            subprocess.Popen = _BlockedPopen
+        for name in ("run", "call", "check_call", "check_output"):
             if hasattr(subprocess, name):
                 setattr(subprocess, name, _raiser(f"subprocess.{name} (process creation)"))
     except Exception:
+        pass
+
+    # ---- Win32 process-creation chokepoint ------------------------------
+    # On Windows every spawn path - real subprocess.Popen, multiprocessing
+    # spawn, loky worker pools - funnels into _winapi.CreateProcess.
+    # Neutering subprocess.Popen alone is NOT enough: loky and
+    # multiprocessing create workers through _winapi directly, so the
+    # chokepoint itself must raise. The original is not retained.
+    try:
+        import _winapi  # type: ignore  # Windows-only builtin
+
+        def _blocked_create_process(*a, **k):
+            raise _SandboxViolation(
+                "sandbox: _winapi.CreateProcess (process creation) is blocked"
+            )
+
+        if hasattr(_winapi, "CreateProcess"):
+            _winapi.CreateProcess = _blocked_create_process
+    except ImportError:
         pass
 
     # ---- sandbox/harness import blocker -----------------------------------

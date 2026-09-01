@@ -1,6 +1,8 @@
 ---
 import "../styles/global.css";
 import BenchmarkCatalog from "../components/BenchmarkCatalog.astro";
+import BenchmarkDeepDive from "../components/BenchmarkDeepDive.astro";
+import CategoryArena from "../components/CategoryArena.astro";
 import ChartPanel from "../components/ChartPanel.astro";
 import Footer from "../components/Footer.astro";
 import LeaderboardTable from "../components/LeaderboardTable.astro";
@@ -52,17 +54,31 @@ const description = `Lite Benchmarks — a reproducible LLM leaderboard. ${summa
       <Opening />
       <LeaderboardTable />
 
+      <!-- Domain Specialists / Category Arenas (Best Coding AI, Best Math AI, etc.) -->
+      <CategoryArena />
+
+      <!-- Individual Benchmark Explorer & Results -->
+      <BenchmarkDeepDive />
+
+      <!-- Deep Analysis & Artificial Analysis Style Charts -->
       <section id="analysis" class="border-t border-edge">
         <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
           <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p class="font-mono text-[11px] tracking-[0.28em] text-accent-2">UNDER THE HOOD</p>
-              <h2 class="mt-2 font-display text-2xl font-semibold tracking-tight sm:text-3xl">Analysis</h2>
+              <h2 class="mt-2 font-display text-2xl font-semibold tracking-tight sm:text-3xl">Deep Analysis</h2>
             </div>
             <p class="font-mono text-xs text-muted">hover any chart for exact values</p>
           </div>
 
           <div class="mt-8 grid gap-4 lg:grid-cols-2">
+            <ChartPanel
+              id="speed"
+              title="Quality vs. Output Speed"
+              desc="Artificial Analysis style comparison: Overall Quality (%) against output throughput (tokens/second). Top-right is optimal."
+              class="lg:col-span-2"
+              height="h-80 sm:h-96"
+            />
             <ChartPanel
               id="cost"
               title="Quality vs. Cost"

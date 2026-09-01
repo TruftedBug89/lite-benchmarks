@@ -34,6 +34,21 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 SERVER = "http://192.168.50.57:8787/v1"
 
+
+def _configure_stdio() -> None:
+    """Force UTF-8 stdout/stderr so emoji/arrow log output never crashes on a
+    non-UTF-8 console (Windows cp1252) or when output is redirected. Mirrors
+    web_app.py; without this the engine's '→' progress lines raise
+    UnicodeEncodeError mid-run."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
+_configure_stdio()
+
 # Load .env from the repo root if present (does NOT override real env vars),
 # same as web_app.py — this is where LITE_BENCH_ALLOW_UNSAFE lives.
 try:
@@ -119,6 +134,7 @@ def _build_model(raw: dict):
         quantization=raw.get("quantization") or raw.get("quant") or None,
         kv_quant=raw.get("kv_quant") or None,
         flash_attention=bool(flash) if flash is not None else None,
+        extra_params=raw.get("extra_params") or {},
     )
 
 
@@ -896,9 +912,10 @@ def main() -> None:
         # For a continue/plan we resolve the model set from local state so the
         # plan works even if the rig is momentarily offline.
         mapping = None
+        _raw_ids: list[str] = []
         if args.continue_run:
             try:
-                mapping, _ = fetch_deduped()
+                mapping, _raw_ids = fetch_deduped()
             except SystemExit:
                 local = _local_rig_ids()
                 if local:
@@ -908,19 +925,24 @@ def main() -> None:
                         file=sys.stderr,
                     )
                     mapping = {mid: [mid] for mid in local}
+                    _raw_ids = list(local)
                 else:
                     raise
         else:
-            mapping, _ = fetch_deduped()
+            mapping, _raw_ids = fetch_deduped()
 
         if args.bench.strip().lower() == "all":
             wanted = sorted(mapping.keys())
         else:
             wanted = [s.strip() for s in args.bench.split(",") if s.strip()]
-        missing = [w for w in wanted if w not in mapping]
+        # Accept canonical dedup keys AND raw server ids (canon() strips the
+        # "-free" suffix, so routes like "qwen/qwen3.8-max-free" would
+        # otherwise fail validation even though the gateway serves them).
+        known = set(mapping.keys()) | set(_raw_ids or [])
+        missing = [w for w in wanted if w not in known]
         if missing:
             print(
-                f"[error] not on server: {missing} ; available: {sorted(mapping.keys())}",
+                f"[error] not on server: {missing} ; available: {sorted(known)}",
                 file=sys.stderr,
             )
             sys.exit(2)

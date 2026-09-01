@@ -320,7 +320,117 @@ initThemeToggle();
 initReveals();
 initLeaderboard();
 initNavigation();
+
+function initCategoryArenas() {
+  const tabs = $$("[data-cat-tab]");
+  if (tabs.length === 0) return;
+
+  tabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const catKey = tab.dataset.catTab;
+      if (!catKey) return;
+
+      tabs.forEach((t) => {
+        t.setAttribute("aria-selected", "false");
+        t.className = "flex items-center gap-2 rounded-md px-3.5 py-1.5 font-mono text-xs font-medium transition-all text-muted hover:text-fg hover:bg-panel-2";
+      });
+
+      tab.setAttribute("aria-selected", "true");
+      tab.className = "flex items-center gap-2 rounded-md px-3.5 py-1.5 font-mono text-xs font-semibold transition-all bg-accent text-[#0e131f] shadow-xs";
+
+      // Toggle panels
+      $$("[id^='cat-panel-']").forEach((p) => {
+        if (p.id === `cat-panel-${catKey}`) {
+          p.classList.remove("hidden");
+          p.classList.add("block");
+          const chart = p.querySelector<HTMLElement>("[data-chart]");
+          if (chart) {
+            import("./charts").then(({ build }) => build(chart));
+          }
+        } else {
+          p.classList.remove("block");
+          p.classList.add("hidden");
+        }
+      });
+    });
+  });
+}
+
+function initBenchmarkDeepDive() {
+  const select = $("#bench-select") as HTMLSelectElement | null;
+  const pills = $$("[data-bench-pill]");
+  const chartEl = $("#active-bench-chart");
+  if (!chartEl) return;
+
+  // Import benchmark metadata
+  import("./data").then(({ summary, CATEGORY_HUES }) => {
+    const benchMap = new Map(summary.benchmarks.map((b) => [b.key, b]));
+
+    function switchBenchmark(benchKey: string) {
+      const b = benchMap.get(benchKey);
+      if (!b) return;
+
+      // Update Select
+      if (select && select.value !== benchKey) {
+        select.value = benchKey;
+      }
+
+      // Update Pills styling
+      pills.forEach((p) => {
+        if (p.dataset.benchPill === benchKey) {
+          p.className = "rounded-md px-3 py-1 font-mono text-xs font-semibold bg-accent text-[#0e131f] shadow-xs";
+        } else {
+          p.className = "rounded-md px-3 py-1 font-mono text-xs border border-edge bg-panel text-muted hover:text-fg hover:border-edge-strong";
+        }
+      });
+
+      // Update Meta card
+      const badge = $("#bench-cat-badge");
+      const sample = $("#bench-sample-badge");
+      const title = $("#bench-title");
+      const desc = $("#bench-desc");
+      const full = $("#bench-full");
+      const verif = $("#bench-verif");
+      const paper = $("#bench-paper");
+      const heading = $("#bench-chart-heading");
+
+      if (badge) {
+        badge.textContent = b.category.toUpperCase();
+        const hue = CATEGORY_HUES[b.category] || "var(--accent)";
+        badge.style.background = `color-mix(in srgb, ${hue} 15%, transparent)`;
+        badge.style.color = hue;
+      }
+      if (sample) sample.textContent = `${b.sampled} samples (seed ${summary.seed})`;
+      if (title) title.textContent = b.display;
+      if (desc) desc.textContent = b.description;
+      if (full) full.textContent = `${b.full_dataset} items`;
+      if (verif) verif.textContent = b.verification;
+      if (paper) paper.textContent = b.paper || "N/A";
+      if (heading) heading.textContent = `${b.display} · Accuracy Breakdown`;
+
+      // Update chart
+      import("./charts").then(({ updateChart }) => {
+        updateChart(chartEl, `bench:${benchKey}`);
+      });
+    }
+
+    select?.addEventListener("change", (e) => {
+      const val = (e.target as HTMLSelectElement).value;
+      switchBenchmark(val);
+    });
+
+    pills.forEach((p) => {
+      p.addEventListener("click", () => {
+        const val = p.dataset.benchPill;
+        if (val) switchBenchmark(val);
+      });
+    });
+  });
+}
+
 initChartExpansion();
+initCategoryArenas();
+initBenchmarkDeepDive();
 
 if (document.querySelector("[data-chart]")) {
   import("./charts").then(({ initCharts }) => initCharts());

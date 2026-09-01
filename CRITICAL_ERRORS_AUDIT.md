@@ -5,6 +5,23 @@
 > **Scope**: 100% of codebase (`lite_bench/`, `windows_sandbox.py`, `web_app.py`, `refresh_site.py`, `site/`, `tests/`, `config.yaml`)  
 > **Focus**: Security vulnerabilities, sandbox escapes, concurrency race conditions, handle/thread leaks, scoring corruption, and unhandled crashes.
 
+> **Resolution status (2026-08-25):** All findings are addressed in the current tree.
+> Fixed on 2026-08-25 with regression tests: **1.1** (sympy RCE — strict math alphabet
+> before `parse_expr` + builtins-free eval namespace), **2.1** (stop-path thread leak —
+> bounded reap grace in `engine.py`), and the residual **3.1** edge (malformed
+> `arguments` JSON no longer degrades to `{}`). Verified already fixed: 1.2
+> (module-level `ssl.SSLContext` hook), 1.3 (`ChildJob` close/`__del__`), 1.4
+> (slash normalization before the UNC/device prefix check), 1.5 (timeout exception no
+> longer masked), 2.3 (jitter added after the 429 floor), 2.4 (circuit breaker matches
+> any exception type), 3.1 main case (non-dict args → 0.0), 3.2 (sci-notation regex),
+> 3.3 (explicit `str` guards before `Sequence` checks), 4.1 (content-based cache
+> key), 4.2 (API-key scrubbing in error strings), 4.3 (`yaml.YAMLError` handled, no
+> falsy-collapse), 5.1 (cross-process mkdir lock with stale-steal), 5.2
+> (`_sanitize_json` strips NaN/Inf before dump), 6.1 (`escapeHtml` in all HTML
+> tooltip formatters), 6.2 (medals only on descending overall sort), 6.3
+> (null-safe `fmtInt`), 7.2 (skipTest on empty results/), 7.3 (pytest tmp dirs
+> instead of the host home).
+
 ---
 
 ## Table of Contents

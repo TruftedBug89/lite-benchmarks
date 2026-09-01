@@ -1,0 +1,119 @@
+---
+import { CATEGORY_HUES, hfUrl, summary } from "../lib/data";
+
+const benches = summary.benchmarks;
+---
+
+<section id="benchmark-results" class="border-t border-edge">
+  <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="font-mono text-[11px] tracking-[0.28em] text-accent-2">INDIVIDUAL BENCHMARK DRILL-DOWN</p>
+        <h2 class="mt-2 font-display text-2xl font-semibold tracking-tight sm:text-3xl">Benchmark Results & Curves</h2>
+        <p class="mt-1 text-sm text-muted">
+          Inspect granular accuracy, question counts, and Wilson confidence intervals for any specific benchmark.
+        </p>
+      </div>
+
+      <!-- Benchmark Picker -->
+      <div class="flex items-center gap-2">
+        <label for="bench-select" class="font-mono text-xs text-muted">Select Benchmark:</label>
+        <select
+          id="bench-select"
+          class="rounded-lg border border-edge bg-panel px-3 py-1.5 font-mono text-xs font-medium text-fg shadow-xs outline-none focus:border-accent"
+        >
+          {
+            benches.map((b) => (
+              <option value={b.key}>{b.display} ({b.category})</option>
+            ))
+          }
+        </select>
+      </div>
+    </div>
+
+    <!-- Benchmark Quick Tabs / Pills -->
+    <div class="mt-6 flex flex-wrap gap-1.5 overflow-x-auto pb-2" id="bench-pills">
+      {
+        benches.map((b, idx) => (
+          <button
+            type="button"
+            data-bench-pill={b.key}
+            class={`rounded-md px-3 py-1 font-mono text-xs transition-all ${
+              idx === 0
+                ? "bg-accent text-[#0e131f] font-semibold shadow-xs"
+                : "border border-edge bg-panel text-muted hover:text-fg hover:border-edge-strong"
+            }`}
+          >
+            {b.display}
+          </button>
+        ))
+      }
+    </div>
+
+    <!-- Active Benchmark Card + Chart Panel -->
+    <div class="mt-6 grid gap-6 lg:grid-cols-3">
+      <!-- Benchmark Meta Card -->
+      <div id="bench-meta-card" class="flex flex-col justify-between rounded-xl border border-edge bg-panel p-6 shadow-xs">
+        <div>
+          <div class="flex items-center justify-between">
+            <span id="bench-cat-badge" class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold font-mono" style={`background: color-mix(in srgb, ${CATEGORY_HUES[benches[0].category] || 'var(--accent)'} 15%, transparent); color: ${CATEGORY_HUES[benches[0].category] || 'var(--accent)'}`}>
+              {benches[0].category.toUpperCase()}
+            </span>
+            <span id="bench-sample-badge" class="font-mono text-xs text-muted">{benches[0].sampled} samples (seed {summary.seed})</span>
+          </div>
+
+          <h3 id="bench-title" class="mt-4 font-display text-xl font-semibold tracking-tight text-fg">
+            {benches[0].display}
+          </h3>
+          <p id="bench-desc" class="mt-2 text-xs leading-relaxed text-muted">
+            {benches[0].description}
+          </p>
+
+          <div class="mt-6 space-y-3 rounded-lg border border-edge bg-panel-2/30 p-4 font-mono text-xs">
+            <div>
+              <span class="text-muted">Full Dataset Size:</span>
+              <span id="bench-full" class="ml-1 text-fg font-medium">{benches[0].full_dataset} items</span>
+            </div>
+            <div>
+              <span class="text-muted">Verification:</span>
+              <span id="bench-verif" class="ml-1 text-fg font-medium">{benches[0].verification}</span>
+            </div>
+            {benches[0].paper && (
+              <div>
+                <span class="text-muted">Paper / Source:</span>
+                <span id="bench-paper" class="ml-1 text-accent">{benches[0].paper}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div class="mt-6 flex items-center justify-between border-t border-edge pt-4 text-xs font-mono">
+          <span class="text-muted">Error bounds:</span>
+          <span class="text-accent-2 font-medium">95% Wilson Score Interval</span>
+        </div>
+      </div>
+
+      <!-- Benchmark Bar Chart -->
+      <div class="lg:col-span-2 rounded-xl border border-edge bg-panel p-6 shadow-xs">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 id="bench-chart-heading" class="font-display text-[15px] font-semibold tracking-tight">
+              {benches[0].display} · Accuracy Breakdown
+            </h3>
+            <p class="mt-0.5 text-xs text-muted">
+              Model score (%) and exact pass/total fraction (hover for Wilson confidence interval)
+            </p>
+          </div>
+          <span class="font-mono text-xs text-muted">n≈{benches[0].sampled}</span>
+        </div>
+        <div
+          id="active-bench-chart"
+          class="lb-chart mt-4 h-80 sm:h-96"
+          data-chart={`bench:${benches[0].key}`}
+          role="img"
+          aria-label={`${benches[0].display} score chart`}
+        ></div>
+      </div>
+    </div>
+  </div>
+</section>

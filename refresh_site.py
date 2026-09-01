@@ -43,9 +43,40 @@ _PROVIDER_LABELS = {
 }
 
 
-def provider_for(model_id: str) -> str:
+def provider_for(model_id: str, model_name: str = "") -> str:
+    combined = f"{model_id} {model_name}".lower()
+    if "deepseek" in combined:
+        return "DeepSeek"
+    if "qwen" in combined:
+        return "Qwen"
+    if "gemini" in combined or "google" in combined or "gemma" in combined:
+        return "Google"
+    if "minimax" in combined:
+        return "MiniMax"
+    if "hy3" in combined or "hunyuan" in combined:
+        return "Hunyuan"
+    if "mimo" in combined:
+        return "Mimo"
+    if "laguna" in combined:
+        return "Laguna"
+    if "openai" in combined or "gpt-" in combined or "o1" in combined or "o3" in combined:
+        return "OpenAI"
+    if "anthropic" in combined or "claude" in combined:
+        return "Anthropic"
+    if "mistral" in combined:
+        return "Mistral"
+    if "nvidia" in combined:
+        return "NVIDIA"
+    if "moonshot" in combined or "kimi" in combined:
+        return "Moonshot"
+    if "meta" in combined or "llama" in combined:
+        return "Meta"
+    if "lm_studio" in combined or "lmstudio" in combined:
+        return "LM Studio"
+    if "ollama" in combined:
+        return "Ollama"
     prefix = model_id.split("/", 1)[0].strip().lower() if "/" in model_id else ""
-    return _PROVIDER_LABELS.get(prefix, prefix.title() or "Unknown")
+    return _PROVIDER_LABELS.get(prefix, prefix.title() or "Community")
 
 
 def build_summary(config: Config, results: dict, run_timestamp: str | None = None) -> dict:
@@ -125,7 +156,7 @@ def build_summary(config: Config, results: dict, run_timestamp: str | None = Non
             {
                 "name": mname,
                 "model_id": mdata.get("model_id", ""),
-                "provider": provider_for(str(mdata.get("model_id", ""))),
+                "provider": provider_for(str(mdata.get("model_id", "")), mname),
                 "thinking_effort": mdata.get("thinking_effort"),
                 "overall": round(overall, 4) if overall is not None else None,
                 "categories": {

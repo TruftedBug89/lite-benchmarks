@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-08-21T15:36:58.630954+00:00",
-  "run_timestamp": "2026-08-21T15:36:53.618006+00:00",
+  "generated_at": "2026-09-01T01:43:55.177715+00:00",
+  "run_timestamp": "2026-09-01T01:35:37.221775+00:00",
   "seed": 42,
   "temperature": 0.0,
   "max_tokens": 16384,
@@ -189,45 +189,209 @@
   ],
   "models": [
     {
-      "name": "G9v3 3B i1 (Local LM Studio)",
-      "model_id": "lm_studio/g9v3-3b-i1",
-      "provider": "LM Studio",
+      "name": "Gemini 3.7 Flash (192.168.50.57)",
+      "model_id": "gemini/gemini-3.7-flash",
+      "provider": "Google",
       "thinking_effort": null,
-      "overall": 1.0,
+      "overall": 0.739,
       "categories": {
-        "coding": 1.0,
-        "science": null,
-        "math": null,
-        "knowledge": null,
-        "instruction": null
+        "coding": 0.485,
+        "science": 0.84,
+        "math": 0.97,
+        "knowledge": 0.82,
+        "instruction": 0.58
       },
       "benchmarks": {
         "bigcodebench_hard": {
+          "score": 0.06,
+          "correct": 3.0,
+          "total": 50,
+          "wilson": 7.1
+        },
+        "humanevalplus": {
           "score": 1.0,
-          "correct": 8.0,
-          "total": 8,
-          "wilson": 16.2
+          "correct": 50.0,
+          "total": 50,
+          "wilson": 3.6
+        },
+        "mbppplus": {
+          "score": 0.88,
+          "correct": 44.0,
+          "total": 50,
+          "wilson": 9.1
+        },
+        "gpqa": {
+          "score": 1.0,
+          "correct": 50.0,
+          "total": 50,
+          "wilson": 3.6
+        },
+        "scibench": {
+          "score": 0.68,
+          "correct": 34.0,
+          "total": 50,
+          "wilson": 12.5
+        },
+        "aime": {
+          "score": 0.98,
+          "correct": 49.0,
+          "total": 50,
+          "wilson": 5.1
+        },
+        "math_500": {
+          "score": 0.96,
+          "correct": 48.0,
+          "total": 50,
+          "wilson": 6.2
+        },
+        "mmlu_pro": {
+          "score": 0.9,
+          "correct": 45.0,
+          "total": 50,
+          "wilson": 8.5
+        },
+        "ifeval": {
+          "score": 0.92,
+          "correct": 46.0,
+          "total": 50,
+          "wilson": 7.8
+        },
+        "scicode": {
+          "score": 0.0,
+          "correct": 0.0,
+          "total": 50,
+          "wilson": 3.6
+        },
+        "supergpqa": {
+          "score": 0.74,
+          "correct": 37.0,
+          "total": 50,
+          "wilson": 11.8
+        },
+        "tau_bench": {
+          "score": 0.24,
+          "correct": 12.0,
+          "total": 50,
+          "wilson": 11.6
         }
       },
-      "completed_benchmarks": 1,
+      "completed_benchmarks": 12,
       "tokens": {
-        "input": 1781,
-        "output": 1730,
-        "thinking": 25555,
-        "total": 29066
+        "input": 314999,
+        "output": 204193,
+        "thinking": 0,
+        "total": 519192
       },
       "cost_usd": null,
-      "avg_tps": 61.5,
-      "avg_time_ms": 55270
+      "avg_tps": 22.7,
+      "avg_time_ms": 14529
     },
     {
-      "name": "LFM 2.5 - 2.6b",
-      "model_id": "lm_studio/lfm2.5-2.6b",
-      "provider": "LM Studio",
-      "thinking_effort": "max",
-      "overall": 0.56,
+      "name": "Gemini 3.5 Flash Lite (192.168.50.57)",
+      "model_id": "gemini/gemini-3.5-flash-lite",
+      "provider": "Google",
+      "thinking_effort": null,
+      "overall": 0.676,
       "categories": {
-        "coding": 0.56,
+        "coding": 0.46,
+        "science": 0.77,
+        "math": 0.88,
+        "knowledge": 0.74,
+        "instruction": 0.53
+      },
+      "benchmarks": {
+        "bigcodebench_hard": {
+          "score": 0.04,
+          "correct": 2.0,
+          "total": 50,
+          "wilson": 6.2
+        },
+        "humanevalplus": {
+          "score": 1.0,
+          "correct": 50.0,
+          "total": 50,
+          "wilson": 3.6
+        },
+        "mbppplus": {
+          "score": 0.8,
+          "correct": 40.0,
+          "total": 50,
+          "wilson": 10.9
+        },
+        "gpqa": {
+          "score": 0.88,
+          "correct": 44.0,
+          "total": 50,
+          "wilson": 9.1
+        },
+        "scibench": {
+          "score": 0.66,
+          "correct": 33.0,
+          "total": 50,
+          "wilson": 12.7
+        },
+        "aime": {
+          "score": 0.8,
+          "correct": 40.0,
+          "total": 50,
+          "wilson": 10.9
+        },
+        "math_500": {
+          "score": 0.96,
+          "correct": 48.0,
+          "total": 50,
+          "wilson": 6.2
+        },
+        "mmlu_pro": {
+          "score": 0.9,
+          "correct": 45.0,
+          "total": 50,
+          "wilson": 8.5
+        },
+        "ifeval": {
+          "score": 0.92,
+          "correct": 46.0,
+          "total": 50,
+          "wilson": 7.8
+        },
+        "scicode": {
+          "score": 0.0,
+          "correct": 0.0,
+          "total": 50,
+          "wilson": 3.6
+        },
+        "supergpqa": {
+          "score": 0.58,
+          "correct": 29.0,
+          "total": 50,
+          "wilson": 13.2
+        },
+        "tau_bench": {
+          "score": 0.14,
+          "correct": 7.0,
+          "total": 50,
+          "wilson": 9.6
+        }
+      },
+      "completed_benchmarks": 12,
+      "tokens": {
+        "input": 314999,
+        "output": 202689,
+        "thinking": 0,
+        "total": 517688
+      },
+      "cost_usd": null,
+      "avg_tps": 78.4,
+      "avg_time_ms": 6238
+    },
+    {
+      "name": "Mimo v2.5 (192.168.50.57)",
+      "model_id": "mimo-v2.5",
+      "provider": "Mimo",
+      "thinking_effort": "max",
+      "overall": 0.62,
+      "categories": {
+        "coding": 0.62,
         "science": null,
         "math": null,
         "knowledge": null,
@@ -241,27 +405,317 @@
           "wilson": 9.1
         },
         "humanevalplus": {
-          "score": 1.0,
-          "correct": 40.0,
-          "total": 40,
-          "wilson": 4.4
+          "score": 0.98,
+          "correct": 49.0,
+          "total": 50,
+          "wilson": 5.1
+        },
+        "mbppplus": {
+          "score": 0.76,
+          "correct": 38.0,
+          "total": 50,
+          "wilson": 11.6
         }
       },
-      "completed_benchmarks": 2,
+      "completed_benchmarks": 3,
       "tokens": {
-        "input": 16932,
-        "output": 18638,
-        "thinking": 157889,
-        "total": 193459
+        "input": 57723,
+        "output": 234435,
+        "thinking": 0,
+        "total": 292158
       },
       "cost_usd": null,
-      "avg_tps": 90.8,
-      "avg_time_ms": 21460
+      "avg_tps": 61.4,
+      "avg_time_ms": 23840
     },
     {
-      "name": "G9v3-3b",
-      "model_id": "lm_studio/g9v3-3b-heretic-abliterated",
-      "provider": "LM Studio",
+      "name": "DeepSeek v4 Flash (192.168.50.57)",
+      "model_id": "bai/deepseek-v4-flash",
+      "provider": "DeepSeek",
+      "thinking_effort": "max",
+      "overall": 0.568,
+      "categories": {
+        "coding": 0.42,
+        "science": 0.52,
+        "math": 0.77,
+        "knowledge": 0.68,
+        "instruction": 0.45
+      },
+      "benchmarks": {
+        "bigcodebench_hard": {
+          "score": 0.02,
+          "correct": 1.0,
+          "total": 50,
+          "wilson": 5.1
+        },
+        "humanevalplus": {
+          "score": 0.86,
+          "correct": 43.0,
+          "total": 50,
+          "wilson": 9.6
+        },
+        "mbppplus": {
+          "score": 0.8,
+          "correct": 40.0,
+          "total": 50,
+          "wilson": 10.9
+        },
+        "gpqa": {
+          "score": 0.68,
+          "correct": 34.0,
+          "total": 50,
+          "wilson": 12.5
+        },
+        "scibench": {
+          "score": 0.36,
+          "correct": 18.0,
+          "total": 50,
+          "wilson": 12.9
+        },
+        "aime": {
+          "score": 0.78,
+          "correct": 39.0,
+          "total": 50,
+          "wilson": 11.2
+        },
+        "math_500": {
+          "score": 0.76,
+          "correct": 38.0,
+          "total": 50,
+          "wilson": 11.6
+        },
+        "mmlu_pro": {
+          "score": 0.78,
+          "correct": 39.0,
+          "total": 50,
+          "wilson": 11.2
+        },
+        "ifeval": {
+          "score": 0.78,
+          "correct": 39.0,
+          "total": 50,
+          "wilson": 11.2
+        },
+        "scicode": {
+          "score": 0.0,
+          "correct": 0.0,
+          "total": 50,
+          "wilson": 3.6
+        },
+        "supergpqa": {
+          "score": 0.58,
+          "correct": 29.0,
+          "total": 50,
+          "wilson": 13.2
+        },
+        "tau_bench": {
+          "score": 0.12,
+          "correct": 6.0,
+          "total": 50,
+          "wilson": 9.1
+        }
+      },
+      "completed_benchmarks": 12,
+      "tokens": {
+        "input": 243326,
+        "output": 116314,
+        "thinking": 1500068,
+        "total": 1859708
+      },
+      "cost_usd": null,
+      "avg_tps": 89.1,
+      "avg_time_ms": 43681
+    },
+    {
+      "name": "DeepSeek v4 Flash Vision Exp (192.168.50.57)",
+      "model_id": "bai/deepseek-v4-flash-vision-exp",
+      "provider": "DeepSeek",
+      "thinking_effort": "max",
+      "overall": 0.548,
+      "categories": {
+        "coding": 0.37,
+        "science": 0.7,
+        "math": 0.61,
+        "knowledge": 0.63,
+        "instruction": 0.43
+      },
+      "benchmarks": {
+        "bigcodebench_hard": {
+          "score": 0.04,
+          "correct": 2.0,
+          "total": 50,
+          "wilson": 6.2
+        },
+        "humanevalplus": {
+          "score": 0.68,
+          "correct": 34.0,
+          "total": 50,
+          "wilson": 12.5
+        },
+        "mbppplus": {
+          "score": 0.76,
+          "correct": 38.0,
+          "total": 50,
+          "wilson": 11.6
+        },
+        "gpqa": {
+          "score": 0.92,
+          "correct": 46.0,
+          "total": 50,
+          "wilson": 7.8
+        },
+        "scibench": {
+          "score": 0.48,
+          "correct": 24.0,
+          "total": 50,
+          "wilson": 13.3
+        },
+        "aime": {
+          "score": 0.48,
+          "correct": 24.0,
+          "total": 50,
+          "wilson": 13.3
+        },
+        "math_500": {
+          "score": 0.74,
+          "correct": 37.0,
+          "total": 50,
+          "wilson": 11.8
+        },
+        "mmlu_pro": {
+          "score": 0.64,
+          "correct": 32.0,
+          "total": 50,
+          "wilson": 12.9
+        },
+        "ifeval": {
+          "score": 0.76,
+          "correct": 38.0,
+          "total": 50,
+          "wilson": 11.6
+        },
+        "scicode": {
+          "score": 0.0,
+          "correct": 0.0,
+          "total": 50,
+          "wilson": 3.6
+        },
+        "supergpqa": {
+          "score": 0.62,
+          "correct": 31.0,
+          "total": 50,
+          "wilson": 13.0
+        },
+        "tau_bench": {
+          "score": 0.1,
+          "correct": 5.0,
+          "total": 50,
+          "wilson": 8.5
+        }
+      },
+      "completed_benchmarks": 12,
+      "tokens": {
+        "input": 241244,
+        "output": 69356,
+        "thinking": 1663159,
+        "total": 1973759
+      },
+      "cost_usd": null,
+      "avg_tps": 85.0,
+      "avg_time_ms": 61574
+    },
+    {
+      "name": "Qwen 3.8 Flash (192.168.50.57)",
+      "model_id": "bai/qwen3.8-flash",
+      "provider": "Qwen",
+      "thinking_effort": "max",
+      "overall": 0.54,
+      "categories": {
+        "coding": 0.54,
+        "science": null,
+        "math": null,
+        "knowledge": null,
+        "instruction": null
+      },
+      "benchmarks": {
+        "bigcodebench_hard": {
+          "score": 0.02,
+          "correct": 1.0,
+          "total": 50,
+          "wilson": 5.1
+        },
+        "humanevalplus": {
+          "score": 0.9,
+          "correct": 45.0,
+          "total": 50,
+          "wilson": 8.5
+        },
+        "mbppplus": {
+          "score": 0.7,
+          "correct": 35.0,
+          "total": 50,
+          "wilson": 12.3
+        }
+      },
+      "completed_benchmarks": 3,
+      "tokens": {
+        "input": 27159,
+        "output": 23345,
+        "thinking": 763188,
+        "total": 813692
+      },
+      "cost_usd": null,
+      "avg_tps": 102.7,
+      "avg_time_ms": 52897
+    },
+    {
+      "name": "HY3 (192.168.50.57)",
+      "model_id": "hy3",
+      "provider": "Hunyuan",
+      "thinking_effort": "max",
+      "overall": 0.5133,
+      "categories": {
+        "coding": 0.5133,
+        "science": null,
+        "math": null,
+        "knowledge": null,
+        "instruction": null
+      },
+      "benchmarks": {
+        "bigcodebench_hard": {
+          "score": 0.02,
+          "correct": 1.0,
+          "total": 50,
+          "wilson": 5.1
+        },
+        "humanevalplus": {
+          "score": 0.72,
+          "correct": 36.0,
+          "total": 50,
+          "wilson": 12.1
+        },
+        "mbppplus": {
+          "score": 0.8,
+          "correct": 40.0,
+          "total": 50,
+          "wilson": 10.9
+        }
+      },
+      "completed_benchmarks": 3,
+      "tokens": {
+        "input": 19554,
+        "output": 18435,
+        "thinking": 353146,
+        "total": 391135
+      },
+      "cost_usd": null,
+      "avg_tps": 117.8,
+      "avg_time_ms": 23572
+    },
+    {
+      "name": "Laguna S 2.1 (192.168.50.57)",
+      "model_id": "laguna-s-2.1",
+      "provider": "Laguna",
       "thinking_effort": "max",
       "overall": null,
       "categories": {
@@ -271,14 +725,57 @@
         "knowledge": null,
         "instruction": null
       },
-      "benchmarks": {
-        "bigcodebench_hard": {
-          "score": null,
-          "correct": 0,
-          "total": 0,
-          "wilson": 0.0
-        }
+      "benchmarks": {},
+      "completed_benchmarks": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "total": 0
       },
+      "cost_usd": null,
+      "avg_tps": null,
+      "avg_time_ms": null
+    },
+    {
+      "name": "MiniMax M3 (192.168.50.57)",
+      "model_id": "nvidia/minimaxai/minimax-m3",
+      "provider": "MiniMax",
+      "thinking_effort": "max",
+      "overall": null,
+      "categories": {
+        "coding": null,
+        "science": null,
+        "math": null,
+        "knowledge": null,
+        "instruction": null
+      },
+      "benchmarks": {},
+      "completed_benchmarks": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "total": 0
+      },
+      "cost_usd": null,
+      "avg_tps": null,
+      "avg_time_ms": null
+    },
+    {
+      "name": "Qwen 3.8 Max Free (192.168.50.57)",
+      "model_id": "qwen/qwen3.8-max-free",
+      "provider": "Qwen",
+      "thinking_effort": "max",
+      "overall": null,
+      "categories": {
+        "coding": null,
+        "science": null,
+        "math": null,
+        "knowledge": null,
+        "instruction": null
+      },
+      "benchmarks": {},
       "completed_benchmarks": 0,
       "tokens": {
         "input": 0,

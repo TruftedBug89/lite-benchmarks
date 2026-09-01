@@ -320,3 +320,67 @@ def test_force_stop_cancels_long_running_fast(tmp_path):
 
     assert elapsed < 1.0, f"stop took too long: {elapsed:.2f}s"
 
+
+def test_force_stop_keeps_results_finishing_in_grace_period(tmp_path):
+    """Questions already running when Stop fires that finish within the reap
+    grace period must have their results kept — the API spend is already
+    paid, and their worker threads must be reaped, not orphaned."""
+    settings = Settings(max_concurrency=2, max_concurrent_models=1, results_dir=str(tmp_path))
+    config = _make_config(n_models=1, n_benches=1, settings=settings)
+    stop_event = threading.Event()
+    done_details: list[dict] = []
+    lock = threading.Lock()
+    started_count = 0
+
+    class CountingCallbacks(RecordingCallbacks):
+        def on_question_done(self, model_name, bench_name, detail):
+            with lock:
+                done_details.append(detail)
+
+    cb = CountingCallbacks()
+
+    def finishing_question(qi, q, bench, model, settings_, should_stop=None, *rest):
+        # Does not watch the stop flag: simulates an in-flight provider call
+        # that simply completes shortly after Stop is pressed.
+        nonlocal started_count
+        with lock:
+            started_count += 1
+            if started_count >= 2:
+                stop_event.set()
+        time.sleep(0.5)
+        return _detail(qi)
+
+    started = time.monotonic()
+    with (
+        patch("lite_bench.engine.create_benchmark", side_effect=lambda *a, **k: _fake_bench([{"i": i} for i in range(4)])),
+        patch("lite_bench.engine.process_question", side_effect=finishing_question),
+        patch("lite_bench.engine.aggregate", lambda *a, **k: None),
+        patch("lite_bench.engine.save_results", lambda *a, **k: None),
+    ):
+        run_engine(
+            config,
+            config.models,
+            config.benchmarks,
+            callbacks=cb,
+            should_stop=stop_event.is_set,
+        )
+    elapsed = time.monotonic() - started
+
+    # The two questions that were already running when stop fired finished
+    # inside the grace period and were kept, not silently dropped.
+    assert len(done_details) == 2, done_details
+    # The two queued questions were cancelled outright.
+    # And stop stayed fast: well under the 5s grace ceiling.
+    assert elapsed < 5, f"stop took too long: {elapsed:.2f}s"
+
+    # No orphaned worker threads outlive the stopped run.
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        if not any(t.is_alive() for t in threading.enumerate() if t is not threading.main_thread() and "ThreadPoolExecutor" in t.name):
+            break
+        time.sleep(0.05)
+    stragglers = [
+        t.name for t in threading.enumerate()
+        if t is not threading.main_thread() and "ThreadPoolExecutor" in t.name and t.is_alive()
+    ]
+    assert not stragglers, f"orphaned executor threads after stop: {stragglers}"
