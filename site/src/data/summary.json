@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-09-01T01:46:23.673863+00:00",
-  "run_timestamp": "2026-09-01T01:45:02.984495+00:00",
+  "generated_at": "2026-09-01T12:00:49.282566+00:00",
+  "run_timestamp": "2026-09-01T02:12:12.136802+00:00",
   "seed": 42,
   "temperature": 0.0,
   "max_tokens": 16384,
@@ -429,56 +429,6 @@
       "avg_time_ms": 23840
     },
     {
-      "name": "Qwen 3.8 Flash (192.168.50.57)",
-      "model_id": "bai/qwen3.8-flash",
-      "provider": "Qwen",
-      "thinking_effort": "max",
-      "overall": 0.59,
-      "categories": {
-        "coding": 0.54,
-        "science": 0.64,
-        "math": null,
-        "knowledge": null,
-        "instruction": null
-      },
-      "benchmarks": {
-        "bigcodebench_hard": {
-          "score": 0.02,
-          "correct": 1.0,
-          "total": 50,
-          "wilson": 5.1
-        },
-        "humanevalplus": {
-          "score": 0.9,
-          "correct": 45.0,
-          "total": 50,
-          "wilson": 8.5
-        },
-        "mbppplus": {
-          "score": 0.7,
-          "correct": 35.0,
-          "total": 50,
-          "wilson": 12.3
-        },
-        "gpqa": {
-          "score": 0.64,
-          "correct": 32.0,
-          "total": 50,
-          "wilson": 12.9
-        }
-      },
-      "completed_benchmarks": 4,
-      "tokens": {
-        "input": 38602,
-        "output": 23461,
-        "thinking": 980709,
-        "total": 1042772
-      },
-      "cost_usd": null,
-      "avg_tps": 103.9,
-      "avg_time_ms": 54781
-    },
-    {
       "name": "DeepSeek v4 Flash (192.168.50.57)",
       "model_id": "bai/deepseek-v4-flash",
       "provider": "DeepSeek",
@@ -575,6 +525,62 @@
       "cost_usd": null,
       "avg_tps": 89.1,
       "avg_time_ms": 43681
+    },
+    {
+      "name": "Qwen 3.8 Flash (192.168.50.57)",
+      "model_id": "bai/qwen3.8-flash",
+      "provider": "Qwen",
+      "thinking_effort": "max",
+      "overall": 0.56,
+      "categories": {
+        "coding": 0.54,
+        "science": 0.58,
+        "math": null,
+        "knowledge": null,
+        "instruction": null
+      },
+      "benchmarks": {
+        "bigcodebench_hard": {
+          "score": 0.02,
+          "correct": 1.0,
+          "total": 50,
+          "wilson": 5.1
+        },
+        "humanevalplus": {
+          "score": 0.9,
+          "correct": 45.0,
+          "total": 50,
+          "wilson": 8.5
+        },
+        "mbppplus": {
+          "score": 0.7,
+          "correct": 35.0,
+          "total": 50,
+          "wilson": 12.3
+        },
+        "gpqa": {
+          "score": 0.64,
+          "correct": 32.0,
+          "total": 50,
+          "wilson": 12.9
+        },
+        "scibench": {
+          "score": 0.52,
+          "correct": 26.0,
+          "total": 50,
+          "wilson": 13.3
+        }
+      },
+      "completed_benchmarks": 5,
+      "tokens": {
+        "input": 48824,
+        "output": 35256,
+        "thinking": 1188498,
+        "total": 1272578
+      },
+      "cost_usd": null,
+      "avg_tps": 104.6,
+      "avg_time_ms": 51855
     },
     {
       "name": "DeepSeek v4 Flash Vision Exp (192.168.50.57)",

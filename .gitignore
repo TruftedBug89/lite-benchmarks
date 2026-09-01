@@ -18,7 +18,10 @@ Thumbs.db
 results/*.lock
 results/*.tmp
 results/*.corrupt
-results/archive/
+results/archive*/
+results/checkpoints/
+orchestration/
+working_models_57.json
 logs/
 
 # Generated charts & sandbox scratch — regenerated on demand, never tracked.

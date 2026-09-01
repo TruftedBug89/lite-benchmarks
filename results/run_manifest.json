@@ -148,12 +148,12 @@
         "updated_at": "2026-09-01T01:10:09.500087+00:00"
       },
       "aime": {
-        "status": "running",
-        "done": 0,
+        "status": "complete",
+        "done": 50,
         "total": 50,
         "question_hash": "d28044ef3ff2",
         "conditions_hash": "75eb127dfa16",
-        "updated_at": "2026-09-01T01:00:04.305812+00:00"
+        "updated_at": "2026-09-01T02:07:44.013306+00:00"
       },
       "humanevalplus": {
         "status": "complete",
@@ -170,16 +170,24 @@
         "question_hash": "8380ab010c58",
         "conditions_hash": "34c7d54bd232",
         "updated_at": "2026-09-01T01:35:37.509473+00:00"
+      },
+      "math_500": {
+        "status": "running",
+        "done": 0,
+        "total": 50,
+        "question_hash": "0371578efe95",
+        "conditions_hash": "6cbb9e010b20",
+        "updated_at": "2026-09-01T02:07:44.030555+00:00"
       }
     },
     "Qwen 3.8 Flash (192.168.50.57)": {
       "aime": {
-        "status": "complete",
-        "done": 50,
+        "status": "running",
+        "done": 0,
         "total": 50,
         "question_hash": "d28044ef3ff2",
-        "conditions_hash": "1c65ccec896b",
-        "updated_at": "2026-09-01T00:10:41.266179+00:00"
+        "conditions_hash": "a0ecae03a820",
+        "updated_at": "2026-09-01T02:12:12.549090+00:00"
       },
       "math_500": {
         "status": "complete",
@@ -246,12 +254,12 @@
         "updated_at": "2026-09-01T01:04:41.469227+00:00"
       },
       "scibench": {
-        "status": "running",
-        "done": 0,
+        "status": "complete",
+        "done": 50,
         "total": 50,
         "question_hash": "e220735cbc6f",
         "conditions_hash": "39ebf5d53aae",
-        "updated_at": "2026-09-01T01:45:03.399500+00:00"
+        "updated_at": "2026-09-01T02:12:12.530059+00:00"
       }
     }
   }

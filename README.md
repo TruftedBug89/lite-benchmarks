@@ -10,15 +10,10 @@
 [![Python](https://img.shields.io/badge/Python-%E2%89%A53.10-blue?style=flat-square&logo=python&logoColor=white)](https://www.python.org)
 ![Benchmarks](https://img.shields.io/badge/Benchmarks-12-green?style=flat-square)
 ![Categories](https://img.shields.io/badge/Categories-5-purple?style=flat-square)
-![Models](https://img.shields.io/badge/Models_tested-5-orange?style=flat-square)
+![Models](https://img.shields.io/badge/Models_tested-10-orange?style=flat-square)
 ![Version](https://img.shields.io/badge/version-0.2.0-red?style=flat-square)
 
 *Small, repeatable samples of established benchmarks with **100% programmatic scoring**. No LLM-as-judge. Deterministic sampling. Sandboxed code execution.*
-
-<br/>
-
-👉 **[Explore the Live Interactive Leaderboard & Graphs on Netlify ↗](https://lite-benchmarks.netlify.app/)**
-
 </div>
 
 > [!WARNING]
@@ -101,7 +96,6 @@ Then select models, pick benchmarks, hit **Run Benchmarks**, and **Generate Repo
 - [Architecture](#-architecture)
 - [Methodology](#-methodology)
 - [How to Run](#-how-to-run)
-- [Continue / Resume Runs](#-continue--resume-runs)
 - [Adding Models](#-adding-models)
 - [Project Structure](#-project-structure)
 
@@ -128,11 +122,16 @@ Then select models, pick benchmarks, hit **Run Benchmarks**, and **Generate Repo
 
 | Rank | Model | Overall | 💻 Coding | 🔬 Science | 📐 Math | 📚 Knowledge | 📋 Instruction |
 |:----:|-------|:-------:|:-------:|:-------:|:-------:|:-------:|:-------:|
-| 🥇 | **Deepseek v4 Pro Max** 🧠 | **50.1%** | 31.5% | 53.0% | 60.0% | 59.0% | 47.0% |
-| 🥈 | **Deepseek v4 Flash Max** 🧠 | **47.8%** | 30.0% | 52.0% | 55.0% | 53.0% | 49.0% |
-| 🥉 | **Deepseek v4 Flash** 🧠 | **46.1%** | 28.5% | 46.0% | 55.0% | 55.0% | 46.0% |
-| 4 | **Gemma 4 31B** 🧠 | **20.7%** | 0.0% | 42.0% | 20.0% | N/A | N/A |
-| 5 | **Gemma 4 26B a4b** 🧠 | N/A | N/A | N/A | N/A | N/A | N/A |
+| 🥇 | **Gemini 3.7 Flash (192.168.50.57)** | **73.9%** | 48.5% | 84.0% | 97.0% | 82.0% | 58.0% |
+| 🥈 | **Gemini 3.5 Flash Lite (192.168.50.57)** | **67.6%** | 46.0% | 77.0% | 88.0% | 74.0% | 53.0% |
+| 🥉 | **Mimo v2.5 (192.168.50.57)** 🧠 | **62.0%** | 62.0% | N/A | N/A | N/A | N/A |
+| 4 | **DeepSeek v4 Flash (192.168.50.57)** 🧠 | **56.8%** | 42.0% | 52.0% | 77.0% | 68.0% | 45.0% |
+| 5 | **Qwen 3.8 Flash (192.168.50.57)** 🧠 | **56.0%** | 54.0% | 58.0% | N/A | N/A | N/A |
+| 6 | **DeepSeek v4 Flash Vision Exp (192.168.50.57)** 🧠 | **54.8%** | 37.0% | 70.0% | 61.0% | 63.0% | 43.0% |
+| 7 | **HY3 (192.168.50.57)** 🧠 | **51.3%** | 51.3% | N/A | N/A | N/A | N/A |
+| 8 | **Laguna S 2.1 (192.168.50.57)** 🧠 | N/A | N/A | N/A | N/A | N/A | N/A |
+| 9 | **MiniMax M3 (192.168.50.57)** 🧠 | N/A | N/A | N/A | N/A | N/A | N/A |
+| 10 | **Qwen 3.8 Max Free (192.168.50.57)** 🧠 | N/A | N/A | N/A | N/A | N/A | N/A |
 
 *🧠 indicates reasoning models that utilize thinking tokens or have explicit thinking effort configured.*
 
@@ -140,11 +139,16 @@ Then select models, pick benchmarks, hit **Run Benchmarks**, and **Generate Repo
 
 | Model | BigCodeBench-Hard | HumanEval+ | MBPP+ | GPQA Diamond | SciBench | AIME 2024/2025 | MATH-500 | MMLU-Pro | IFEval | SciCode | SuperGPQA | Tau-Bench (Retail) |
 |-------|:-------:|:-------:|:-------:|:-------:|:-------:|:-------:|:-------:|:-------:|:-------:|:-------:|:-------:|:-------:|
-| Deepseek v4 Pro Max | 22% (11.0/50) ±11.2pp | 98% (49.0/50) ±5.1pp | 6% (3.0/50) ±7.1pp | 60% (30.0/50) ±13.1pp | 46% (23.0/50) ±13.3pp | 36% (18.0/50) ±12.9pp | 84% (42.0/50) ±10.1pp | 78% (39.0/50) ±11.2pp | 84% (42.0/50) ±10.1pp | 0% (0.0/50) ±3.6pp | 40% (20.0/50) ±13.1pp | 10% (5.0/50) ±8.5pp |
-| Deepseek v4 Flash Max | 22% (11.0/50) ±11.2pp | 88% (44.0/50) ±9.1pp | 10% (5.0/50) ±8.5pp | 56% (28.0/50) ±13.3pp | 48% (24.0/50) ±13.3pp | 28% (14.0/50) ±12.1pp | 82% (41.0/50) ±10.5pp | 78% (39.0/50) ±11.2pp | 86% (43.0/50) ±9.6pp | 0% (0.0/50) ±3.6pp | 28% (14.0/50) ±12.1pp | 12% (6.0/50) ±9.1pp |
-| Deepseek v4 Flash | 16% (8.0/50) ±10.1pp | 88% (44.0/50) ±9.1pp | 10% (5.0/50) ±8.5pp | 52% (26.0/50) ±13.3pp | 40% (20.0/50) ±13.1pp | 26% (13.0/50) ±11.8pp | 84% (42.0/50) ±10.1pp | 78% (39.0/50) ±11.2pp | 84% (42.0/50) ±10.1pp | 0% (0.0/50) ±3.6pp | 32% (16.0/50) ±12.5pp | 8% (4.0/50) ±7.8pp |
-| Gemma 4 31B | 0% (0.0/47) ±3.8pp | N/A | N/A | 62% (29.0/47) ±13.4pp | 22% (10.0/45) ±11.9pp | 20% (1.0/5) ±29.4pp | N/A | N/A | N/A | N/A | N/A | N/A |
-| Gemma 4 26B a4b | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Gemini 3.7 Flash (192.168.50.57) | 6% (3.0/50) ±7.1pp | 100% (50.0/50) ±3.6pp | 88% (44.0/50) ±9.1pp | 100% (50.0/50) ±3.6pp | 68% (34.0/50) ±12.5pp | 98% (49.0/50) ±5.1pp | 96% (48.0/50) ±6.2pp | 90% (45.0/50) ±8.5pp | 92% (46.0/50) ±7.8pp | 0% (0.0/50) ±3.6pp | 74% (37.0/50) ±11.8pp | 24% (12.0/50) ±11.6pp |
+| Gemini 3.5 Flash Lite (192.168.50.57) | 4% (2.0/50) ±6.2pp | 100% (50.0/50) ±3.6pp | 80% (40.0/50) ±10.9pp | 88% (44.0/50) ±9.1pp | 66% (33.0/50) ±12.7pp | 80% (40.0/50) ±10.9pp | 96% (48.0/50) ±6.2pp | 90% (45.0/50) ±8.5pp | 92% (46.0/50) ±7.8pp | 0% (0.0/50) ±3.6pp | 58% (29.0/50) ±13.2pp | 14% (7.0/50) ±9.6pp |
+| Mimo v2.5 (192.168.50.57) | 12% (6.0/50) ±9.1pp | 98% (49.0/50) ±5.1pp | 76% (38.0/50) ±11.6pp | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| DeepSeek v4 Flash (192.168.50.57) | 2% (1.0/50) ±5.1pp | 86% (43.0/50) ±9.6pp | 80% (40.0/50) ±10.9pp | 68% (34.0/50) ±12.5pp | 36% (18.0/50) ±12.9pp | 78% (39.0/50) ±11.2pp | 76% (38.0/50) ±11.6pp | 78% (39.0/50) ±11.2pp | 78% (39.0/50) ±11.2pp | 0% (0.0/50) ±3.6pp | 58% (29.0/50) ±13.2pp | 12% (6.0/50) ±9.1pp |
+| Qwen 3.8 Flash (192.168.50.57) | 2% (1.0/50) ±5.1pp | 90% (45.0/50) ±8.5pp | 70% (35.0/50) ±12.3pp | 64% (32.0/50) ±12.9pp | 52% (26.0/50) ±13.3pp | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| DeepSeek v4 Flash Vision Exp (192.168.50.57) | 4% (2.0/50) ±6.2pp | 68% (34.0/50) ±12.5pp | 76% (38.0/50) ±11.6pp | 92% (46.0/50) ±7.8pp | 48% (24.0/50) ±13.3pp | 48% (24.0/50) ±13.3pp | 74% (37.0/50) ±11.8pp | 64% (32.0/50) ±12.9pp | 76% (38.0/50) ±11.6pp | 0% (0.0/50) ±3.6pp | 62% (31.0/50) ±13.0pp | 10% (5.0/50) ±8.5pp |
+| HY3 (192.168.50.57) | 2% (1.0/50) ±5.1pp | 72% (36.0/50) ±12.1pp | 80% (40.0/50) ±10.9pp | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Laguna S 2.1 (192.168.50.57) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| MiniMax M3 (192.168.50.57) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Qwen 3.8 Max Free (192.168.50.57) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
 *±pp indicates 95% Wilson score confidence interval half-width.*
 
@@ -190,11 +194,16 @@ Then select models, pick benchmarks, hit **Run Benchmarks**, and **Generate Repo
 
 | Model | Input | Output | Thinking | Total | Out % | Think % | Avg TPS | Avg Time | Est. Cost |
 |-------|------:|-------:|---------:|------:|------:|--------:|--------:|---------:|----------:|
-| Deepseek v4 Pro Max | 273,638 | 85,211 | 970,381 | 1,329,230 | 6% | 73% | 49.9 | 38.3s | $1.0374 |
-| Deepseek v4 Flash Max | 273,638 | 71,636 | 1,012,225 | 1,357,499 | 5% | 75% | 93.0 | 21.1s | $0.3410 |
-| Deepseek v4 Flash | 273,638 | 79,896 | 995,022 | 1,348,556 | 6% | 74% | 92.9 | 21.1s | $0.3344 |
-| Gemma 4 31B | 30,457 | 25,685 | 0 | 511,427 | 5% | — | 7.4 | 98.9s | — |
-| Gemma 4 26B a4b | 0 | 0 | 0 | 0 | — | — | — | — | — |
+| Gemini 3.7 Flash (192.168.50.57) | 314,999 | 204,193 | 0 | 519,192 | 39% | — | 22.7 | 14.5s | — |
+| Gemini 3.5 Flash Lite (192.168.50.57) | 314,999 | 202,689 | 0 | 517,688 | 39% | — | 78.4 | 6.2s | — |
+| Mimo v2.5 (192.168.50.57) | 57,723 | 234,435 | 0 | 292,158 | 80% | — | 61.4 | 23.8s | — |
+| DeepSeek v4 Flash (192.168.50.57) | 243,326 | 116,314 | 1,500,068 | 1,859,708 | 6% | 81% | 89.1 | 43.7s | — |
+| Qwen 3.8 Flash (192.168.50.57) | 48,824 | 35,256 | 1,188,498 | 1,272,578 | 3% | 93% | 104.6 | 51.9s | — |
+| DeepSeek v4 Flash Vision Exp (192.168.50.57) | 241,244 | 69,356 | 1,663,159 | 1,973,759 | 4% | 84% | 85.0 | 61.6s | — |
+| HY3 (192.168.50.57) | 19,554 | 18,435 | 353,146 | 391,135 | 5% | 90% | 117.8 | 23.6s | — |
+| Laguna S 2.1 (192.168.50.57) | 0 | 0 | 0 | 0 | — | — | — | — | — |
+| MiniMax M3 (192.168.50.57) | 0 | 0 | 0 | 0 | — | — | — | — | — |
+| Qwen 3.8 Max Free (192.168.50.57) | 0 | 0 | 0 | 0 | — | — | — | — | — |
 
 *TPS = output tokens/second (cloud APIs only, skipped for local models). Est. Cost calculated via LiteLLM cost tables.*
 
@@ -229,10 +238,10 @@ flowchart LR
 <details>
 <summary><strong>✅ Scoring & Verification</strong></summary>
 
-- **All scoring is programmatic** — no LLM-as-judge is used anywhere
-- Code benchmarks require explicit opt-in (``allow_unsafe_code_execution``) and run in a layered sandbox: an AST scan of generated code rejects destructive / escape constructs, the child runs with a scrubbed environment (no API keys, temp working dir, no OS/network/process access), and on Windows it is additionally confined by a Job Object that blocks grandchild processes and UI access. The opt-in gate is enforced at the sandbox layer, so it fails closed even for direct callers.
+- **All scoring in these results is programmatic** — no LLM-as-judge was used
+- Code benchmarks require explicit opt-in (``allow_unsafe_code_execution``) and run in a layered sandbox: an AST scan of generated code rejects destructive / escape constructs, the child runs with a scrubbed environment (no API keys, temp working dir), a runtime confinement shim restricts file I/O to the sandbox dir and sockets to loopback, and on Windows it is additionally confined by a Job Object that blocks grandchild processes and UI access. The opt-in gate is enforced at the sandbox layer, so it fails closed even for direct callers. Tasks whose reference solution the sandbox cannot run are filtered before sampling, so every graded task is passable.
 - Multiple-choice benchmarks extract the answer letter and compare to ground truth
-- Math benchmarks extract boxed/numerical answers and evaluate via normalized string or numerical comparison
+- Math benchmarks extract boxed/numerical answers (scientific notation included) and evaluate via normalized string, deterministic symbolic (sympy) equivalence, or numerical comparison
 - IFEval uses its 25 strict programmatic verifiers (word count, format, keywords, etc.)
 - Tau-Bench verifies tool function name AND argument dictionary match
 
@@ -256,7 +265,7 @@ flowchart LR
 <summary><strong>⚙️ Inference Settings</strong></summary>
 
 - `temperature`: 0.0
-- `max_tokens`: 4096
+- `max_tokens`: 16384
 - `timeout`: 300s per request
 - `retries`: transient errors retry with exponential backoff until a good response arrives (no cap); permanent errors (context length, content filter) are never retried
 
@@ -297,42 +306,6 @@ py web_app.py --no-browser
 2. Select models, benchmarks, and settings.
 3. Click **Run Benchmarks**.
 4. Click **Generate Reports** to update `README.md` and `charts/`.
-
-## ⏩ Continue / Resume Runs
-
-If a run is interrupted (crash, stop, provider outage, network drop) you don't
-lose the work already done — you can **continue** it under the *same
-conditions* instead of starting over.
-
-**How it stays correct.** Every benchmark result records two identity hashes:
-
-- `question_hash` — *which* questions were asked (dataset, split, `num_samples`, seed).
-- `conditions_hash` — *how* they were answered (model, provider endpoint, auth
-  source, thinking effort, token caps, temperature, quantization).
-
-A continue reuses prior work only when **both** match. Completed benchmarks are
-skipped; partial ones replay their per-question checkpoint journal and finish
-only the remaining questions. If the provider or settings changed since the
-prior run, that benchmark is re-run cleanly rather than silently mixing
-conditions.
-
-**From the CLI:**
-
-```bash
-# Preview what a continue would do (no tokens spent, works offline)
-py bench_192.py --bench all --continue --plan-only
-
-# Actually resume
-py bench_192.py --bench all --continue
-```
-
-**From the dashboard:** click **⏩ Continue** next to Launch Run. A modal shows
-the plan (skip / resume / re-run / new per model × benchmark) before anything
-runs; confirm to resume.
-
-Run conditions and progress are recorded in `results/run_manifest.json`
-(secret-free — it stores only the *name* of the env var holding a key, never a
-key value).
 
 ## ➕ Adding Models
 
@@ -378,7 +351,7 @@ models:
 
 <div align="center">
 
-*Auto-generated by [lite-benchmarks](.) on 2026-07-28 21:24 UTC · Licensed under [MIT](LICENSE) · Built with [litellm](https://github.com/BerriAI/litellm) + [HuggingFace Datasets](https://github.com/huggingface/datasets)*
+*Auto-generated by [lite-benchmarks](.) on 2026-09-01 12:01 UTC · Licensed under [MIT](LICENSE) · Built with [litellm](https://github.com/BerriAI/litellm) + [HuggingFace Datasets](https://github.com/huggingface/datasets)*
 
 **⭐ Star this repo if you find it useful!**
 

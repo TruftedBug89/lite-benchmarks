@@ -1,0 +1,31 @@
+# Lite Benchmarks - AI Agent Documentation
+
+Lite Benchmarks is a personal LLM Leaderboard & Benchmark Studio. It provides small, repeatable samples of established benchmarks with 100% programmatic scoring. No LLM-as-judge. Deterministic sampling. Sandboxed code execution.
+
+## Supported Models
+- Deepseek v4 Pro Max
+- Deepseek v4 Flash Max
+- Deepseek v4 Flash
+- Gemma 4 31B
+- Gemma 4 26B a4b
+
+## Dataset Schema & Benchmarks
+12 established benchmarks, ~50 questions each, grouped into 5 categories:
+- Coding: BigCodeBench-Hard, HumanEval+, MBPP+, SciCode
+- Science: GPQA Diamond, SciBench
+- Math: AIME 2024/2025, MATH-500
+- Knowledge: MMLU-Pro, SuperGPQA
+- Instruction: IFEval, Tau-Bench (Retail)
+
+## Scoring Metrics
+Every answer is verified by code — regex extraction, unit test execution, exact match. Zero LLM-as-judge bias.
+Scores include overall percentages, category breakdowns, and 95% Wilson score confidence intervals.
+
+## Execution CLI
+To run the benchmarks, launch the web dashboard:
+```bash
+py web_app.py
+```
+Or for the 192.168 rig, use `bench_192.py`.
+
+For more details, see llms-full.txt or README.md.

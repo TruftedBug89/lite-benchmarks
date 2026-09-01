@@ -1,0 +1,32 @@
+# Lite Benchmarks - Full AI Agent Documentation
+
+## Overview
+Lite Benchmarks is a personal LLM Leaderboard & Benchmark Studio featuring 100% programmatic scoring, deterministic sampling, and a 3-layer sandboxed execution environment.
+
+## 3-Layer Sandbox
+1. Layer 1 - Windows Job Object: Enforced by OS kernel. Blocks subprocess spawning, sets UI restrictions.
+2. Layer 2 - Restricted impersonation token: Disables privileges and sets SANDBOX_INERT.
+3. Layer 3 - Python runtime hooks: Deterministic monkey-patching of dangerous endpoints (File I/O, Network, Subprocesses).
+
+## Benchmarks & Datasets
+1. BigCodeBench-Hard (Coding)
+2. HumanEval+ (Coding)
+3. MBPP+ (Coding)
+4. GPQA Diamond (Science)
+5. SciBench (Science)
+6. AIME 2024/2025 (Math)
+7. MATH-500 (Math)
+8. MMLU-Pro (Knowledge)
+9. IFEval (Instruction)
+10. SciCode (Coding)
+11. SuperGPQA (Knowledge)
+12. Tau-Bench (Retail) (Instruction)
+
+## Execution & CLI
+- Local Web UI: `py web_app.py` -> http://127.0.0.1:8000
+- 192.168 Rig Execution: `py bench_192.py`
+The system deterministically samples 50 questions per dataset with seed 42.
+
+## Output and Results
+Results are stored in `results/*.json`. It includes token usage (Input, Output, Thinking), TPS, Latency, and Estimated Cost.
+Metrics use Wilson score confidence intervals for statistical rigor.
