@@ -355,9 +355,12 @@ class EvaluationPrecisionTests(unittest.TestCase):
         self.assertEqual(bench.evaluate({"answer": "+1.5e3"}, "\\boxed{1500}"), 1.0)
         self.assertEqual(bench.evaluate({"answer": "1,000"}, "\\boxed{1000}"), 1.0)
         self.assertEqual(bench.evaluate({"answer": "1e-05"}, "\\boxed{1e-5}"), 1.0)
+        # Genuine mathematical equivalence across formats is accepted.
+        self.assertEqual(bench.evaluate({"answer": "10^{-9}"}, "\\boxed{0.000000001}"), 1.0)
         # A gold that is only *partly* numeric is still never truncated to a digit.
         self.assertEqual(bench.evaluate({"answer": "\\text{5}"}, "\\boxed{5}"), 0.0)
-        self.assertEqual(bench.evaluate({"answer": "10^{-9}"}, "\\boxed{0.000000001}"), 0.0)
+        self.assertEqual(bench.evaluate({"answer": "10^{-9}"}, "\\boxed{9}"), 0.0)
+        self.assertEqual(bench.evaluate({"answer": "10^{-9}"}, "\\boxed{10}"), 0.0)
 
     def test_verify_json_format_malformed(self) -> None:
         self.assertFalse(verify_json_format("{malformed json"))

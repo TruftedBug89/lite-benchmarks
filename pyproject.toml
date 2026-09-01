@@ -40,6 +40,7 @@ pythonpath = ["."]
 target-version = "py310"
 line-length = 100
 exclude = [
+  ".agents",
   "orchestration",
   "site",
   "logs",

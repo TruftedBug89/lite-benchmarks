@@ -10,7 +10,7 @@ Layout
     :class:`BenchmarkBase` — the shared load / prompt / score lifecycle.
 ``text_utils``
     Pure extraction helpers: ``\\boxed{}``, numbers, option letters.
-``math_scoring``
+``math``
     Numeric + symbolic comparison and the math benchmarks (GSM8K, SciBench,
     AIME, MATH-500). Also owns the SymPy sandbox guards.
 ``code_bench``
@@ -20,7 +20,7 @@ Layout
 ``qa_bench``
     Instruction-following and tool-use benchmarks (IFEval, Tau-Bench).
 ``registry``
-    ``BENCHMARK_CLASSES`` and :func:`create_benchmark`.
+    ``BenchmarkRegistry``, ``REGISTRY``, ``BENCHMARK_CLASSES``, and :func:`create_benchmark`.
 
 Invariants
 ----------
@@ -30,7 +30,7 @@ Invariants
 * **Deterministic grading by default.** ``evaluate_detailed`` resolves to the
   programmatic verifier unless a class sets ``uses_judge = True``.
 * **Model output is untrusted.** It is parsed, never trusted; see
-  ``math_scoring`` for why the SymPy namespace is an allowlist.
+  ``math`` for why the SymPy namespace is an allowlist.
 
 Note on the ``_SYMPY_*`` cache globals: they are read through
 ``_sympy_parse_namespace()`` / ``_sympy_transformations()``. Rebinding the name
@@ -73,7 +73,7 @@ from .code_bench import (
     _execute_code_with_details,
     console,
 )
-from .math_scoring import (
+from .math import (
     _PLAIN_NUMBER_RE,
     _SYMPY_ALLOWED_NAMES,
     _SYMPY_BLOCKED_NAMES,
@@ -108,7 +108,17 @@ from .qa_bench import (
     _norm_arg_value,
     _tau_tool_call_verdict,
 )
-from .registry import BENCHMARK_CLASSES, create_benchmark
+from .registry import (
+    BENCHMARK_CLASSES,
+    REGISTRY,
+    BenchmarkRegistry,
+    BenchmarkSpec,
+    create_benchmark,
+    get_benchmark_class,
+    get_benchmark_spec,
+    list_benchmarks,
+    register_benchmark,
+)
 from .text_utils import (
     _NEGATION_HINTS,
     _PRONOUN_I,
@@ -126,7 +136,14 @@ from .text_utils import (
 __all__ = [
     # Registry / factory
     "BENCHMARK_CLASSES",
+    "REGISTRY",
+    "BenchmarkRegistry",
+    "BenchmarkSpec",
     "create_benchmark",
+    "get_benchmark_class",
+    "get_benchmark_spec",
+    "list_benchmarks",
+    "register_benchmark",
     # Base class
     "BenchmarkBase",
     # Benchmarks

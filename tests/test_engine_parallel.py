@@ -121,7 +121,10 @@ def test_stop_drains_in_flight_questions_before_returning(tmp_path):
     live = {"started": 0, "finished": 0}
     live_lock = threading.Lock()
 
+    first_start = threading.Event()
+
     def hung_question(qi, q, bench, model, settings_, should_stop=None, *rest):
+        first_start.set()
         # Deliberately ignores should_stop: a request wedged in a provider call.
         with live_lock:
             live["started"] += 1
@@ -138,8 +141,16 @@ def test_stop_drains_in_flight_questions_before_returning(tmp_path):
         patch("lite_bench.engine.aggregate", lambda *a, **k: None),
         patch("lite_bench.engine.save_results", lambda *a, **k: None),
     ):
-        timer = threading.Timer(0.15, stop_event.set)
-        timer.start()
+        # Arm the stop timer only once the pool is provably running: a fixed
+        # pre-armed timer races engine startup (imports, manifest I/O) on slow
+        # CI machines and fires before any question has a chance to start.
+        def _arm_timer():
+            assert first_start.wait(10), "pool never started"
+            timer = threading.Timer(0.15, stop_event.set)
+            timer.start()
+
+        arm_thread = threading.Thread(target=_arm_timer)
+        arm_thread.start()
         run_engine(
             config,
             config.models,
@@ -147,7 +158,7 @@ def test_stop_drains_in_flight_questions_before_returning(tmp_path):
             callbacks=cb,
             should_stop=stop_event.is_set,
         )
-        timer.cancel()
+        arm_thread.join(5)
 
     # run_engine has returned: no worker may still be running our code.
     with live_lock:

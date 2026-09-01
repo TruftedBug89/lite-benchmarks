@@ -15,14 +15,22 @@ from unittest.mock import patch
 
 from lite_bench.benchmarks import (
     BENCHMARK_CLASSES,
+    REGISTRY,
     AIMEBenchmark,
     BenchmarkBase,
+    BenchmarkRegistry,
+    BenchmarkSpec,
     MATH500Benchmark,
     SciBenchBenchmark,
     SciCodeBenchmark,
     SuperGPQABenchmark,
     TauBenchBenchmark,
     _extract_letter,
+    create_benchmark,
+    get_benchmark_class,
+    get_benchmark_spec,
+    list_benchmarks,
+    register_benchmark,
 )
 from lite_bench.config import BenchmarkConfig, Settings
 
@@ -238,74 +246,24 @@ class BenchmarkPackageSurfaceTests(unittest.TestCase):
     # Every name the old single-file module exposed at module level, minus the
     # stdlib imports (which are importable regardless).
     EXPECTED_SURFACE = [
-        "BENCHMARK_CLASSES",
-        "create_benchmark",
-        "BenchmarkBase",
-        "HumanEvalBenchmark",
-        "HumanEvalPlusBenchmark",
-        "MBPPBenchmark",
-        "MBPPPlusBenchmark",
-        "BigCodeBenchBenchmark",
-        "BigCodeBenchHardBenchmark",
-        "GPQABenchmark",
-        "ARCBenchmark",
-        "GSM8KBenchmark",
-        "MMLUProBenchmark",
-        "IFEvalBenchmark",
-        "SciBenchBenchmark",
-        "AIMEBenchmark",
-        "MATH500Benchmark",
-        "SuperGPQABenchmark",
-        "SciCodeBenchmark",
-        "TauBenchBenchmark",
-        "_clean_latex",
-        "_strip_code_blocks",
-        "_extract_sci_number",
-        "_extract_number",
-        "_extract_boxed",
-        "_candidate_letter_matches",
-        "_candidate_letters",
-        "_extract_letter",
-        "_negation_before",
-        "_PRONOUN_I",
-        "_NEGATION_HINTS",
-        "_canonical_solution_gradeable",
-        "_bigcodebench_gradeable",
-        "_execute_code",
-        "_execute_code_with_details",
-        "_normalize_latex",
-        "_latex_to_sympy",
-        "_symbolic_equivalent",
-        "_parse_numeric_literal",
-        "_numeric_answer_matches",
-        "_PLAIN_NUMBER_RE",
-        "_reject_unsafe_sympy_tokens",
-        "_sympy_parse_namespace",
-        "_sympy_transformations",
-        "_SYMPY_ALLOWED_NAMES",
-        "_SYMPY_BLOCKED_NAMES",
-        "_SYMPY_NAMESPACE",
-        "_SYMPY_TRANSFORMATIONS",
-        "_extract_tool_json",
-        "_norm_arg_value",
-        "_coerce_tool_arguments",
-        "_tau_tool_call_verdict",
-        "TAU_UNGRADEABLE",
-        "TAU_NO_TOOL_CALL",
-        "TAU_WRONG_TOOL",
-        "TAU_INVALID_ARGUMENTS",
-        "TAU_ARGUMENT_MISMATCH",
-        "TAU_TOOL_CALL_MATCH",
-        "TAU_TEXT_MATCH",
-        "TAU_TEXT_MISMATCH",
-        # Incidental module-level names other code could have imported.
-        "load_questions",
-        "BenchmarkConfig",
-        "Settings",
-        "verify_all",
-        "execute_sandboxed",
-        "scan_code",
-        "console",
+        "BENCHMARK_CLASSES", "REGISTRY", "BenchmarkRegistry", "BenchmarkSpec", "create_benchmark",
+        "get_benchmark_class", "get_benchmark_spec", "list_benchmarks", "register_benchmark",
+        "BenchmarkBase", "HumanEvalBenchmark", "HumanEvalPlusBenchmark", "MBPPBenchmark",
+        "MBPPPlusBenchmark", "BigCodeBenchBenchmark", "BigCodeBenchHardBenchmark", "GPQABenchmark",
+        "ARCBenchmark", "GSM8KBenchmark", "MMLUProBenchmark", "IFEvalBenchmark", "SciBenchBenchmark",
+        "AIMEBenchmark", "MATH500Benchmark", "SuperGPQABenchmark", "SciCodeBenchmark", "TauBenchBenchmark",
+        "_clean_latex", "_strip_code_blocks", "_extract_sci_number", "_extract_number", "_extract_boxed",
+        "_candidate_letter_matches", "_candidate_letters", "_extract_letter", "_negation_before",
+        "_PRONOUN_I", "_NEGATION_HINTS", "_canonical_solution_gradeable", "_bigcodebench_gradeable",
+        "_execute_code", "_execute_code_with_details", "_normalize_latex", "_latex_to_sympy",
+        "_symbolic_equivalent", "_parse_numeric_literal", "_numeric_answer_matches", "_PLAIN_NUMBER_RE",
+        "_reject_unsafe_sympy_tokens", "_sympy_parse_namespace", "_sympy_transformations",
+        "_SYMPY_ALLOWED_NAMES", "_SYMPY_BLOCKED_NAMES", "_SYMPY_NAMESPACE", "_SYMPY_TRANSFORMATIONS",
+        "_extract_tool_json", "_norm_arg_value", "_coerce_tool_arguments", "_tau_tool_call_verdict",
+        "TAU_UNGRADEABLE", "TAU_NO_TOOL_CALL", "TAU_WRONG_TOOL", "TAU_INVALID_ARGUMENTS",
+        "TAU_ARGUMENT_MISMATCH", "TAU_TOOL_CALL_MATCH", "TAU_TEXT_MATCH", "TAU_TEXT_MISMATCH",
+        "load_questions", "BenchmarkConfig", "Settings", "verify_all", "execute_sandboxed",
+        "scan_code", "console",
     ]
 
     def test_every_legacy_name_still_resolves_from_the_package(self) -> None:
@@ -364,6 +322,133 @@ class BenchmarkPackageSurfaceTests(unittest.TestCase):
     @staticmethod
     def _settings():
         return Settings(code_exec_timeout=5)
+
+
+class MockRegistryBench(BenchmarkBase):
+    name = "mock_reg_bench"
+    display_name = "Mock Registry Benchmark"
+
+    def format_prompt(self, question: dict) -> str:
+        return "mock prompt"
+
+    def evaluate(self, question: dict, response: str) -> float:
+        return 1.0
+
+
+class BenchmarkRegistryFeatureTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.settings = Settings(code_exec_timeout=5, allow_unsafe_code_execution=True)
+        self.config = BenchmarkConfig(name="test", enabled=True, dataset="test/dataset", num_samples=10)
+
+    def tearDown(self) -> None:
+        for name in ["mock_reg_bench", "mock_dec_bench", "mock_alias", "manual_bench", "plugin_bench"]:
+            REGISTRY.unregister(name)
+
+    def test_decorator_and_spec_registration(self) -> None:
+        @register_benchmark("mock_dec_bench", aliases=["mock_alias"], category="custom_cat", description="desc")
+        class DecBench(BenchmarkBase):
+            def format_prompt(self, q: dict) -> str:
+                return ""
+
+            def evaluate(self, q: dict, r: str) -> float:
+                return 1.0
+
+        self.assertIn("mock_dec_bench", list_benchmarks())
+        self.assertIn("mock_dec_bench", BENCHMARK_CLASSES)
+        self.assertEqual(get_benchmark_class("mock_dec_bench"), DecBench)
+        self.assertEqual(REGISTRY.get("mock_alias"), DecBench)
+        self.assertEqual(BENCHMARK_CLASSES["mock_alias"], DecBench)
+        spec = get_benchmark_spec("mock_dec_bench")
+        self.assertIsInstance(spec, BenchmarkSpec)
+        self.assertEqual(spec.category, "custom_cat")
+        self.assertEqual(spec.aliases, ("mock_alias",))
+        self.assertIn(spec, REGISTRY.list_specs("custom_cat"))
+
+    def test_manual_register_unregister_and_create(self) -> None:
+        REGISTRY.register("manual_bench", MockRegistryBench)
+        self.assertIn("manual_bench", BENCHMARK_CLASSES)
+        instance = create_benchmark("manual_bench", self.config, self.settings)
+        self.assertIsInstance(instance, MockRegistryBench)
+
+        self.assertTrue(REGISTRY.unregister("manual_bench"))
+        self.assertNotIn("manual_bench", BENCHMARK_CLASSES)
+        with self.assertRaises(ValueError):
+            create_benchmark("manual_bench", self.config, self.settings)
+
+    def test_proxy_mapping_view_methods(self) -> None:
+        self.assertEqual(len(BENCHMARK_CLASSES), len(REGISTRY.list_benchmarks()))
+        self.assertIn("gpqa", BENCHMARK_CLASSES)
+        self.assertNotIn("nonexistent_bench_xyz", BENCHMARK_CLASSES)
+        self.assertEqual(BENCHMARK_CLASSES.get("gpqa"), REGISTRY.get("gpqa"))
+        self.assertIsNone(BENCHMARK_CLASSES.get("nonexistent_bench_xyz"))
+        self.assertEqual(list(BENCHMARK_CLASSES.keys()), REGISTRY.list_benchmarks())
+        self.assertIsInstance(BENCHMARK_CLASSES.copy(), dict)
+        with self.assertRaises(KeyError):
+            _ = BENCHMARK_CLASSES["nonexistent_bench_xyz"]
+
+    def test_class_path_loading_and_validation(self) -> None:
+        cls = BenchmarkRegistry.load_class("lite_bench.benchmarks.choice_bench:GPQABenchmark")
+        from lite_bench.benchmarks.choice_bench import GPQABenchmark
+
+        self.assertIs(cls, GPQABenchmark)
+        cls_dot = BenchmarkRegistry.resolve_class_path("lite_bench.benchmarks.choice_bench.GPQABenchmark")
+        self.assertIs(cls_dot, GPQABenchmark)
+
+        for bad in ["no_colon", ":OnlyClass", "ModOnly:", "", 123]:
+            with self.assertRaises(ValueError):
+                BenchmarkRegistry.load_class(bad)  # type: ignore[arg-type]
+
+        with self.assertRaises(ValueError):
+            BenchmarkRegistry.load_class("lite_bench.benchmarks:NonexistentClassXYZ")
+
+        with self.assertRaises(TypeError):
+            BenchmarkRegistry.load_class("pathlib:Path")
+
+    def test_register_invalid_types_rejected(self) -> None:
+        class NotBench:
+            pass
+
+        with self.assertRaises(TypeError):
+            REGISTRY.register("bad", NotBench)  # type: ignore[arg-type]
+
+        with self.assertRaises(ValueError):
+            REGISTRY.register("bad name with spaces!", MockRegistryBench)
+
+    def test_concurrent_registrations(self) -> None:
+        import threading
+
+        errors = []
+
+        def worker(idx: int) -> None:
+            name = f"thread_bench_{idx}"
+            try:
+                REGISTRY.register(name, MockRegistryBench, override=True)
+                if REGISTRY.get(name) is not MockRegistryBench:
+                    errors.append(f"Lookup mismatch in thread {idx}")
+                REGISTRY.unregister(name)
+            except Exception as e:
+                errors.append(f"Exception in thread {idx}: {e}")
+
+        threads = [threading.Thread(target=worker, args=(i,)) for i in range(15)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(errors, [])
+
+    def test_entry_points_discovery(self) -> None:
+        from unittest.mock import MagicMock
+
+        mock_ep = MagicMock()
+        mock_ep.name = "plugin_bench"
+        mock_ep.load.return_value = MockRegistryBench
+        mock_ep.value = "mock:MockRegistryBench"
+
+        with patch("importlib.metadata.entry_points", return_value=[mock_ep]):
+            count = REGISTRY.discover_entry_points("fake_group", override=True)
+            self.assertEqual(count, 1)
+            self.assertEqual(REGISTRY.get("plugin_bench"), MockRegistryBench)
+            REGISTRY.unregister("plugin_bench")
 
 
 if __name__ == "__main__":

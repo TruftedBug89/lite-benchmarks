@@ -47,7 +47,16 @@ _MODEL_KEYS = frozenset(
     }
 )
 _BENCHMARK_KEYS = frozenset(
-    {"enabled", "dataset", "num_samples", "split", "subset", "revision"}
+    {
+        "enabled",
+        "dataset",
+        "num_samples",
+        "split",
+        "subset",
+        "revision",
+        "class_path",
+        "extra_params",
+    }
 )
 _SETTINGS_KEYS = frozenset(
     {
@@ -89,11 +98,13 @@ class BenchmarkConfig:
 
     name: str
     enabled: bool
-    dataset: str
-    num_samples: int
+    dataset: str = ""
+    num_samples: int = 50
     split: str = "test"
     subset: str = ""
     revision: str | None = None
+    class_path: str | None = None
+    extra_params: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -320,16 +331,29 @@ def load_config(path: str | Path = "config.yaml") -> Config:
         revision = item.get("revision")
         if revision is not None:
             revision = _string(revision, f"benchmarks.{benchmark_name}.revision")
+        class_path = item.get("class_path")
+        if class_path is not None:
+            class_path = _string(class_path, f"benchmarks.{benchmark_name}.class_path")
+        raw_dataset = item.get("dataset")
+        if raw_dataset is not None or class_path is None:
+            dataset = _string(raw_dataset, f"benchmarks.{benchmark_name}.dataset")
+        else:
+            dataset = ""
+        extra_params = _mapping(
+            item.get("extra_params", {}), f"benchmarks.{benchmark_name}.extra_params"
+        )
         benchmarks[benchmark_name] = BenchmarkConfig(
             name=benchmark_name,
             enabled=enabled,
-            dataset=_string(item.get("dataset"), f"benchmarks.{benchmark_name}.dataset"),
+            dataset=dataset,
             num_samples=_positive_int(
                 item.get("num_samples", 50), f"benchmarks.{benchmark_name}.num_samples"
             ),
             split=_string(item.get("split", "test"), f"benchmarks.{benchmark_name}.split"),
             subset=str(item.get("subset", "") or "").strip(),
             revision=revision,
+            class_path=class_path,
+            extra_params=extra_params,
         )
 
     raw_categories = _mapping(raw.get("categories", {}), "categories")
@@ -405,7 +429,16 @@ def load_config(path: str | Path = "config.yaml") -> Config:
     # Validate benchmark names against the registry at load time so a typo
     # fails here, not as a one-line "Skipping benchmark" hours into a run.
     # Lazy import: benchmarks.py imports config.py at module level.
-    from .benchmarks import BENCHMARK_CLASSES
+    from .benchmarks import BENCHMARK_CLASSES, REGISTRY
+
+    for b_name, b_cfg in benchmarks.items():
+        if b_cfg.class_path:
+            try:
+                REGISTRY.register_from_class_path(b_name, b_cfg.class_path)
+            except Exception as e:
+                raise ValueError(
+                    f"Failed to load custom benchmark '{b_name}' with class_path '{b_cfg.class_path}' in {path}: {e}"
+                ) from e
 
     unknown_benchmarks = sorted(set(benchmarks) - set(BENCHMARK_CLASSES))
     if unknown_benchmarks:

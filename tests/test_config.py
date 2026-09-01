@@ -8,6 +8,7 @@ from pathlib import Path
 
 import yaml
 
+from lite_bench.benchmarks.base import BenchmarkBase
 from lite_bench.config import Config, load_config
 
 
@@ -180,6 +181,108 @@ models:
         self.assertNotIsInstance(ctx.exception, yaml.YAMLError)
         self.assertIn(str(path), message)
         self.assertIn("Invalid YAML syntax", message)
+
+    def test_dynamic_benchmark_swapping_via_config_yaml(self) -> None:
+        from lite_bench.benchmarks import REGISTRY, create_benchmark
+
+        content = """
+models:
+  - id: provider/model-a
+    name: Model A
+benchmarks:
+  custom_bench:
+    class_path: tests.test_config:CustomConfigTestBenchmark
+    enabled: true
+    dataset: custom/dataset
+    num_samples: 25
+    extra_params:
+      custom_flag: true
+categories:
+  custom_category:
+    benchmarks: [custom_bench]
+settings:
+  request_timeout: 60
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.yaml"
+            path.write_text(content, encoding="utf-8")
+
+            try:
+                cfg = load_config(path)
+                self.assertIn("custom_bench", cfg.benchmarks)
+                bench_cfg = cfg.benchmarks["custom_bench"]
+                self.assertEqual(
+                    bench_cfg.class_path, "tests.test_config:CustomConfigTestBenchmark"
+                )
+                self.assertEqual(bench_cfg.extra_params, {"custom_flag": True})
+
+                # Verify instantiation via factory
+                instance = create_benchmark("custom_bench", bench_cfg, cfg.settings)
+                self.assertIsInstance(instance, CustomConfigTestBenchmark)
+                self.assertEqual(instance.format_prompt({"text": "hello"}), "Custom: hello")
+            finally:
+                REGISTRY.unregister("custom_bench")
+
+    def test_unknown_benchmark_without_class_path_is_rejected(self) -> None:
+        content = """
+benchmarks:
+  nonexistent_benchmark:
+    dataset: example/dataset
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.yaml"
+            path.write_text(content, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Unknown benchmark name"):
+                load_config(path)
+
+    def test_invalid_class_path_in_config_fails_loudly(self) -> None:
+        content = """
+benchmarks:
+  broken_bench:
+    class_path: invalid_pkg.module:MissingClass
+    dataset: example/dataset
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.yaml"
+            path.write_text(content, encoding="utf-8")
+            with self.assertRaises(ValueError) as ctx:
+                load_config(path)
+            self.assertIn("broken_bench", str(ctx.exception))
+            self.assertIn(str(path), str(ctx.exception))
+
+    def test_custom_benchmark_with_procedural_questions_omits_dataset(self) -> None:
+        from lite_bench.benchmarks import REGISTRY
+
+        content = """
+benchmarks:
+  procedural_bench:
+    class_path: tests.test_config:CustomConfigTestBenchmark
+categories:
+  procedural:
+    benchmarks: [procedural_bench]
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.yaml"
+            path.write_text(content, encoding="utf-8")
+            try:
+                cfg = load_config(path)
+                self.assertIn("procedural_bench", cfg.benchmarks)
+                self.assertEqual(cfg.benchmarks["procedural_bench"].dataset, "")
+            finally:
+                REGISTRY.unregister("procedural_bench")
+
+
+class CustomConfigTestBenchmark(BenchmarkBase):
+    """Fixture class for dynamic swapping config tests inheriting from BenchmarkBase."""
+
+    name = "custom_config_bench"
+    display_name = "Custom Config Benchmark"
+
+    def format_prompt(self, question: dict) -> str:
+        return f"Custom: {question.get('text', '')}"
+
+    def evaluate(self, question: dict, response: str) -> float:
+        return 1.0 if "custom_correct" in response else 0.0
 
 
 if __name__ == "__main__":
