@@ -95,3 +95,46 @@ When running massive sweeps while the user works or games on the host PC:
   - Browser clients stream live token outputs and update charts via SSE without polling or disk thrashing.
 - **Resource Footprint**:
   - Keep CPU utilization below 3% and GPU at 0% on the local host by offloading generation to the inference gateway and keeping local processing purely to orchestration, JSON serialization, and lightweight sandboxed checks.
+
+---
+
+## 7. Universal Max Reasoning & Resilient Token Extraction
+
+When evaluating modern reasoning models (DeepSeek-R1, Qwen Thinking, Gemini Thinking, HY3):
+
+- **Always Default to Max Reasoning**:
+  - Send `thinking_effort: max` (or `reasoning_effort: high` on wire) across all models.
+  - If a specific provider endpoint rejects `reasoning_effort` with a parameter error (400), gracefully step down through the effort ladder (`max` $\rightarrow$ `high` $\rightarrow$ `medium` $\rightarrow$ `low`) before dropping it.
+- **The "0 Thinking Tokens" Bug & Resilient Extraction**:
+  - Many gateways and provider wrappers do not standardize where reasoning tokens are reported:
+    1. `usage.completion_tokens_details.reasoning_tokens` (OpenAI standard)
+    2. `usage.completion_tokens_details.thinking_tokens` (Anthropic / LiteLLM)
+    3. `usage.reasoning_tokens` or `usage.thinking_tokens` (top-level usage dicts)
+    4. `usage.output_tokens_details.reasoning_tokens`
+    5. **Implicit Total Tokens Difference**: Gateways often report `total_tokens` including thinking, but only report standard prompt and completion tokens. When `total_tokens > (prompt_tokens + completion_tokens)`, the difference is extracted as `thinking_tokens`.
+    6. **Streaming & `<think>` Tags**: If usage objects omit reasoning tokens entirely, calculate thinking tokens from accumulated `delta.reasoning_content` stream chunks or text within `<think>...</think>` tags.
+
+---
+
+## 8. Hardware & Metadata Scoping: Local vs Online AI Invariants
+
+- **The Problem**: Labeling remote or online models with local hardware tags (e.g. `⚡ FA: Off`, `quant: Q8_0`) confuses benchmarks because internal GPU kernel flags on remote servers are unknown.
+- **Strict Separation**:
+  - **Local Models** (`localhost`, `127.0.0.1`, local LM Studio / Ollama instances): Detect and display exact GGUF quantization (`Q4_K_M`, `Q8_0`), KV cache quant, and Flash Attention toggles.
+  - **Online / Remote Models** (`192.168.50.57`, Endpoint 57, Cloud APIs): Suppress all quantization and Flash Attention metadata (`null`). Never fabricate or assume hardware settings for remote inference nodes.
+
+---
+
+## 9. HTTP Error Handling: The 5-Attempt Ladder & Non-Zero Scoring
+
+- **The Flaw of Scoring Network Glitches**:
+  - In earlier runs, transient HTTP errors (429 RateLimit, 502/503 Bad Gateway, timeouts) gave up after 2–3 attempts and recorded `[Error: ...]` with `score: 0.0`. This artificially penalized models (e.g., DeepSeek v4 dropped from 100% to 86% on HumanEval+ purely due to 7 rate limit drops).
+- **The Invariant Policy**:
+  - **Exact 5-Attempt Schedule**: Retry HTTP errors 5 times using the schedule: **1s $\rightarrow$ 16s $\rightarrow$ 30s $\rightarrow$ 60s**.
+  - **Exempt from Fast Circuit Breakers**: The 3x consecutive-error circuit breaker only applies to permanent deterministic code/prompt failures, never to HTTP/transient errors.
+  - **Never Given As A Scored Result**: If an HTTP error remains unresolved after 5 attempts, it is tagged as `status: "http_error"` with `score: None`.
+  - **Queue Preservation & Partial Resumption**:
+    - The failed question is removed from the active queue so the run can proceed to other questions.
+    - It is marked in the checkpoint/summary as `partial: true`.
+    - `_journal_replay()` ignores `http_error` entries, ensuring that on the next `--continue` execution, the question is automatically re-queued and retried without re-running finished questions.
+

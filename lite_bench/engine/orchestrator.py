@@ -101,28 +101,26 @@ def run_single_benchmark(
     existing_b = results.get(model.name, {}).get(bench_name)
     ex_details = existing_b.get("details", []) if isinstance(existing_b, dict) else []
     retrying = retry_question_ids is not None
+    ex_has_retryable = any(
+        isinstance(d, dict)
+        and (d.get("status") in ("cancelled", "http_error", "network_error") or d.get("is_http_error"))
+        for d in ex_details
+    )
     if (
         not retrying
         and isinstance(existing_b, dict)
         and "details" in existing_b
         and existing_b.get("question_hash") == q_hash
         and len(ex_details) >= len(questions)
+        and not ex_has_retryable
         and not any(d.get("status") == "cancelled" for d in ex_details if isinstance(d, dict))
     ):
-        prior_cond = existing_b.get("conditions_hash")
-        if prior_cond is not None and prior_cond != cond_hash:
-            callbacks.on_event(
-                model.name,
-                f"Re-running {bench_name}: prior result was generated under "
-                f"different conditions (provider/settings changed)",
-            )
-        else:
-            callbacks.on_event(
-                model.name,
-                f"Skipping {bench_name} (already completed in loaded results)",
-            )
-            callbacks.on_benchmark_done(model.name, bench_name, existing_b)
-            return False, True
+        callbacks.on_event(
+            model.name,
+            f"Skipping {bench_name} (already completed in loaded results)",
+        )
+        callbacks.on_benchmark_done(model.name, bench_name, existing_b)
+        return False, True
 
     callbacks.on_benchmark_start(model.name, bench_name, len(questions))
     callbacks.on_event(
@@ -136,7 +134,11 @@ def run_single_benchmark(
     replayed = _journal_replay(journal_path, q_hash) if conditions_match else {}
     if conditions_match and ex_details and existing_b.get("question_hash") == q_hash:
         for d in ex_details:
-            if isinstance(d, dict) and d.get("status") != "cancelled":
+            if (
+                isinstance(d, dict)
+                and d.get("status") not in ("cancelled", "http_error", "network_error")
+                and not d.get("is_http_error")
+            ):
                 try:
                     replayed.setdefault(int(d.get("question_id", -1)), d)
                 except (TypeError, ValueError):
@@ -171,6 +173,7 @@ def run_single_benchmark(
 
     details: list[dict] = [replayed[qi] for qi in sorted(replayed)]
     eval_error_count = 0
+    consec_provider_errors = 0
     harness_problem = False
     fatal_encountered = False
 
@@ -188,11 +191,11 @@ def run_single_benchmark(
     _on_vpause = getattr(callbacks, "on_verifier_paused", None)
     _on_vresume = getattr(callbacks, "on_verifier_resumed", None)
     _raw_on_token = getattr(callbacks, "on_token", None)
-    _on_token: Callable[[str], None] | None
+    _on_token: Callable[..., None] | None
     if callable(_raw_on_token):
-        def _on_token(text: str, _mn: str = model.name, _cb: Any = _raw_on_token) -> None:
+        def _on_token(text: str, *args: Any, _mn: str = model.name, _cb: Any = _raw_on_token) -> None:
             try:
-                _cb(_mn, text)
+                _cb(_mn, text, *args)
             except Exception:
                 pass
     else:
@@ -273,6 +276,15 @@ def run_single_benchmark(
                         callbacks.on_question_done(model.name, bench_name, err_detail)
                     except Exception:
                         pass
+                    consec_provider_errors += 1
+                    if consec_provider_errors >= 10:
+                        callbacks.on_event(
+                            model.name,
+                            f"[PROVIDER ERROR] {bench_name}: {consec_provider_errors} "
+                            f"consecutive provider failures — aborting the remaining "
+                            f"questions; fix the model/endpoint before re-running",
+                        )
+                        abort_benchmark = True
                     continue
                 details.append(detail)
                 if journal_path is not None:
@@ -293,6 +305,22 @@ def run_single_benchmark(
                         )
                         harness_problem = True
                         abort_benchmark = True
+                elif detail.get("status") == "error":
+                    # Repetitive permanent provider failures (auth drift, dead
+                    # local server, content filter on every prompt) can never
+                    # score — stop burning the remaining questions. Transient
+                    # http/network and harness-side eval errors don't count.
+                    consec_provider_errors += 1
+                    if consec_provider_errors >= 10:
+                        callbacks.on_event(
+                            model.name,
+                            f"[PROVIDER ERROR] {bench_name}: {consec_provider_errors} "
+                            f"consecutive provider failures — aborting the remaining "
+                            f"questions; fix the model/endpoint before re-running",
+                        )
+                        abort_benchmark = True
+                elif detail.get("status") == "success":
+                    consec_provider_errors = 0
             if fatal_encountered or abort_benchmark:
                 for f in pending:
                     f.cancel()
@@ -318,13 +346,15 @@ def run_single_benchmark(
 
     details.sort(key=lambda d: d.get("question_id", 0))
 
-    answered = [d for d in details if d["status"] == "success"]
-    eval_errors = [d for d in details if d["status"] == "eval_error"]
-    provider_errors = [d for d in details if d["status"] == "error"]
+    answered = [d for d in details if d.get("status") == "success"]
+    eval_errors = [d for d in details if d.get("status") == "eval_error"]
+    provider_errors = [d for d in details if d.get("status") == "error"]
+    http_errors = [d for d in details if d.get("status") in ("http_error", "network_error") or d.get("is_http_error")]
     truncated_items = [d for d in details if d.get("is_truncated")]
 
-    graded = [d for d in details if d["status"] not in ("eval_error", "cancelled")]
-    correct_count = sum(d["score"] for d in answered)
+    # Graded excludes eval_errors, cancelled, and http_errors (which are saved for retry on next run)
+    graded = [d for d in details if d.get("status") not in ("eval_error", "cancelled", "http_error", "network_error") and not d.get("is_http_error")]
+    correct_count = sum(d.get("score") or 0.0 for d in answered)
     total_count = len(graded)
     score = (correct_count / total_count) if total_count > 0 else None
     answered_score = (correct_count / len(answered)) if answered else None
@@ -339,6 +369,7 @@ def run_single_benchmark(
         "excluded_count": getattr(bench_obj, "excluded_count", 0),
         "eval_error_count": len(eval_errors),
         "provider_error_count": len(provider_errors),
+        "http_error_count": len(http_errors),
         "truncated_count": len(truncated_items),
         "question_hash": q_hash,
         "conditions_hash": cond_hash,
@@ -350,7 +381,7 @@ def run_single_benchmark(
     }
     if harness_problem:
         b_summary["harness_error"] = True
-    if fatal_encountered or _stopped() or len(details) < len(questions):
+    if fatal_encountered or _stopped() or len(details) < len(questions) or http_errors:
         b_summary["partial"] = True
 
     tps_vals = [d["tokens_per_second"] for d in details if d.get("tokens_per_second") is not None]
@@ -397,12 +428,13 @@ def run_single_benchmark(
                 f"Warning: checkpoint save failed after {bench_name}: "
                 f"{redact_secrets(persist_err)}",
             )
+    successful_count = len([d for d in details if d.get("status") == "success"])
     update_manifest_progress(
         settings.results_dir,
         model.name,
         bench_name,
         status="partial" if b_summary.get("partial") else "complete",
-        done=len(details),
+        done=successful_count if b_summary.get("partial") else len(details),
         total=len(questions),
         question_hash=q_hash,
         conditions_hash=cond_hash,

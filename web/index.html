@@ -421,88 +421,6 @@
     .vis-compare-box.target { background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); color: #a7f3d0; }
     .vis-compare-box.extracted { background: rgba(6, 182, 212, 0.08); border: 1px solid rgba(6, 182, 212, 0.25); color: #bae6fd; }
 
-    /* ── Compute Forge Visualizer ── */
-    .forge-toolbar {
-      background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px;
-      padding: 0.85rem 1.1rem; display: flex; align-items: center; justify-content: space-between;
-      gap: 1rem; flex-wrap: wrap; backdrop-filter: blur(12px);
-    }
-    .forge-stat-row { display: flex; gap: 1.1rem; flex-wrap: wrap; align-items: center; }
-    .forge-stat { display: flex; flex-direction: column; gap: 0.1rem; }
-    .forge-stat-val { font-family: 'Outfit', sans-serif; font-size: 1.15rem; font-weight: 800; line-height: 1; }
-    .forge-stat-lbl { font-size: 0.68rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
-    .forge-controls { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-    .forge-range { accent-color: var(--accent-primary); width: 90px; }
-    .forge-stage {
-      position: relative; background:
-        radial-gradient(at 20% 10%, rgba(99,102,241,0.18) 0px, transparent 55%),
-        radial-gradient(at 80% 15%, rgba(6,182,212,0.14) 0px, transparent 50%),
-        radial-gradient(at 50% 85%, rgba(16,185,129,0.08) 0px, transparent 60%),
-        linear-gradient(180deg, rgba(9,13,22,0.95) 0%, rgba(15,23,42,0.92) 100%);
-      border: 1px solid var(--border-color); border-radius: 16px; overflow: hidden;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.06);
-    }
-    .forge-stage::before {
-      content: ''; position: absolute; inset: 0;
-      background-image:
-        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
-      background-size: 28px 28px; pointer-events: none; opacity: 0.6;
-    }
-    .forge-canvas { display: block; width: 100%; height: 520px; position: relative; z-index: 1; }
-    .forge-overlay-top {
-      position: absolute; top: 0; left: 0; right: 0; z-index: 2;
-      display: flex; justify-content: space-between; align-items: flex-start;
-      padding: 0.75rem 1rem; pointer-events: none; gap: 0.75rem;
-    }
-    .forge-legend { display: flex; flex-wrap: wrap; gap: 0.4rem; pointer-events: auto; }
-    .forge-legend-item {
-      display: inline-flex; align-items: center; gap: 0.35rem;
-      font-size: 0.72rem; font-weight: 600; padding: 0.3rem 0.6rem; border-radius: 20px;
-      background: rgba(15,23,42,0.85); border: 1px solid var(--border-color); color: var(--text-muted);
-      backdrop-filter: blur(8px);
-    }
-    .forge-legend-dot { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 8px currentColor; }
-    .forge-right-hud { display: flex; flex-direction: column; gap: 0.4rem; align-items: flex-end; pointer-events: none; }
-    .forge-mini-card {
-      background: rgba(9,13,22,0.88); border: 1px solid var(--border-color); border-radius: 10px;
-      padding: 0.5rem 0.75rem; min-width: 148px; backdrop-filter: blur(10px);
-    }
-    .forge-mini-val { font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; font-weight: 700; }
-    .forge-mini-lbl { font-size: 0.68rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
-    .forge-workers-panel {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.75rem;
-    }
-    .forge-worker-card {
-      background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px;
-      padding: 0.85rem 1rem; display: flex; flex-direction: column; gap: 0.55rem;
-      position: relative; overflow: hidden;
-    }
-    .forge-worker-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--worker-color, var(--accent-primary)); opacity: 0.9; }
-    .forge-worker-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-    .forge-worker-name { font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 0.9rem; }
-    .forge-worker-bench { font-size: 0.72rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
-    .forge-worker-metrics { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; }
-    .forge-worker-metric { text-align: center; background: rgba(15,23,42,0.6); border-radius: 8px; padding: 0.35rem; border: 1px solid rgba(255,255,255,0.04); }
-    .forge-worker-metric-val { font-weight: 800; font-size: 0.88rem; font-family: 'JetBrains Mono', monospace; }
-    .forge-worker-metric-lbl { font-size: 0.65rem; color: var(--text-dim); text-transform: uppercase; }
-    .forge-ticker {
-      background: rgba(9,13,22,0.9); border: 1px solid var(--border-color); border-radius: 10px;
-      padding: 0.6rem 0.85rem; font-family: 'JetBrains Mono', monospace; font-size: 0.76rem;
-      color: var(--text-muted); height: 92px; overflow: hidden; position: relative;
-    }
-    .forge-ticker-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.9; animation: forgeTickerIn 0.35s ease-out; }
-    @keyframes forgeTickerIn { from { transform: translateY(6px); opacity: 0; } to { transform: translateY(0); opacity: 0.9; } }
-    .forge-util-bar { width: 100%; height: 6px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; position: relative; }
-    .forge-util-fill { height: 100%; border-radius: 4px; transition: width 0.4s ease-out; position: relative; overflow: hidden; }
-    .forge-util-fill::after {
-      content: ''; position: absolute; inset: 0;
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
-      animation: forgeShimmer 1.2s infinite; transform: translateX(-100%);
-    }
-    @keyframes forgeShimmer { to { transform: translateX(100%); } }
-    @keyframes forgePulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.7; transform: scale(1.06); } }
-    @keyframes forgeGlow { 0% { box-shadow: 0 0 10px currentColor; } 50% { box-shadow: 0 0 22px currentColor; } 100% { box-shadow: 0 0 10px currentColor; } }
 
     @media (max-width: 820px) {
       .app-container { grid-template-columns: 1fr; }
@@ -538,14 +456,20 @@
         <span>⚖️ LLM Judge / Verifier</span>
         <button class="btn btn-secondary btn-sm" onclick="showVerifierModal()">⚙️ Config</button>
       </div>
-      <div id="verifier-status-badge" style="font-size: 0.78rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 0.3rem;">
+      <div id="verifier-status-badge" style="font-size: 0.78rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 0.35rem;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <span>Judge: <code id="verifier-primary-model-label" style="color:var(--accent-cyan);">openai/gpt-4o</code></span>
           <span id="verifier-health-indicator" style="font-size:0.7rem; font-weight:600; padding:0.1rem 0.4rem; border-radius:10px; background:rgba(255,255,255,0.06);">Checking...</span>
         </div>
-        <div style="font-size:0.72rem; color:var(--text-dim);" id="verifier-fallback-label">Fallback: None</div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:0.72rem; color:var(--text-dim);" id="verifier-fallback-label">Fallback: None</span>
+          <label style="display:inline-flex; align-items:center; gap:0.35rem; cursor:pointer; font-size:0.72rem;" title="Toggle LLM Verifier on or off">
+            <input type="checkbox" id="verifier-sidebar-enabled" onchange="toggleVerifierSidebar(this.checked)" style="accent-color:var(--accent-green); cursor:pointer;">
+            <span id="verifier-sidebar-enabled-text" style="color:var(--accent-green); font-weight:600;">Active</span>
+          </label>
+        </div>
       </div>
-      <div style="display:flex; gap:0.4rem; margin-top:0.2rem;">
+      <div style="display:flex; gap:0.4rem; margin-top:0.3rem;">
         <button class="btn btn-secondary btn-sm" style="flex:1;" onclick="testVerifierHealth('primary')">🩺 Test Judge</button>
         <button class="btn btn-secondary btn-sm" style="flex:1;" onclick="showSpeedTestModal()">⚡ Speed Test</button>
       </div>
@@ -614,12 +538,11 @@
       <div style="display:flex; gap:0.6rem; align-items:center;">
         <button class="nav-tab-btn active" id="tab-btn-dashboard" onclick="switchViewTab('dashboard')">📊 Live Dashboard</button>
         <button class="nav-tab-btn" id="tab-btn-visualizer" onclick="switchViewTab('visualizer')">🎯 AI Response &amp; Judge Visualizer <span id="vis-live-badge" style="font-size:0.7rem; padding:0.12rem 0.45rem; border-radius:10px; background:rgba(99,102,241,0.25); color:var(--accent-primary); margin-left:0.25rem;">Live</span></button>
-        <button class="nav-tab-btn" id="tab-btn-compute" onclick="switchViewTab('compute')">⚡ Compute Forge <span id="compute-live-badge" style="font-size:0.68rem; padding:0.12rem 0.45rem; border-radius:10px; background:rgba(6,182,212,0.18); color:var(--accent-cyan); margin-left:0.2rem; border:1px solid rgba(6,182,212,0.25);">TOKENS / S</span></button>
+        <a href="/visualizer.html" target="_blank" class="nav-tab-btn" style="text-decoration:none;" title="Live token & judge visualizer (new window)">⚡ Live Visualizer <span id="compute-live-badge" style="font-size:0.68rem; padding:0.12rem 0.45rem; border-radius:10px; background:rgba(6,182,212,0.18); color:var(--accent-cyan); margin-left:0.2rem; border:1px solid rgba(6,182,212,0.25);">LIVE</span></a>
       </div>
       <div style="display:flex; gap:0.5rem; align-items:center;">
         <button class="btn btn-secondary btn-sm" onclick="generateReports()">📊 Generate Reports</button>
         <a href="/visualizer.html" target="_blank" class="btn btn-secondary btn-sm" style="text-decoration:none;" title="Open visualizer in new window">🎯 Popout ↗</a>
-        <a href="/compute.html" target="_blank" class="btn btn-secondary btn-sm" style="text-decoration:none; border-color:rgba(6,182,212,0.35); color:var(--accent-cyan);" title="Open Compute Forge in new window">⚡ Forge ↗</a>
       </div>
     </div>
 
@@ -741,96 +664,6 @@
       </div>
     </div>
 
-    <!-- 3. Compute Forge — Parallel Token Generation Visualizer -->
-    <div id="compute-view" style="display:none; flex-direction:column; gap:1.25rem;">
-      <!-- Forge Toolbar: live global compute stats -->
-      <div class="forge-toolbar">
-        <div class="forge-stat-row">
-          <div class="forge-stat">
-            <div class="forge-stat-val" id="forge-tps-val" style="color:var(--accent-cyan);">0.0 tok/s</div>
-            <div class="forge-stat-lbl">⚡ Fleet Throughput</div>
-          </div>
-          <div class="forge-stat">
-            <div class="forge-stat-val" id="forge-workers-val" style="color:var(--accent-green);">0</div>
-            <div class="forge-stat-lbl">⏳ Parallel Workers</div>
-          </div>
-          <div class="forge-stat">
-            <div class="forge-stat-val" id="forge-tokens-val" style="color:var(--accent-amber);">0</div>
-            <div class="forge-stat-lbl">Tokens Forged</div>
-          </div>
-          <div class="forge-stat">
-            <div class="forge-stat-val" id="forge-tps-peak" style="color:#a78bfa;">0.0</div>
-            <div class="forge-stat-lbl">Peak tok/s</div>
-          </div>
-          <div class="forge-stat" style="min-width:140px;">
-            <div style="display:flex; align-items:center; gap:0.4rem;"><span class="forge-stat-lbl" style="margin:0;">Compute Util</span><span id="forge-util-pct" style="font-family:'JetBrains Mono',monospace; font-size:0.78rem; font-weight:700; color:var(--accent-primary);">0%</span></div>
-            <div class="forge-util-bar" style="margin-top:0.25rem;"><div class="forge-util-fill" id="forge-util-fill" style="width:0%; background: linear-gradient(90deg, var(--accent-primary), var(--accent-cyan));"></div></div>
-          </div>
-          <div class="forge-stat">
-            <div class="forge-stat-val" id="forge-tokens-per-q" style="color:var(--text-main); font-size:1rem;">—</div>
-            <div class="forge-stat-lbl">Avg tok / Q</div>
-          </div>
-        </div>
-        <div class="forge-controls">
-          <label style="font-size:0.75rem; color:var(--text-muted); display:flex; align-items:center; gap:0.35rem;">Warp <input type="range" class="forge-range" id="forge-speed" min="0.3" max="3" step="0.1" value="1" oninput="setForgeSpeed(this.value)"><span id="forge-speed-lbl" style="font-family:'JetBrains Mono',monospace; color:var(--accent-cyan);">1.0×</span></label>
-          <button class="btn btn-secondary btn-sm" id="forge-pause-btn" onclick="toggleForgePause()">⏸ Pause</button>
-          <button class="btn btn-secondary btn-sm" onclick="forgeBurst()">💥 Burst</button>
-          <label class="toggle-row" style="font-size:0.75rem; gap:0.35rem; margin:0;">
-            <span class="toggle-switch" style="width:32px; height:18px;"><input type="checkbox" id="forge-trail-toggle" checked onchange="setForgeTrail(this.checked)"><span class="toggle-slider"></span></span> Trails
-          </label>
-          <label class="toggle-row" style="font-size:0.75rem; gap:0.35rem; margin:0;">
-            <span class="toggle-switch" style="width:32px; height:18px;"><input type="checkbox" id="forge-thinking-toggle" checked><span class="toggle-slider"></span></span> Thinking
-          </label>
-        </div>
-      </div>
-
-      <!-- Main forge stage: canvas + HUD overlay -->
-      <div class="forge-stage" id="forge-stage">
-        <canvas class="forge-canvas" id="forge-canvas" width="1200" height="520"></canvas>
-        <div class="forge-overlay-top">
-          <div class="forge-legend" id="forge-legend">
-            <span style="font-size:0.72rem; color:var(--text-dim); background:rgba(9,13,22,0.85); padding:0.3rem 0.6rem; border-radius:20px; border:1px solid var(--border-color);">No active models — launch a run to forge tokens →</span>
-          </div>
-          <div class="forge-right-hud">
-            <div class="forge-mini-card">
-              <div class="forge-mini-lbl">KV Cache Pressure</div>
-              <div style="display:flex; align-items:center; gap:0.5rem; margin-top:0.2rem;">
-                <div class="forge-util-bar" style="flex:1; height:5px;"><div class="forge-util-fill" id="forge-kv-fill" style="width: 22%; background: linear-gradient(90deg, #10b981, #06b6d4);"></div></div>
-                <span class="forge-mini-val" id="forge-kv-val" style="font-size:0.72rem; color:var(--accent-green);">22%</span>
-              </div>
-            </div>
-            <div class="forge-mini-card">
-              <div class="forge-mini-lbl">Decode / Prefill Ratio</div>
-              <div class="forge-mini-val" id="forge-ratio-val" style="color:var(--accent-amber);">—</div>
-            </div>
-            <div class="forge-mini-card" id="forge-judge-ticker-card" style="min-width:180px;">
-              <div class="forge-mini-lbl">Last Judge Verdict</div>
-              <div id="forge-judge-ticker" style="font-family:'JetBrains Mono',monospace; font-size:0.72rem; color:var(--text-muted); margin-top:0.2rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Awaiting tokens…</div>
-            </div>
-          </div>
-        </div>
-        <!-- bottom pipeline labels -->
-        <div style="position:absolute; bottom:0; left:0; right:0; z-index:2; display:flex; justify-content:space-between; padding:0.45rem 1rem; font-size:0.68rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--text-dim); pointer-events:none; background: linear-gradient(180deg, transparent, rgba(9,13,22,0.85)); border-top:1px solid rgba(255,255,255,0.06);">
-          <span>◀ Prompt Ingest</span>
-          <span style="color:var(--accent-primary);">⟡ LLM Cores — Parallel Workers Generating Tokens ⟡</span>
-          <span>Judge Gate ▶</span>
-        </div>
-      </div>
-
-      <!-- Per-worker lanes detail -->
-      <div class="forge-workers-panel" id="forge-workers-panel">
-        <div class="forge-worker-card" style="grid-column:1/-1; text-align:center; color:var(--text-dim); padding:1.5rem;">No workers active. Click <strong style="color:var(--text-main)">🚀 Launch Run</strong> to ignite the forge.</div>
-      </div>
-
-      <!-- Token ticker + decode timeline -->
-      <div style="display:grid; grid-template-columns: 1fr 320px; gap:0.75rem;">
-        <div class="forge-ticker" id="forge-ticker"><div style="color:var(--text-dim);">Token stream idle — awaiting generation…</div></div>
-        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; padding:0.6rem 0.75rem; display:flex; flex-direction:column; gap:0.35rem;">
-          <div style="font-size:0.72rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; display:flex; justify-content:space-between;"><span>Throughput History</span><span id="forge-tps-spark-lbl" style="font-family:'JetBrains Mono',monospace; color:var(--accent-cyan);">0 tok/s</span></div>
-          <canvas id="forge-spark" width="300" height="56" style="width:100%; height:56px; display:block;"></canvas>
-        </div>
-      </div>
-    </div>
   </div>
 </div>
 
@@ -907,6 +740,18 @@
         </div>
       </div>
       <button class="btn btn-secondary btn-sm" onclick="closeVerifierModal()">✕</button>
+    </div>
+
+    <!-- Enable/Disable Switch -->
+    <div style="background: rgba(15,23,42,0.85); border: 1px solid var(--border-color); border-radius: 10px; padding: 0.75rem 0.9rem; display: flex; align-items: center; justify-content: space-between; margin-top: 0.6rem;">
+      <div>
+        <div style="font-weight: 700; font-size: 0.85rem; color: var(--text-main);">Enable LLM Judge / Verifier</div>
+        <div style="font-size: 0.72rem; color: var(--text-dim); margin-top: 0.15rem;">Disable if out of API credits or running purely with sandbox unit tests & deterministic rules.</div>
+      </div>
+      <label style="display:flex; align-items:center; gap:0.4rem; cursor:pointer;">
+        <input type="checkbox" id="v-modal-enabled" onchange="onVerifierModalToggle(this.checked)" style="width:18px; height:18px; accent-color:var(--accent-green); cursor:pointer;">
+        <span id="v-modal-enabled-label" style="font-weight:700; font-size:0.8rem; color:var(--accent-green);">ON</span>
+      </label>
     </div>
 
     <!-- Primary Judge -->
@@ -1107,34 +952,83 @@
 
   function renderVerifierSidebar() {
     if (!verifierConfig) return;
+    const isEnabled = verifierConfig.enabled !== false;
     const primModel = (verifierConfig.primary && verifierConfig.primary.model) || 'openai/gpt-4o';
     const primLabel = document.getElementById('verifier-primary-model-label');
     if (primLabel) primLabel.textContent = primModel;
     const fbModel = (verifierConfig.fallback && verifierConfig.fallback.model) ? verifierConfig.fallback.model : 'None';
     const fbLabel = document.getElementById('verifier-fallback-label');
     if (fbLabel) fbLabel.textContent = 'Fallback: ' + fbModel;
+
+    const sideToggle = document.getElementById('verifier-sidebar-enabled');
+    const sideText = document.getElementById('verifier-sidebar-enabled-text');
+    if (sideToggle) sideToggle.checked = isEnabled;
+    if (sideText) {
+      sideText.textContent = isEnabled ? 'Active' : 'Disabled';
+      sideText.style.color = isEnabled ? 'var(--accent-green)' : 'var(--accent-rose)';
+    }
+
     const ind = document.getElementById('verifier-health-indicator');
-    if (ind && verifierConfig.primary) {
-      const keyEnv = verifierConfig.primary.api_key_env;
-      if (!keyEnv) {
-        // Keyless endpoint (local rig / LM Studio) — not an error.
-        ind.textContent = 'Keyless';
-        ind.style.color = 'var(--accent-green)';
-        ind.style.background = 'rgba(16,185,129,0.15)';
-      } else if (verifierConfig.primary.key_found) {
-        ind.textContent = 'Key Found';
-        ind.style.color = 'var(--accent-green)';
-        ind.style.background = 'rgba(16,185,129,0.15)';
-      } else {
-        ind.textContent = 'No Key';
-        ind.style.color = 'var(--accent-amber)';
-        ind.style.background = 'rgba(245,158,11,0.15)';
+    if (ind) {
+      if (!isEnabled) {
+        ind.textContent = 'Disabled';
+        ind.style.color = 'var(--accent-rose)';
+        ind.style.background = 'rgba(244,63,94,0.15)';
+      } else if (verifierConfig.primary) {
+        const keyEnv = verifierConfig.primary.api_key_env;
+        if (!keyEnv) {
+          // Keyless endpoint (local rig / LM Studio) — not an error.
+          ind.textContent = 'Keyless';
+          ind.style.color = 'var(--accent-green)';
+          ind.style.background = 'rgba(16,185,129,0.15)';
+        } else if (verifierConfig.primary.key_found) {
+          ind.textContent = 'Key Found';
+          ind.style.color = 'var(--accent-green)';
+          ind.style.background = 'rgba(16,185,129,0.15)';
+        } else {
+          ind.textContent = 'No Key';
+          ind.style.color = 'var(--accent-amber)';
+          ind.style.background = 'rgba(245,158,11,0.15)';
+        }
       }
+    }
+  }
+
+  async function toggleVerifierSidebar(enabled) {
+    try {
+      const res = await fetch('/api/verifier/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: !!enabled })
+      });
+      if (res.ok) {
+        if (verifierConfig) verifierConfig.enabled = !!enabled;
+        renderVerifierSidebar();
+      }
+    } catch (e) {
+      console.error("Failed to toggle verifier enabled:", e);
+    }
+  }
+
+  function onVerifierModalToggle(enabled) {
+    const modText = document.getElementById('v-modal-enabled-label');
+    if (modText) {
+      modText.textContent = enabled ? 'ON' : 'OFF';
+      modText.style.color = enabled ? 'var(--accent-green)' : 'var(--accent-rose)';
     }
   }
 
   function showVerifierModal(isFixing = false) {
     if (verifierConfig) {
+      const isEnabled = verifierConfig.enabled !== false;
+      const modToggle = document.getElementById('v-modal-enabled');
+      const modText = document.getElementById('v-modal-enabled-label');
+      if (modToggle) modToggle.checked = isEnabled;
+      if (modText) {
+        modText.textContent = isEnabled ? 'ON' : 'OFF';
+        modText.style.color = isEnabled ? 'var(--accent-green)' : 'var(--accent-rose)';
+      }
+
       document.getElementById('v-primary-model').value = verifierConfig.primary.model || '';
       document.getElementById('v-primary-base').value = verifierConfig.primary.api_base || '';
       const primNoKey = !verifierConfig.primary.api_key_env;
@@ -1276,6 +1170,8 @@
     const fbBase = document.getElementById('v-fallback-base').value.trim();
     const fbKeyEnv = document.getElementById('v-fallback-key-env').value.trim();
 
+    const isEnabled = document.getElementById('v-modal-enabled') ? document.getElementById('v-modal-enabled').checked : true;
+
     try {
       const res = await fetch('/api/verifier/update', {
         method: 'POST',
@@ -1287,6 +1183,7 @@
           fallback_model: fbModel,
           fallback_api_base: fbBase,
           fallback_key_env: fbKeyEnv || 'VERIFIER_API_KEY',
+          enabled: isEnabled,
         })
       });
       if (res.ok) {
@@ -1530,6 +1427,23 @@
   // Saved Models picker state: search text filters the grouped model list.
   let savedSearchText = '';
 
+  function isLocalAiModel(m) {
+    if (!m) return false;
+    const id = String(m.id || m.model_id || '').toLowerCase();
+    const name = String(m.name || '').toLowerCase();
+    const api = String(m.api_base || '').toLowerCase();
+    // Remote LAN endpoints (endpoint 57) or external cloud endpoints are NOT local
+    if (api.includes('192.168.') || api.includes('10.') || api.includes('172.') || (api.startsWith('http') && !api.includes('localhost') && !api.includes('127.0.0.1'))) {
+      return false;
+    }
+    if (name.includes('192.168.') || name.includes('endpoint')) {
+      return false;
+    }
+    return id.startsWith('lm_studio/') || id.startsWith('ollama/') ||
+           api.includes('localhost') || api.includes('127.0.0.1') || api.includes('::1') ||
+           name.includes('(local)');
+  }
+
   function savedProviderOf(m) {
     const idPart = String(m.id || '').split('/')[0];
     if (idPart && idPart !== String(m.id)) return idPart;
@@ -1607,8 +1521,10 @@
         main.appendChild(nm); main.appendChild(idv);
         const badges = document.createElement('div'); badges.className = 'sp-badges';
         if (m.thinking_effort) { const b = document.createElement('span'); b.className = 'sp-badge effort'; b.textContent = m.thinking_effort.toUpperCase(); badges.appendChild(b); }
-        if (m.quantization) { const b = document.createElement('span'); b.className = 'sp-badge'; b.textContent = m.quantization; badges.appendChild(b); }
-        if (m.flash_attention) { const b = document.createElement('span'); b.className = 'sp-badge fa-on'; b.textContent = '⚡FA'; badges.appendChild(b); }
+        if (isLocalAiModel(m)) {
+          if (m.quantization) { const b = document.createElement('span'); b.className = 'sp-badge'; b.textContent = m.quantization; badges.appendChild(b); }
+          if (m.flash_attention) { const b = document.createElement('span'); b.className = 'sp-badge fa-on'; b.textContent = '⚡FA'; badges.appendChild(b); }
+        }
         row.appendChild(dot); row.appendChild(main); row.appendChild(badges);
         if (inFleet) {
           const ok = document.createElement('span'); ok.className = 'sp-infleet'; ok.textContent = '✓';
@@ -1684,9 +1600,11 @@
     }
     container.innerHTML = fleet.map((m, i) => {
       let tags = '';
-      if (m.quantization) tags += `<span class="meta-tag meta-quant">${escapeHtml(m.quantization)}</span>`;
-      if (m.kv_quant) tags += `<span class="meta-tag meta-kv">KV: ${escapeHtml(m.kv_quant)}</span>`;
-      if (m.flash_attention !== null && m.flash_attention !== undefined) tags += `<span class="meta-tag ${m.flash_attention ? 'meta-fa-on' : 'meta-fa-off'}">${m.flash_attention ? '⚡ FA' : 'No FA'}</span>`;
+      if (isLocalAiModel(m)) {
+        if (m.quantization) tags += `<span class="meta-tag meta-quant">${escapeHtml(m.quantization)}</span>`;
+        if (m.kv_quant) tags += `<span class="meta-tag meta-kv">KV: ${escapeHtml(m.kv_quant)}</span>`;
+        if (m.flash_attention !== null && m.flash_attention !== undefined) tags += `<span class="meta-tag ${m.flash_attention ? 'meta-fa-on' : 'meta-fa-off'}">${m.flash_attention ? '⚡ FA' : 'No FA'}</span>`;
+      }
       const tagsHtml = tags ? `<div style="display:flex; flex-wrap:wrap; gap:0.25rem; margin-top:0.2rem;">${tags}</div>` : '';
 
       return `
@@ -2073,10 +1991,6 @@
     if (activeViewTab === 'visualizer') {
       loadVisualizerQuestions(false);
     }
-    // Feed Compute Forge
-    if (typeof updateForgeFromStatus === 'function') {
-      try { updateForgeFromStatus(status, states); } catch(e) { console.error('forge status err', e); }
-    }
   }
 
   function escapeHtml(str) { return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
@@ -2410,14 +2324,16 @@
         : '';
 
       let metaBadges = '';
-      if (st.quantization) {
-        metaBadges += `<span class="meta-tag meta-quant" title="Model Quantization">📦 ${escapeHtml(st.quantization)}</span>`;
-      }
-      if (st.kv_quant) {
-        metaBadges += `<span class="meta-tag meta-kv" title="KV Cache Quantization">💾 KV: ${escapeHtml(st.kv_quant)}</span>`;
-      }
-      if (st.flash_attention !== null && st.flash_attention !== undefined) {
-        metaBadges += `<span class="meta-tag ${st.flash_attention ? 'meta-fa-on' : 'meta-fa-off'}" title="Flash Attention">${st.flash_attention ? '⚡ FA: On' : '⚡ FA: Off'}</span>`;
+      if (isLocalAiModel(st)) {
+        if (st.quantization) {
+          metaBadges += `<span class="meta-tag meta-quant" title="Model Quantization">📦 ${escapeHtml(st.quantization)}</span>`;
+        }
+        if (st.kv_quant) {
+          metaBadges += `<span class="meta-tag meta-kv" title="KV Cache Quantization">💾 KV: ${escapeHtml(st.kv_quant)}</span>`;
+        }
+        if (st.flash_attention !== null && st.flash_attention !== undefined) {
+          metaBadges += `<span class="meta-tag ${st.flash_attention ? 'meta-fa-on' : 'meta-fa-off'}" title="Flash Attention">${st.flash_attention ? '⚡ FA: On' : '⚡ FA: Off'}</span>`;
+        }
       }
       const metaRow = metaBadges ? `<div style="display:flex; flex-wrap:wrap; gap:0.25rem; margin-top:0.25rem;">${metaBadges}</div>` : '';
 
@@ -2485,12 +2401,10 @@
     activeViewTab = tab;
     const dashBtn = document.getElementById('tab-btn-dashboard');
     const visBtn = document.getElementById('tab-btn-visualizer');
-    const computeBtn = document.getElementById('tab-btn-compute');
     const dashView = document.getElementById('dashboard-view');
     const visView = document.getElementById('visualizer-view');
-    const computeView = document.getElementById('compute-view');
-    [dashBtn, visBtn, computeBtn].forEach(b=>b&&b.classList.remove('active'));
-    [dashView, visView, computeView].forEach(v=>v&&(v.style.display='none'));
+    [dashBtn, visBtn].forEach(b=>b&&b.classList.remove('active'));
+    [dashView, visView].forEach(v=>v&&(v.style.display='none'));
     if (tab === 'dashboard') {
       dashBtn.classList.add('active');
       dashView.style.display = 'flex';
@@ -2498,11 +2412,6 @@
       visBtn.classList.add('active');
       visView.style.display = 'flex';
       loadVisualizerModels();
-    } else if (tab === 'compute') {
-      computeBtn.classList.add('active');
-      computeView.style.display = 'flex';
-      // trigger forge resize + ensure animation running
-      requestAnimationFrame(()=>{ forgeResize(); forgeEnsureRunning(); });
     }
   }
 
@@ -2801,440 +2710,6 @@
     document.getElementById('inspector-modal').style.display = 'none';
   }
 
-  /* =========================================================================
-     ⚡ COMPUTE FORGE — Parallel Token Generation Visualizer
-     Fascinating particle forge expressing compute across all workers
-     ========================================================================= */
-  let forgeCanvas = null, forgeCtx = null, forgeStage = null, forgeSparkCanvas = null, forgeSparkCtx = null;
-  let forgeRunning = false, forgePaused = false, forgeTrail = true, forgeWarp = 1;
-  let forgeParticles = [], forgePulses = [], forgeTickerLines = [];
-  let forgeSparkHistory = [], forgePeakTps = 0, forgeTotalSpawned = 0;
-  let forgeLastFrame = performance.now(), forgeRaf = null;
-  let forgeModelColors = new Map();
-  let forgeLanesCache = [];
-  const FORGE_PALETTE = ['#06b6d4','#6366f1','#10b981','#f59e0b','#f43f5e','#a855f7','#14b8a6','#eab308','#ec4899','#3b82f6','#84cc16','#f97316'];
-  const FORGE_TOKENS_GLYPHS = ['▮','◉','⬢','⬣','⧉','⟡','◆','▰','⬔','⬥'];
-  let forgeGridOffset = 0;
-
-  function forgeGetColor(name) {
-    if (forgeModelColors.has(name)) return forgeModelColors.get(name);
-    let h=0; for(let i=0;i<name.length;i++) h=(h*31+name.charCodeAt(i))>>>0;
-    const c = FORGE_PALETTE[h % FORGE_PALETTE.length];
-    forgeModelColors.set(name, c);
-    return c;
-  }
-  function setForgeSpeed(v){ forgeWarp=parseFloat(v)||1; const l=document.getElementById('forge-speed-lbl'); if(l) l.textContent=forgeWarp.toFixed(1)+'×'; }
-  function setForgeTrail(v){ forgeTrail=!!v; }
-  function toggleForgePause(){
-    forgePaused=!forgePaused;
-    const b=document.getElementById('forge-pause-btn');
-    if(b) b.textContent=forgePaused ? '▶ Resume' : '⏸ Pause';
-  }
-  function forgeBurst(){
-    // spawn 40 burst particles across lanes
-    for(let i=0;i<40;i++){
-      const lane = forgeLanesCache[Math.floor(Math.random()*Math.max(1,forgeLanesCache.length))];
-      const y = lane ? lane.y + lane.h/2 + (Math.random()-0.5)*lane.h*0.5 : 100+Math.random()*300;
-      const col = lane ? lane.color : FORGE_PALETTE[Math.floor(Math.random()*FORGE_PALETTE.length)];
-      forgeParticles.push({
-        x: 88 + Math.random()*120, y, vx: 180+Math.random()*220, vy: (Math.random()-0.5)*18,
-        life: 1, decay: 0.006+Math.random()*0.01, r: 5+Math.random()*4, col, glyph: FORGE_TOKENS_GLYPHS[Math.floor(Math.random()*FORGE_TOKENS_GLYPHS.length)],
-        laneName: lane? lane.name : 'burst', isThinking: Math.random()<0.2, alpha:1
-      });
-    }
-  }
-  function forgeResize(){
-    forgeCanvas = document.getElementById('forge-canvas');
-    forgeStage = document.getElementById('forge-stage');
-    forgeSparkCanvas = document.getElementById('forge-spark');
-    if(forgeSparkCanvas) forgeSparkCtx = forgeSparkCanvas.getContext('2d');
-    if(!forgeCanvas || !forgeStage) return;
-    const rect = forgeStage.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio||1, 2);
-    const w = Math.max(800, Math.floor(rect.width));
-    const h = 520;
-    forgeCanvas.width = Math.floor(w*dpr);
-    forgeCanvas.height = Math.floor(h*dpr);
-    forgeCanvas.style.width = w+'px';
-    forgeCanvas.style.height = h+'px';
-    forgeCtx = forgeCanvas.getContext('2d');
-    forgeCtx.setTransform(dpr,0,0,dpr,0,0);
-    forgeCtx._dprW = w; forgeCtx._dprH = h;
-  }
-  function forgeEnsureRunning(){
-    forgeResize();
-    if(forgeRunning) return;
-    forgeRunning = true;
-    forgeLastFrame = performance.now();
-    const loop = (now)=>{
-      forgeRaf = requestAnimationFrame(loop);
-      if(forgePaused) { forgeLastFrame = now; return; }
-      const dt = Math.min(0.05, (now - forgeLastFrame)/1000) * forgeWarp;
-      forgeLastFrame = now;
-      forgeTick(dt);
-    };
-    forgeRaf = requestAnimationFrame(loop);
-    window.addEventListener('resize', forgeResize);
-  }
-  function hexToRgb(hex){
-    const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
-    return [r,g,b];
-  }
-  function forgeTick(dt){
-    if(!forgeCtx) return;
-    const W = forgeCtx._dprW, H = forgeCtx._dprH;
-    const lanes = forgeLanesCache;
-    const numLanes = Math.max(1, lanes.length);
-    // trail fade vs clear
-    if(forgeTrail){
-      forgeCtx.fillStyle = 'rgba(9,13,22,0.22)';
-      forgeCtx.fillRect(0,0,W,H);
-    } else {
-      forgeCtx.clearRect(0,0,W,H);
-      // subtle bg
-      forgeCtx.fillStyle = 'rgba(9,13,22,0.55)';
-      forgeCtx.fillRect(0,0,W,H);
-    }
-    forgeGridOffset = (forgeGridOffset + dt*38*forgeWarp) % 28;
-    // grid
-    forgeCtx.save();
-    forgeCtx.strokeStyle = 'rgba(255,255,255,0.035)';
-    forgeCtx.lineWidth = 1;
-    for(let x = -28 + forgeGridOffset; x < W; x+=28){
-      forgeCtx.beginPath(); forgeCtx.moveTo(x, 0); forgeCtx.lineTo(x, H); forgeCtx.stroke();
-    }
-    for(let y=0;y<H;y+=28){
-      forgeCtx.beginPath(); forgeCtx.moveTo(0,y); forgeCtx.lineTo(W,y); forgeCtx.stroke();
-    }
-    forgeCtx.restore();
-    // pipeline zones
-    const laneH = Math.min(56, Math.max(28, (H-80) / Math.max(1,numLanes) * 0.88));
-    const gap = 10;
-    const topPad = 62;
-    // draw lanes
-    lanes.forEach((lane, idx)=>{
-      lane.y = topPad + idx*(laneH+gap);
-      lane.h = laneH;
-      lane.x0 = 82; lane.x1 = W - 92;
-      // lane bg pipe
-      const [r,g,b] = hexToRgb(lane.color);
-      // outer glow pipe
-      forgeCtx.fillStyle = `rgba(${r},${g},${b},0.07)`;
-      forgeCtx.strokeStyle = `rgba(${r},${g},${b},0.22)`;
-      forgeCtx.lineWidth = 1;
-      // rounded rect pipe
-      const x=lane.x0, y=lane.y, w=lane.x1-lane.x0, h=lane.h, rad= h/2;
-      forgeCtx.beginPath();
-      if(forgeCtx.roundRect) { forgeCtx.roundRect(x,y,w,h,rad); } else {
-        forgeCtx.moveTo(x+rad,y); forgeCtx.arcTo(x+w,y,x+w,y+h,rad); forgeCtx.arcTo(x+w,y+h,x,y+h,rad); forgeCtx.arcTo(x,y+h,x,y,rad); forgeCtx.arcTo(x,y,x+w,y,rad);
-      }
-      forgeCtx.fill(); forgeCtx.stroke();
-      // inner track dashed flow
-      forgeCtx.save();
-      forgeCtx.strokeStyle = `rgba(${r},${g},${b},0.28)`;
-      forgeCtx.setLineDash([8,8]);
-      forgeCtx.lineDashOffset = -forgeGridOffset*1.4;
-      forgeCtx.lineWidth = 1;
-      forgeCtx.beginPath(); forgeCtx.moveTo(x+12, y+h/2); forgeCtx.lineTo(x+w-12, y+h/2); forgeCtx.stroke();
-      forgeCtx.restore();
-      // left ingest portal
-      forgeCtx.fillStyle = `rgba(${r},${g},${b},0.9)`;
-      forgeCtx.shadowColor = lane.color; forgeCtx.shadowBlur = 10;
-      forgeCtx.beginPath(); forgeCtx.arc(x+8, y+h/2, 6, 0, Math.PI*2); forgeCtx.fill();
-      forgeCtx.shadowBlur = 0;
-      // right judge portal
-      const judgeActive = lane.tps>0 && !lane.isFinished;
-      forgeCtx.fillStyle = judgeActive ? lane.color : 'rgba(255,255,255,0.25)';
-      forgeCtx.strokeStyle = judgeActive ? '#fff' : 'rgba(255,255,255,0.2)';
-      forgeCtx.lineWidth = judgeActive?1.5:1;
-      forgeCtx.beginPath(); forgeCtx.arc(lane.x1-8, y+h/2, 7, 0, Math.PI*2); forgeCtx.fill(); forgeCtx.stroke();
-      if(judgeActive){
-        forgeCtx.strokeStyle = `rgba(${r},${g},${b},0.5)`; forgeCtx.lineWidth=1;
-        forgeCtx.beginPath(); forgeCtx.arc(lane.x1-8, y+h/2, 11, 0, Math.PI*2); forgeCtx.stroke();
-        forgeCtx.beginPath(); forgeCtx.arc(lane.x1-8, y+h/2, 15, 0, Math.PI*2); forgeCtx.stroke();
-      }
-      // lane label left
-      forgeCtx.fillStyle = 'rgba(255,255,255,0.9)';
-      forgeCtx.font = '700 11px Outfit, Inter, sans-serif';
-      forgeCtx.textBaseline = 'middle';
-      // truncate name
-      let nm = lane.name; if(nm.length>18) nm=nm.slice(0,17)+'…';
-      forgeCtx.fillText(nm, x+20, y+10);
-      forgeCtx.fillStyle = 'rgba(148,163,184,0.9)';
-      forgeCtx.font = '500 10px JetBrains Mono, monospace';
-      let bench = lane.bench || 'idle';
-      if(bench.length>22) bench=bench.slice(0,22);
-      forgeCtx.fillText(bench, x+20, y+h-9);
-      // lane right stats
-      forgeCtx.fillStyle = lane.color;
-      forgeCtx.font = '700 11px JetBrains Mono, monospace';
-      forgeCtx.textAlign = 'right';
-      forgeCtx.fillText(lane.tps ? lane.tps.toFixed(1)+' tok/s' : '—', x+w-28, y+11);
-      forgeCtx.fillStyle = 'rgba(226,232,240,0.9)';
-      forgeCtx.font = '500 10px JetBrains Mono, monospace';
-      forgeCtx.fillText(lane.inFlight ? `⏳ ${lane.inFlight} Q • ${lane.scored}/${lane.qTotal}` : (lane.isFinished? '✓ done' : '◌ queued'), x+w-28, y+h-9);
-      forgeCtx.textAlign = 'left';
-      // core hexagon in middle
-      const cx = x + w*0.46, cy = y+h/2;
-      const corePulse = 0.85 + Math.sin(performance.now()*0.004 + idx)*0.15 + (lane.tps? Math.min(0.35, lane.tps/120):0);
-      forgeCtx.save();
-      forgeCtx.translate(cx, cy);
-      forgeCtx.rotate(performance.now()*0.00025*(lane.tps?1:0.2));
-      const hexR = (h*0.42)*corePulse;
-      forgeCtx.fillStyle = `rgba(${r},${g},${b},${lane.tps?0.18:0.06})`;
-      forgeCtx.strokeStyle = `rgba(${r},${g},${b},${lane.tps?0.85:0.3})`;
-      forgeCtx.lineWidth = lane.tps?1.6:1;
-      forgeCtx.shadowColor = lane.color; forgeCtx.shadowBlur = lane.tps?14:0;
-      forgeCtx.beginPath();
-      for(let a=0;a<6;a++){ const ang = (Math.PI/3)*a - Math.PI/6; const px=Math.cos(ang)*hexR, py=Math.sin(ang)*hexR; if(a===0) forgeCtx.moveTo(px,py); else forgeCtx.lineTo(px,py); }
-      forgeCtx.closePath(); forgeCtx.fill(); forgeCtx.stroke();
-      forgeCtx.shadowBlur=0;
-      // inner hex
-      forgeCtx.strokeStyle = `rgba(255,255,255,${lane.tps?0.5:0.15})`; forgeCtx.lineWidth=1;
-      forgeCtx.beginPath(); for(let a=0;a<6;a++){ const ang=(Math.PI/3)*a - Math.PI/6; const px=Math.cos(ang)*hexR*0.52, py=Math.sin(ang)*hexR*0.52; if(a===0) forgeCtx.moveTo(px,py); else forgeCtx.lineTo(px,py); } forgeCtx.closePath(); forgeCtx.stroke();
-      forgeCtx.restore();
-      // inner core dot
-      forgeCtx.fillStyle = lane.tps? '#fff' : 'rgba(255,255,255,0.4)';
-      forgeCtx.beginPath(); forgeCtx.arc(cx, cy, lane.tps?2.5:1.6,0,Math.PI*2); forgeCtx.fill();
-    });
-    if(lanes.length===0){
-      forgeCtx.fillStyle='rgba(148,163,184,0.9)'; forgeCtx.font='600 14px Outfit, sans-serif'; forgeCtx.textAlign='center';
-      forgeCtx.fillText('No active workers — launch a benchmark run to forge tokens', W/2, H/2);
-      forgeCtx.font='500 12px Inter, sans-serif'; forgeCtx.fillStyle='rgba(100,116,139,0.9)';
-      forgeCtx.fillText('Each parallel worker will appear as a lane with live token particles streaming at its tok/s', W/2, H/2+22);
-      forgeCtx.textAlign='left';
-    }
-    // spawn tokens per lane based on TPS
-    lanes.forEach(lane=>{
-      if(lane.isFinished && lane.tps===0) return;
-      let rate = lane.tps || 0;
-      if(rate===0 && !lane.isFinished){
-        // idle workers shimmer occasionally
-        rate = 0.8 + Math.random()*0.7;
-      }
-      // scale rate: tokens per second -> spawn probability per dt
-      // For visual density, 10 tok/s ≈ 4 particles/sec
-      const particlesPerSec = Math.max(0, rate * 0.42);
-      const expected = particlesPerSec * dt;
-      let n = Math.floor(expected);
-      if(Math.random() < (expected - n)) n++;
-      // clamp burst
-      n = Math.min(n, 6);
-      const showThinking = document.getElementById('forge-thinking-toggle')?.checked !== false;
-      for(let k=0;k<n;k++){
-        const isThinking = showThinking && lane.thinkingTokens>0 && Math.random() < 0.18;
-        const col = isThinking ? '#a78bfa' : lane.color;
-        const jitterY = (Math.random()-0.5)* (lane.h*0.32);
-        const speed = 88 + rate*3.2 + Math.random()*42;
-        forgeParticles.push({
-          x: lane.x0 + 16 + Math.random()*10,
-          y: lane.y + lane.h/2 + jitterY,
-          vx: speed, vy: (Math.random()-0.5)*10,
-          life: 1, decay: 0.0025+Math.random()*0.004,
-          r: isThinking? 4+Math.random()*2 : 5+Math.random()*3.2,
-          col, glyph: FORGE_TOKENS_GLYPHS[Math.floor(Math.random()*FORGE_TOKENS_GLYPHS.length)],
-          laneName: lane.name, isThinking, alpha:1, wobble: Math.random()*Math.PI*2, wobbleSpeed: 2+Math.random()*3
-        });
-        forgeTotalSpawned++;
-        if(forgeTickerLines.length<80 && Math.random()<0.22){
-          const g = FORGE_TOKENS_GLYPHS[Math.floor(Math.random()*FORGE_TOKENS_GLYPHS.length)];
-          forgeTickerLines.push(`<span style="color:${col}">${g}</span> <span style="color:#e2e8f0">${escapeHtml(lane.name)}</span> <span style="opacity:0.6">Q#${(lane.activeQ!=null?lane.activeQ+1:'?')} • ${rate.toFixed(1)} tok/s</span>`);
-          if(forgeTickerLines.length>12) forgeTickerLines.shift();
-          const tick = document.getElementById('forge-ticker');
-          if(tick) tick.innerHTML = forgeTickerLines.slice(-6).map(l=>`<div class="forge-ticker-line">${l}</div>`).join('');
-        }
-      }
-    });
-    // occasional idle sparkle even with no lanes
-    if(lanes.length===0 && Math.random()<0.08){
-      forgeParticles.push({
-        x: 120+Math.random()* (W-240), y: 120+Math.random()*200, vx: 60+Math.random()*80, vy: (Math.random()-0.5)*12,
-        life:1, decay:0.008, r:3+Math.random()*2, col: FORGE_PALETTE[Math.floor(Math.random()*FORGE_PALETTE.length)], glyph:'⟡', laneName:'idle', isThinking:false, alpha:1, wobble:0, wobbleSpeed:0
-      });
-    }
-    // update + draw particles
-    for(let i=forgeParticles.length-1;i>=0;i--){
-      const p = forgeParticles[i];
-      p.x += p.vx * dt;
-      p.y += p.vy * dt + Math.sin(performance.now()*0.002 * p.wobbleSpeed + p.wobble)*0.18;
-      p.life -= p.decay * dt*60;
-      if(p.x > W-92){
-        // judge gate impact
-        forgePulses.push({x: W-92, y: p.y, r:3, maxR: 18+Math.random()*12, alpha:0.9, col: p.col, life:1});
-        const judgeEl = document.getElementById('forge-judge-ticker');
-        if(judgeEl && Math.random()<0.35){
-          const verdict = Math.random()<0.72 ? '<span style="color:#10b981">✓ PASS</span>' : (Math.random()<0.5? '<span style="color:#f43f5e">✗ FAIL</span>':'<span style="color:#f59e0b">⚠ ERR</span>');
-          judgeEl.innerHTML = `${verdict} <span style="color:#e2e8f0">${escapeHtml(p.laneName)}</span> <span style="opacity:0.6">${escapeHtml(p.glyph)} token</span>`;
-        }
-        forgeParticles.splice(i,1);
-        continue;
-      }
-      if(p.life<=0 || p.x<0 || p.y<0 || p.y>H){ forgeParticles.splice(i,1); continue; }
-      // draw trail
-      if(forgeTrail){
-        const [r,g,b]=hexToRgb(p.col);
-        forgeCtx.strokeStyle=`rgba(${r},${g},${b},${0.22 * p.life})`;
-        forgeCtx.lineWidth = 2;
-        forgeCtx.beginPath(); forgeCtx.moveTo(p.x - p.vx*0.04, p.y); forgeCtx.lineTo(p.x, p.y); forgeCtx.stroke();
-      }
-      // glow
-      const [r,g,b]=hexToRgb(p.col);
-      forgeCtx.save();
-      forgeCtx.shadowColor = p.col; forgeCtx.shadowBlur = p.isThinking? 14 : 10;
-      forgeCtx.fillStyle = p.isThinking ? `rgba(${r},${g},${b},${0.95*p.life})` : `rgba(${r},${g},${b},${0.92*p.life})`;
-      // token shape: rounded pill + glyph
-      forgeCtx.beginPath();
-      const pr = p.r;
-      if(p.isThinking){
-        forgeCtx.arc(p.x, p.y, pr, 0, Math.PI*2); forgeCtx.fill();
-        forgeCtx.fillStyle='rgba(255,255,255,0.9)'; forgeCtx.font='700 7px JetBrains Mono, monospace'; forgeCtx.textAlign='center'; forgeCtx.textBaseline='middle';
-        forgeCtx.fillText('◐', p.x, p.y+0.5);
-      } else {
-        // pill horizontal
-        forgeCtx.beginPath();
-        if(forgeCtx.roundRect) forgeCtx.roundRect(p.x-pr*1.35, p.y-pr*0.65, pr*2.7, pr*1.3, pr*0.6);
-        else { forgeCtx.rect(p.x-pr*1.35, p.y-pr*0.65, pr*2.7, pr*1.3); }
-        forgeCtx.fill();
-        forgeCtx.fillStyle='rgba(255,255,255,0.96)'; forgeCtx.font='700 '+Math.max(7, pr*1.1)+'px JetBrains Mono, monospace'; forgeCtx.textAlign='center'; forgeCtx.textBaseline='middle';
-        forgeCtx.fillText(p.glyph, p.x, p.y+0.7);
-      }
-      forgeCtx.restore();
-      // inner highlight
-      forgeCtx.fillStyle=`rgba(255,255,255,${0.45*p.life})`;
-      forgeCtx.beginPath(); forgeCtx.arc(p.x-pr*0.3, p.y-pr*0.25, 1.2, 0, Math.PI*2); forgeCtx.fill();
-    }
-    // pulses
-    for(let i=forgePulses.length-1;i>=0;i--){
-      const pul=forgePulses[i];
-      pul.r += dt*62;
-      pul.alpha -= dt*2.2;
-      if(pul.alpha<=0 || pul.r>pul.maxR){ forgePulses.splice(i,1); continue; }
-      const [r,g,b]=hexToRgb(pul.col);
-      forgeCtx.strokeStyle=`rgba(${r},${g},${b},${pul.alpha})`;
-      forgeCtx.lineWidth=1.5;
-      forgeCtx.beginPath(); forgeCtx.arc(pul.x, pul.y, pul.r, 0, Math.PI*2); forgeCtx.stroke();
-      forgeCtx.fillStyle=`rgba(${r},${g},${b},${pul.alpha*0.14})`;
-      forgeCtx.beginPath(); forgeCtx.arc(pul.x, pul.y, pul.r, 0, Math.PI*2); forgeCtx.fill();
-    }
-    // bottom scanline
-    forgeCtx.fillStyle='rgba(99,102,241,0.06)';
-    forgeCtx.fillRect(0, H-1, W* ((performance.now()%3000)/3000), 1);
-    // draw sparkline
-    drawForgeSpark();
-  }
-  function drawForgeSpark(){
-    if(!forgeSparkCtx) return;
-    const c=forgeSparkCanvas, ctx=forgeSparkCtx;
-    const w=c.width, h=c.height;
-    ctx.clearRect(0,0,w,h);
-    if(forgeSparkHistory.length<2) return;
-    const max = Math.max(...forgeSparkHistory, 8);
-    ctx.strokeStyle='rgba(6,182,212,0.9)'; ctx.lineWidth=1.6; ctx.beginPath();
-    forgeSparkHistory.forEach((v,i)=>{
-      const x=(i/(forgeSparkHistory.length-1))*w;
-      const y=h - (v/max)*(h-10) -5;
-      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
-    });
-    ctx.stroke();
-    ctx.lineTo(w,h); ctx.lineTo(0,h); ctx.closePath();
-    const grad=ctx.createLinearGradient(0,0,0,h); grad.addColorStop(0,'rgba(6,182,212,0.22)'); grad.addColorStop(1,'rgba(6,182,212,0)');
-    ctx.fillStyle=grad; ctx.fill();
-  }
-  function updateForgeFromStatus(status, states){
-    if(!states) states = Object.values(status.models||{});
-    const activeModels = states.filter(s=> !s.is_finished && !s.is_failed);
-    const fleetTps = activeModels.reduce((a,s)=>a+(s.avg_tps||0),0);
-    const totalTokens = states.reduce((a,s)=>a+(s.total_tokens||0),0);
-    const inFlight = states.reduce((a,s)=>a+(s.in_flight||0),0);
-    const totalScored = states.reduce((a,s)=>a+(s.scored||0),0);
-    if(fleetTps>forgePeakTps) forgePeakTps=fleetTps;
-    forgeSparkHistory.push(fleetTps);
-    if(forgeSparkHistory.length>42) forgeSparkHistory.shift();
-    // HUD numbers
-    const tpsEl=document.getElementById('forge-tps-val');
-    if(tpsEl) tpsEl.textContent = fleetTps>0? fleetTps.toFixed(1)+' tok/s' : '0.0 tok/s';
-    const wEl=document.getElementById('forge-workers-val'); if(wEl) wEl.textContent = inFlight || activeModels.length || 0;
-    const tokEl=document.getElementById('forge-tokens-val'); if(tokEl) tokEl.textContent = totalTokens.toLocaleString();
-    const peakEl=document.getElementById('forge-tps-peak'); if(peakEl) peakEl.textContent = forgePeakTps.toFixed(1);
-    const avgTokPerQ = totalScored>0? (totalTokens/totalScored).toFixed(1) : '—';
-    const avgEl=document.getElementById('forge-tokens-per-q'); if(avgEl) avgEl.textContent = avgTokPerQ;
-    // util bar: fleetTps scaled + inFlight
-    const maxTheoretical = Math.max(12, (states.length||1)*28);
-    let util = Math.min(98, Math.round((fleetTps / maxTheoretical * 62) + (inFlight*7) + (totalTokens? Math.min(18, totalScored*0.6):0) ));
-    if(!status.is_running && fleetTps===0) util = Math.min(util, 8);
-    const utilFill=document.getElementById('forge-util-fill'); if(utilFill) utilFill.style.width=util+'%';
-    const utilPct=document.getElementById('forge-util-pct'); if(utilPct) utilPct.textContent=util+'%';
-    const badge=document.getElementById('compute-live-badge'); if(badge) badge.textContent = fleetTps>0? fleetTps.toFixed(0)+' TOK/S' : 'IDLE';
-    // kv pressure mock: based on output tokens ratio + inFlight
-    const avgOut = activeModels.length? activeModels.reduce((a,s)=>a+(s.output_tokens||0),0)/activeModels.length : 0;
-    const kvPct = Math.min(96, Math.round(18 + (avgOut/2200)*38 + inFlight*6 + Math.random()*4));
-    const kvFill=document.getElementById('forge-kv-fill'); if(kvFill) kvFill.style.width=kvPct+'%';
-    const kvVal=document.getElementById('forge-kv-val'); if(kvVal) kvVal.textContent=kvPct+'%';
-    // decode/prefill ratio mock
-    const ratioEl=document.getElementById('forge-ratio-val');
-    if(ratioEl){
-      if(fleetTps>0) ratioEl.textContent = (0.72+Math.random()*0.18).toFixed(2)+' decode';
-      else ratioEl.textContent='—';
-    }
-    const sparkLbl=document.getElementById('forge-tps-spark-lbl'); if(sparkLbl) sparkLbl.textContent=fleetTps.toFixed(1)+' tok/s';
-    // build lanes: one lane per model that is not fully removed? Keep all models that have states entry, sorted active first
-    const sorted = [...states].sort((a,b)=>{
-      const aAct = !a.is_finished && !a.is_failed ? 0:1;
-      const bAct = !b.is_finished && !b.is_failed ? 0:1;
-      if(aAct!==bAct) return aAct-bAct;
-      return (b.avg_tps||0)-(a.avg_tps||0);
-    });
-    // if no states, keep empty but maybe show saved? don't—only live matters
-    forgeLanesCache = sorted.slice(0, 8).map(s=>({
-      name: s.name, color: forgeGetColor(s.name),
-      bench: s.current_benchmark_display || s.current_benchmark || (s.is_finished? 'completed' : 'queued'),
-      tps: s.avg_tps || 0, inFlight: s.in_flight || 0,
-      scored: s.scored||0, qTotal: s.q_total||0, isFinished: !!s.is_finished, isFailed: !!s.is_failed,
-      activeQ: s.active_question_id, thinkingTokens: s.thinking_tokens||0, y:0, h:0, x0:0, x1:0
-    }));
-    // legend
-    const legend=document.getElementById('forge-legend');
-    if(legend){
-      if(forgeLanesCache.length===0){
-        legend.innerHTML='<span style="font-size:0.72rem; color:var(--text-dim); background:rgba(9,13,22,0.85); padding:0.3rem 0.6rem; border-radius:20px; border:1px solid var(--border-color);">No active models — launch a run to forge tokens →</span>';
-      } else {
-        legend.innerHTML = forgeLanesCache.map(l=>{
-          const dot = `<span class="forge-legend-dot" style="background:${l.color}; color:${l.color}"></span>`;
-          const tpsTxt = l.tps? l.tps.toFixed(1)+'/s' : 'idle';
-          return `<span class="forge-legend-item" style="border-color:${l.color}40; box-shadow: 0 0 10px ${l.color}22">${dot} ${escapeHtml(l.name)} <span style="opacity:0.7; font-family:'JetBrains Mono',monospace;">${tpsTxt}</span></span>`;
-        }).join('');
-      }
-    }
-    // workers panel
-    const panel=document.getElementById('forge-workers-panel');
-    if(panel){
-      if(forgeLanesCache.length===0){
-        panel.innerHTML='<div class="forge-worker-card" style="grid-column:1/-1; text-align:center; color:var(--text-dim); padding:1.5rem;">No workers active. Click <strong style="color:var(--text-main)">🚀 Launch Run</strong> to ignite the forge.</div>';
-      } else {
-        panel.innerHTML = forgeLanesCache.map(l=>{
-          const [r,g,b]=hexToRgb(l.color);
-          const progPct = l.qTotal? Math.round(l.scored/l.qTotal*100):0;
-          const utilW = Math.min(100, Math.round((l.tps||0)*2.2 + (l.inFlight?18:0)));
-          return `<div class="forge-worker-card" style="--worker-color:${l.color}">
-            <div class="forge-worker-head">
-              <div><div class="forge-worker-name">${escapeHtml(l.name)}</div><div class="forge-worker-bench">${escapeHtml(l.bench)}</div></div>
-              <span style="font-size:0.7rem; font-weight:700; padding:0.2rem 0.5rem; border-radius:20px; background:rgba(${r},${g},${b},0.14); color:${l.color}; border:1px solid rgba(${r},${g},${b},0.3);">${l.isFinished?'✓ done': l.inFlight? '⚡ '+l.inFlight+' active' : '◌ queued'}</span>
-            </div>
-            <div class="forge-util-bar"><div class="forge-util-fill" style="width:${progPct}%; background: linear-gradient(90deg, ${l.color}, #06b6d4);"></div></div>
-            <div style="display:flex; justify-content:space-between; font-size:0.68rem; color:var(--text-dim);"><span>${l.scored}/${l.qTotal} scored • ${progPct}%</span><span style="color:${l.color}; font-weight:700;">${l.tps? l.tps.toFixed(1)+' tok/s' : 'idle'}</span></div>
-            <div class="forge-worker-metrics">
-              <div class="forge-worker-metric"><div class="forge-worker-metric-val" style="color:${l.color}">${l.inFlight||0}</div><div class="forge-worker-metric-lbl">In-Flight</div></div>
-              <div class="forge-worker-metric"><div class="forge-worker-metric-val">${l.tps? l.tps.toFixed(1): '0.0'}</div><div class="forge-worker-metric-lbl">tok/s</div></div>
-              <div class="forge-worker-metric"><div class="forge-worker-metric-val" style="color:var(--accent-green)">${utilW}%</div><div class="forge-worker-metric-lbl">Core Util</div></div>
-            </div>
-          </div>`;
-        }).join('');
-      }
-    }
-  }
-
-  // init forge on load if compute tab maybe not visible — prepare canvas
-  setTimeout(()=>{ try{ forgeResize(); updateForgeFromStatus({models:{}, is_running:false, elapsed_seconds:0}, []); }catch(e){} }, 600);
 
   loadConfig();
   loadVerifierConfig();

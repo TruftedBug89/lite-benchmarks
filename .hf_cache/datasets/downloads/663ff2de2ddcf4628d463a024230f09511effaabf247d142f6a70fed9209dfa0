@@ -1,0 +1,27 @@
+---
+dataset_info:
+  features:
+  - name: question
+    dtype: string
+  - name: solution
+    dtype: string
+  - name: cot_type
+    dtype: string
+  - name: source_type
+    dtype: string
+  - name: metadata
+    dtype: string
+  - name: cot
+    dtype: 'null'
+  splits:
+  - name: train
+    num_bytes: 1963587
+    num_examples: 198
+  download_size: 758829
+  dataset_size: 1963587
+configs:
+- config_name: default
+  data_files:
+  - split: train
+    path: data/train-*
+---

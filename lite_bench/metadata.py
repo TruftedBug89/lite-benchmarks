@@ -344,8 +344,31 @@ def detect_local_model_metadata(
     explicit_kv_quant: str | None = None,
     explicit_flash_attn: bool | None = None,
 ) -> dict:
-    """Detect or aggregate quantization, KV cache quantization, and Flash Attention for local models."""
-    from .providers import is_local_api_base
+    """Detect or aggregate quantization, KV cache quantization, and Flash Attention for local models ONLY."""
+    # User invariant: For online/remote AIs, never show quantization nor flash attention because we don't know it.
+    base_lower = (api_base or "").lower()
+    name_lower = model_name.lower()
+    id_lower = model_id.lower()
+    is_remote = (
+        any(k in base_lower for k in ("192.168.", "10.", "172.")) and not any(k in base_lower for k in ("localhost", "127.0.0.1"))
+        or "192.168.50.57" in name_lower
+        or "endpoint" in name_lower
+        or (api_base and not any(k in base_lower for k in ("localhost", "127.0.0.1", "::1", "1234")))
+    )
+    is_local = (
+        id_lower.startswith(("lm_studio/", "ollama/"))
+        or "localhost" in base_lower
+        or "127.0.0.1" in base_lower
+        or "(local)" in name_lower
+    ) and not is_remote
+
+    if not is_local:
+        return {
+            "quantization": None,
+            "kv_quant": None,
+            "flash_attention": None,
+            "context_length": None,
+        }
 
     quant = explicit_quant
     kv_quant = explicit_kv_quant
@@ -357,11 +380,10 @@ def detect_local_model_metadata(
         quant = extract_quantization(model_name) or extract_quantization(model_id)
 
     # 2. Check LM Studio catalog and concrete configs for matching model.
-    #    Local rig detection parses the URL properly — "1234" appearing in an
-    #    arbitrary URL fragment is not an LM Studio endpoint.
     is_lm_studio = (
         model_id.startswith("lm_studio/")
-        or is_local_api_base(api_base)
+        or "localhost" in base_lower
+        or "127.0.0.1" in base_lower
         or "lm studio" in model_name.lower()
     )
 

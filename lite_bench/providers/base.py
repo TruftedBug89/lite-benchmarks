@@ -121,7 +121,42 @@ def _usage_field(usage: Any, name: str) -> int:
 
 
 def _usage_thinking(usage: Any) -> int:
+    if usage is None:
+        return 0
+    # 1. completion_tokens_details.reasoning_tokens or thinking_tokens
     details = getattr(usage, "completion_tokens_details", None)
     if details is None and isinstance(usage, dict):
         details = usage.get("completion_tokens_details")
-    return _usage_field(details, "reasoning_tokens")
+    if details:
+        val = _usage_field(details, "reasoning_tokens")
+        if val > 0:
+            return val
+        val = _usage_field(details, "thinking_tokens")
+        if val > 0:
+            return val
+
+    # 2. Direct top-level fields on usage object or dict
+    for key in ("reasoning_tokens", "thinking_tokens"):
+        val = _usage_field(usage, key)
+        if val > 0:
+            return val
+
+    # 3. output_token_details / output_tokens_details
+    for field in ("output_token_details", "output_tokens_details"):
+        out_details = getattr(usage, field, None)
+        if out_details is None and isinstance(usage, dict):
+            out_details = usage.get(field)
+        if out_details:
+            for key in ("reasoning_tokens", "thinking_tokens"):
+                val = _usage_field(out_details, key)
+                if val > 0:
+                    return val
+
+    # 4. Implicit reasoning tokens (total_tokens > prompt_tokens + completion_tokens)
+    tot = _usage_field(usage, "total_tokens")
+    inp = _usage_field(usage, "prompt_tokens")
+    out = _usage_field(usage, "completion_tokens")
+    if tot > (inp + out):
+        return tot - (inp + out)
+
+    return 0

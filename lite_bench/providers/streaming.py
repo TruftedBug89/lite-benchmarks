@@ -41,8 +41,34 @@ def _stream_once(
 ) -> tuple[str, str | None, Any, bool]:
     """One streaming request. Returns (text, finish_reason, usage, was_cut)."""
     pieces: list[str] = []
+    reasoning_pieces: list[str] = []
     finish: str | None = None
     usage: Any = None
+
+    def _augment_usage_thinking() -> None:
+        nonlocal usage
+        approx = 0
+        if reasoning_pieces:
+            approx = max(1, int(len("".join(reasoning_pieces).split()) * 1.33))
+        combined = "".join(pieces)
+        if "<think>" in combined and "</think>" in combined:
+            think_part = combined.split("</think>")[0].split("<think>")[-1]
+            approx = max(approx, max(1, int(len(think_part.split()) * 1.33)))
+        if approx > 0:
+            if usage is None:
+                usage = {"reasoning_tokens": approx}
+            elif isinstance(usage, dict):
+                cur = usage.get("reasoning_tokens") or (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
+                if not cur:
+                    usage["reasoning_tokens"] = approx
+            else:
+                det = getattr(usage, "completion_tokens_details", None)
+                cur = getattr(det, "reasoning_tokens", None) or getattr(usage, "reasoning_tokens", None)
+                if not cur:
+                    try:
+                        usage.reasoning_tokens = approx
+                    except Exception:
+                        pass
 
     def _consume(stream: Any) -> None:
         nonlocal finish, usage
@@ -71,6 +97,21 @@ def _stream_once(
                         on_token(content)
                     except Exception:
                         pass
+            # Reasoning models (e.g. LFM, DeepSeek-R1) stream their thinking
+            # via delta.reasoning_content. Forward it to on_token so the live
+            # visualizer shows the thinking process in real time.
+            reasoning = getattr(delta, "reasoning_content", None)
+            if reasoning is None and isinstance(delta, dict):
+                reasoning = delta.get("reasoning_content")
+            if isinstance(reasoning, str) and reasoning:
+                reasoning_pieces.append(reasoning)
+                if on_token:
+                    try:
+                        # Second positional arg marks this as a thinking token so
+                        # the live visualizer can render it in a separate pane.
+                        on_token(reasoning, True)
+                    except Exception:
+                        pass
             fr = getattr(choice, "finish_reason", None)
             if fr is None and isinstance(choice, dict):
                 fr = choice.get("finish_reason")
@@ -83,6 +124,7 @@ def _stream_once(
                "stream_options": {"include_usage": True}}
         )
         _consume(stream)
+        _augment_usage_thinking()
         return "".join(pieces), finish, usage, False
     except Exception as e:
         if pieces:

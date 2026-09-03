@@ -59,63 +59,63 @@ benchmarks:
     enabled: true
     dataset: bigcode/bigcodebench-hard
     split: v0.1.4
-    num_samples: all
+    num_samples: 50
   humanevalplus:
     enabled: true
     dataset: evalplus/humanevalplus
     split: test
-    num_samples: all
+    num_samples: 50
     # revision: "e1f2a3b..."
   mbppplus:
     enabled: true
     dataset: evalplus/mbppplus
     split: test
-    num_samples: all
+    num_samples: 50
   gpqa:
     enabled: true
     dataset: nichenshun/gpqa_diamond
     split: train
-    num_samples: all
+    num_samples: 50
   scibench:
     enabled: true
     dataset: xw27/scibench
     split: train
-    num_samples: all
+    num_samples: 50
   aime:
     enabled: true
     dataset: AI-MO/aimo-validation-aime
     split: train
-    num_samples: all
+    num_samples: 50
   math_500:
     enabled: true
     dataset: HuggingFaceH4/MATH-500
     split: test
-    num_samples: all
+    num_samples: 50
   mmlu_pro:
     enabled: true
     dataset: TIGER-Lab/MMLU-Pro
     split: test
-    num_samples: all
+    num_samples: 50
   ifeval:
     enabled: true
     dataset: google/IFEval
     split: train
-    num_samples: all
+    num_samples: 50
   scicode:
     enabled: true
     dataset: SciCode1/SciCode
     split: test
-    num_samples: all
+    num_samples: 50
   supergpqa:
     enabled: true
     dataset: m-a-p/SuperGPQA
     split: train
-    num_samples: all
+    num_samples: 50
   tau_bench:
     enabled: true
     dataset: amityco/tau-bench-retail-train-next-action
     split: train
-    num_samples: all
+    num_samples: 50
 
 settings:
   seed: 42

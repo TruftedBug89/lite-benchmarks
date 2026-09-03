@@ -35,19 +35,39 @@ def _is_retryable_error(e: Exception) -> bool:
     return not any(hint in s for hint in _NON_RETRYABLE_HINTS)
 
 
+_HTTP_BACKOFF_SCHEDULE: list[float] = [1.0, 16.0, 30.0, 60.0]
 _RETRY_BACKOFF_CAP = 60.0
 _RETRY_JITTER_WINDOW = 5.0
 _RATE_LIMIT_BACKOFF_FLOOR = 60.0
 _RATE_LIMIT_JITTER_WINDOW = 60.0
 
+_RATE_LIMIT_HINTS = ("429", "rate limit", "ratelimit")
 
-def _retry_backoff(attempt: int, err_text: str) -> float:
-    """Seconds to wait before retry number attempt (1-based) of a failure
-    whose lower-cased text is err_text."""
-    if "429" in err_text or "rate limit" in err_text:
+
+def is_http_error(e: Exception | str) -> bool:
+    """True for transient HTTP / network / quota errors that must be retried."""
+    s = str(e).lower()
+    name = type(e).__name__.lower() if isinstance(e, Exception) else ""
+    return any(h in s or h in name for h in (
+        "429", "rate limit", "ratelimit",
+        "500", "502", "503", "504", "internal server", "bad gateway", "service unavailable",
+        "timeout", "timed out", "connection", "remote disconnected", "econnreset",
+        "apitimeouterror", "internalservererror", "ratelimiterror", "connectionerror"
+    ))
+
+
+def _retry_backoff(attempt: int, err_text: str = "") -> float:
+    """Retry backoff with jitter so concurrent workers don't wake in lockstep.
+
+    Rate-limited (429) errors wait out a 60s floor plus a FULL 60s random
+    window (60-120s). Ordinary transient errors keep a capped exponential
+    ramp (5s, 10s, 20s, ... capped at 60s) plus a small jitter window.
+    """
+    low = (err_text or "").lower()
+    if any(h in low for h in _RATE_LIMIT_HINTS):
         return _RATE_LIMIT_BACKOFF_FLOOR + random.uniform(0.0, _RATE_LIMIT_JITTER_WINDOW)
-    backoff = min(_RETRY_BACKOFF_CAP, 5.0 * (2 ** min(attempt - 1, 4)))
-    return backoff + random.uniform(0.0, _RETRY_JITTER_WINDOW)
+    base = min(_RETRY_BACKOFF_CAP, 5.0 * (2.0 ** max(0, attempt - 1)))
+    return base + random.uniform(0.0, min(_RETRY_JITTER_WINDOW, base))
 
 
 # Volatile fields that differ on every attempt of the SAME underlying failure

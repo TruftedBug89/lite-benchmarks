@@ -53,7 +53,7 @@ def generate(
     model: ModelConfig | str,
     prompt: str,
     settings: Settings,
-    on_token: Callable[[str], None] | None = None,
+    on_token: Callable[..., None] | None = None,
 ) -> GenerationResult:
     """Call any LiteLLM-supported model with full telemetry and resilience."""
     if isinstance(model, ModelConfig):
@@ -93,6 +93,22 @@ def generate(
         "timeout": settings.request_timeout,
         "num_retries": 0,
     }
+
+    if local:
+        # Benchmark-standard sampling for local models: greedy decoding
+        # (temperature=0) exactly like lm-evaluation-harness / academic evals,
+        # regardless of whatever temperature/top_p the LM Studio UI preset
+        # has configured. Sending temperature=0 explicitly overrides the
+        # app-side preset per OpenAI-compatible semantics.
+        kwargs["temperature"] = 0.0
+        kwargs["top_p"] = 1.0
+        # No system message: benchmark prompts are self-contained user turns.
+        # LM Studio only injects its own system prompt if the app-side
+        # "default system prompt" preset is enabled AND the request contains
+        # no explicit system message; sending an explicit empty system turn
+        # suppresses that injection so nothing from the LM Studio UI leaks in.
+        if not any(m.get("role") == "system" for m in kwargs["messages"]):
+            kwargs["messages"] = [{"role": "system", "content": ""}] + kwargs["messages"]
 
     if clean_base:
         kwargs["api_base"] = clean_base
@@ -140,6 +156,9 @@ def generate(
                 effort_pre_note = f"reasoning_effort:{_canonical_effort(thinking_effort)}->dropped"
     elif thinking_effort is not None:
         kwargs["reasoning_effort"] = _map_reasoning_effort(str(thinking_effort))
+    else:
+        # User invariant: always use max reasoning on all AIs
+        kwargs["reasoning_effort"] = _map_reasoning_effort("max")
 
     with _stream_first_lock:
         stream_first = (
@@ -256,6 +275,10 @@ def generate(
         input_tokens = int(_usage_field(usage, "prompt_tokens"))
         completion_tokens = int(_usage_field(usage, "completion_tokens"))
         thinking_tokens = int(_usage_thinking(usage))
+
+    if thinking_tokens == 0 and "<think>" in text and "</think>" in text:
+        think_part = text.split("</think>")[0].split("<think>")[-1]
+        thinking_tokens = max(1, int(len(think_part.split()) * 1.33))
 
     if thinking_tokens and thinking_tokens <= completion_tokens:
         output_tokens = completion_tokens - thinking_tokens

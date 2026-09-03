@@ -295,11 +295,15 @@ class LiveModelState:
     benchmark_scores: dict[str, float] = field(default_factory=dict)
     recent_events: list[str] = field(default_factory=list)
     questions: list[dict] = field(default_factory=list)
-    # Live token stream (Compute Forge). stream_text is a rolling tail of the
-    # actual generated text; _token_times feeds a rolling tok/s estimate.
+    # Live token stream. stream_text is a rolling tail of the actual
+    # generated response; stream_reasoning is a separate tail of the model's
+    # thinking tokens (delta.reasoning_content); _token_times feeds a rolling
+    # tok/s estimate.
     stream_text: str = ""
+    stream_reasoning: str = ""
     stream_tokens: int = 0
     _token_times: deque = field(default_factory=lambda: deque(maxlen=512))
+    _q_token_started: bool = False  # reset per question for prefill detection
 
     def add_event(self, msg: str) -> None:
         self.recent_events.append(msg)
@@ -325,10 +329,11 @@ class EngineCallbacksBridge(DefaultEngineCallbacks):
             if state:
                 state.add_event(_scrub_secrets(message))
 
-    def on_token(self, model_name: str, token_text: str) -> None:
-        """Live per-token hook (Compute Forge). Buffers a rolling tail of the
-        actual generated text plus arrival timestamps for a rolling tok/s.
-        Runs on engine worker threads; lock-guarded like every other hook."""
+    def on_token(self, model_name: str, token_text: str, is_reasoning: bool = False) -> None:
+        """Live per-token hook. Buffers separate rolling tails of the model's
+        thinking (reasoning_content) and response content, plus arrival
+        timestamps for a rolling tok/s. Runs on engine worker threads;
+        lock-guarded like every other hook."""
         if self.engine._run_id != self._run_id:
             return
         with self.engine.state_lock:
@@ -336,10 +341,14 @@ class EngineCallbacksBridge(DefaultEngineCallbacks):
             if not state:
                 return
             try:
-                state.stream_text = (state.stream_text + token_text)[-600:]
+                if is_reasoning:
+                    state.stream_reasoning = (state.stream_reasoning + token_text)[-3000:]
+                else:
+                    state.stream_text = (state.stream_text + token_text)[-3000:]
             except TypeError:
                 return
             state.stream_tokens += 1
+            state._q_token_started = True
             state._token_times.append(time.monotonic())
 
     def on_verifier_paused(self, model_name: str, bench_name: str, info: dict) -> None:
@@ -390,6 +399,14 @@ class EngineCallbacksBridge(DefaultEngineCallbacks):
                 state.active_question_id = question_id
                 state.in_flight += 1
                 state.status = "Running"
+                # New question: reset the live stream so the visualizer can
+                # show PREFILL until the first token arrives, then the fresh
+                # thinking/response for exactly this question.
+                state.stream_text = ""
+                state.stream_reasoning = ""
+                state.stream_tokens = 0
+                state._token_times.clear()
+                state._q_token_started = False
                 disp = state.current_benchmark_display or bench_name
                 self.engine._log_locked(f"[{model_name}] ⏳ Q#{question_id + 1}/{total_questions} ({disp}): Generating response...")
 
@@ -973,16 +990,37 @@ class DashboardEngine:
                 # runs (hundreds of questions × several benchmarks × models).
                 d.pop("questions", None)
                 d["_token_times"] = None  # never serialized; replaced by "stream"
-                # Live token stream summary for the Compute Forge: a rolling
-                # tail of real generated text + tok/s over the last 4s window.
+                # Live token stream: separate rolling tails of thinking and
+                # response text + tok/s over the last 4s window.
                 recent = sum(1 for t in s._token_times if now_mono - t <= 4.0)
                 last_age = (now_mono - s._token_times[-1]) if s._token_times else None
                 d["stream"] = {
                     "text": s.stream_text,
+                    "reasoning": s.stream_reasoning,
                     "tokens": s.stream_tokens,
                     "rate": round(recent / 4.0, 1),
                     "active": last_age is not None and last_age <= 2.0,
                 }
+                # Per-question phase for the live visualizer:
+                #   prefill    = question in flight, prompt not yet processed
+                #   generating = tokens flowing
+                #   judging    = generation finished, scoring/verifier running
+                #   idle/done/failed/paused
+                if s.fatal_error or s.is_failed:
+                    phase = "failed"
+                elif s.is_finished:
+                    phase = "done"
+                elif s.is_paused:
+                    phase = "paused"
+                elif s.in_flight <= 0:
+                    phase = "idle"
+                elif not s._q_token_started:
+                    phase = "prefill"
+                elif last_age is not None and last_age <= 5.0:
+                    phase = "generating"
+                else:
+                    phase = "judging"
+                d["phase"] = phase
                 d["accuracy"] = s.accuracy
                 model_states_json[mname] = d
 
@@ -1076,10 +1114,6 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
 
         if path == "/visualizer" or path == "/visualizer.html":
             self._send_file(WEB_DIR / "visualizer.html", "text/html; charset=utf-8")
-            return
-
-        if path == "/compute" or path == "/compute.html":
-            self._send_file(WEB_DIR / "compute.html", "text/html; charset=utf-8")
             return
 
         if path == "/api/config":
@@ -1618,6 +1652,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                         if val and val not in key_envs:
                             self._send_json({"error": f"{field} is not in the server-side registry."}, status=400)
                             return
+                enabled_val = payload.get("enabled")
                 GLOBAL_JUDGE.update_config(
                     primary_model=payload.get("primary_model"),
                     primary_api_base=payload.get("primary_api_base"),
@@ -1625,8 +1660,9 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                     fallback_model=payload.get("fallback_model"),
                     fallback_api_base=payload.get("fallback_api_base"),
                     fallback_key_env=payload.get("fallback_key_env"),
+                    enabled=bool(enabled_val) if enabled_val is not None else None,
                 )
-                self._send_json({"status": "updated"})
+                self._send_json({"status": "updated", "enabled": GLOBAL_JUDGE.config.enabled})
                 return
 
             if path == "/api/verifier/resume":

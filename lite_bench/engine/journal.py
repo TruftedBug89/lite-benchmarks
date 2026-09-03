@@ -74,7 +74,8 @@ def _journal_replay(path: Path, q_hash: str) -> dict[int, dict]:
                 if (
                     isinstance(qi, int)
                     and isinstance(d, dict)
-                    and d.get("status") != "cancelled"
+                    and d.get("status") not in ("cancelled", "http_error", "network_error")
+                    and not d.get("is_http_error")
                 ):
                     done[qi] = d
     except OSError:

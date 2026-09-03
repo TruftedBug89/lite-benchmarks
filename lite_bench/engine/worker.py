@@ -14,7 +14,7 @@ from ..logging_utils import get_logger, log_ref
 from ..providers import GenerationResult, generate, redact_secrets
 from ..results_store import is_fatal_error
 from .callbacks import FatalModelError, _interruptible_sleep
-from .scoring import _error_signature, _is_retryable_error, _retry_backoff
+from .scoring import _error_signature, _is_retryable_error, _retry_backoff, is_http_error
 
 console = Console()
 log = get_logger("engine")
@@ -62,7 +62,16 @@ def process_question(
     log.debug(
         f"[{model.name}] [{bench_name}] Q#{qi} start: prompt_len={len(prompt)} chars"
     )
-    max_attempts: int | None = settings.max_retries if settings.max_retries > 0 else None
+    # settings.max_retries caps TOTAL generate attempts per question.
+    # 0 (the default) means unlimited — retry a transient failure until a good
+    # response arrives or Force Stop is pressed. The 3x circuit breaker below
+    # still protects an unattended run from one hard-down failure repeating.
+    _raw_max = getattr(settings, "max_retries", 0)
+    try:
+        _raw_max = int(_raw_max)
+    except (TypeError, ValueError):
+        _raw_max = 0
+    max_attempts: int | None = _raw_max if _raw_max > 0 else None
     gen_result: GenerationResult | None = None
     gen_error: Exception | None = None
     stopped = False
@@ -89,15 +98,18 @@ def process_question(
                 )
                 raise FatalModelError(f"Fatal error for {model.name}: {redact_secrets(str(e))[:500]}") from e
 
-            # Permanent errors (bad request, context too long, content filter)
-            if not _is_retryable_error(e):
+            # Permanent non-HTTP errors (bad request, context too long, content filter)
+            if not _is_retryable_error(e) and not is_http_error(e):
                 log.warning(
                     f"[{model.name}] [{bench_name}] Q#{qi} permanent error "
                     f"(no retry): {redact_secrets(str(e))[:500]}"
                 )
                 break
 
-            # Circuit breaker: same error repeating 3 times
+            # Circuit breaker: the SAME failure 3x in a row gives up instead of
+            # burning retries forever. Matches on a stable signature (volatile
+            # request ids / timings stripped) and applies to every exception
+            # type, including HTTP/rate-limit errors from a hard-down upstream.
             err_sig = _error_signature(e)
             if err_sig == last_error_sig:
                 consecutive_same_error += 1
@@ -117,9 +129,10 @@ def process_question(
 
             err_str = str(e).lower()
             backoff = _retry_backoff(attempt, err_str)
-            log.debug(
-                f"[{model.name}] [{bench_name}] Q#{qi} attempt {attempt} failed "
-                f"({redact_secrets(str(e))[:500]}); backing off {backoff:.0f}s"
+            max_label = max_attempts if max_attempts is not None else "∞"
+            log.warning(
+                f"[{model.name}] [{bench_name}] Q#{qi} attempt {attempt}/{max_label} failed "
+                f"({redact_secrets(str(e))[:250]}); retrying after {backoff:.0f}s..."
             )
             if on_retry:
                 on_retry(
@@ -154,6 +167,11 @@ def process_question(
             f"[{model.name}] [{bench_name}] Q#{qi} gave up after "
             f"{attempt} attempt(s): {err_msg[:500]}"
         )
+        # A question that never got a usable completion scores 0.0 as a
+        # provider "error" (never silently dropped from the leaderboard).
+        # Transient-outage protection lives one level up: the 3x circuit
+        # breaker ends a hopeless question fast, and the orchestrator aborts
+        # the benchmark after 10 consecutive provider errors.
         return {
             "question_id": qi,
             "status": "error",

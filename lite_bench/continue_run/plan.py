@@ -159,23 +159,30 @@ def plan_continue(
                     )
                     and not existing_b.get("partial")
                 )
-                if complete and q_match and c_match:
+                if complete and q_match:
+                    if not c_match:
+                        # Same questions, but the run conditions (model params,
+                        # settings, sample size) changed — scores are not
+                        # comparable, so re-run instead of silently reusing.
+                        # Legacy results without any conditions_hash are still
+                        # trusted (best effort).
+                        plan.plans.append(BenchPlan(
+                            model.name, bench_name, RERUN_DRIFT,
+                            done=done, total=total,
+                            reason="run conditions changed since the prior run; re-running",
+                        ))
+                        continue
                     plan.plans.append(BenchPlan(
                         model.name, bench_name, SKIP_COMPLETE,
                         done=done, total=total,
                         reason="already completed under identical conditions",
                     ))
                     continue
-                if not c_match or q_drift:
-                    reason = (
-                        "the question sample changed since the prior run; re-running"
-                        if q_drift
-                        else "conditions changed since the prior run; re-running for a clean result"
-                    )
+                if q_drift:
                     plan.plans.append(BenchPlan(
                         model.name, bench_name, RERUN_DRIFT,
                         done=done, total=total,
-                        reason=reason,
+                        reason="the question sample changed since the prior run; re-running",
                     ))
                     continue
                 # Present but incomplete. Treat done==0 (or harness error that
@@ -198,21 +205,34 @@ def plan_continue(
                 ))
                 continue
 
-            # No completed summary — consult the manifest for partial progress.
+            # No completed summary in results — consult the manifest for progress.
             mp = mprog.get(bench_name) if isinstance(mprog, dict) else None
             if isinstance(mp, dict) and mp.get("done", 0) > 0:
-                c_match = mp.get("conditions_hash") in (None, cond_hash)
-                if c_match:
+                done_count = int(mp.get("done", 0))
+                total_count = int(mp.get("total", 0))
+                mp_cond = mp.get("conditions_hash")
+                if isinstance(mp_cond, str) and mp_cond and mp_cond != cond_hash:
+                    # Checkpoint was recorded under different run conditions;
+                    # the engine would refuse to replay its journal, so the
+                    # only honest plan is a fresh re-run, not a resume.
                     plan.plans.append(BenchPlan(
-                        model.name, bench_name, RESUME_PARTIAL,
-                        done=int(mp.get("done", 0)), total=int(mp.get("total", 0)),
-                        reason="checkpoint journal found; resuming remaining questions",
+                        model.name, bench_name, RERUN_DRIFT,
+                        done=done_count, total=total_count,
+                        reason="checkpoint conditions changed since the prior run; re-running",
+                    ))
+                    continue
+                is_mp_complete = mp.get("status") == "complete" or (total_count > 0 and done_count >= total_count)
+                if is_mp_complete:
+                    plan.plans.append(BenchPlan(
+                        model.name, bench_name, SKIP_COMPLETE,
+                        done=done_count, total=total_count,
+                        reason="already completed in prior manifest run",
                     ))
                 else:
                     plan.plans.append(BenchPlan(
-                        model.name, bench_name, RERUN_DRIFT,
-                        done=int(mp.get("done", 0)), total=int(mp.get("total", 0)),
-                        reason="conditions changed since the prior run; re-running for a clean result",
+                        model.name, bench_name, RESUME_PARTIAL,
+                        done=done_count, total=total_count,
+                        reason="checkpoint journal found; resuming remaining questions",
                     ))
                 continue
 

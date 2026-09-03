@@ -278,9 +278,14 @@ class LLMJudge:
         """Evaluate a model candidate response using LLM Judge with failover."""
         with self._lock:
             if not self.config.enabled:
-                raise VerifierUnavailableError(
-                    primary_error="Verifier disabled in configuration",
-                    fallback_error=None,
+                return JudgeResult(
+                    score=0.0,
+                    is_correct=False,
+                    extracted_answer="[Judge Disabled]",
+                    reasoning="LLM Judge is disabled in configuration.",
+                    judge_response="LLM Judge disabled by user.",
+                    provider_used="Disabled",
+                    time_ms=0.0,
                 )
         domain = domain_override or _get_benchmark_domain(bench_name)
         rubric = _RUBRICS.get(domain, _RUBRICS["general"])
@@ -343,6 +348,18 @@ class LLMJudge:
 
     def check_health(self, which: str = "primary") -> HealthCheckResult:
         with self._lock:
+            if not self.config.enabled:
+                return HealthCheckResult(
+                    ok=True,
+                    provider=which,
+                    model="Disabled",
+                    api_base=None,
+                    api_key_env="",
+                    key_found=True,
+                    status_message="LLM Judge is disabled in configuration.",
+                    latency_ms=0.0,
+                    sample_response="Disabled",
+                )
             endpoint = self.config.primary if which == "primary" else self.config.fallback
         if not endpoint or not endpoint.model:
             return HealthCheckResult(

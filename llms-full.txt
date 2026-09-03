@@ -1,32 +1,70 @@
-# Lite Benchmarks - Full AI Agent Documentation
+# Lite Benchmarks — Full AI Agent Documentation
+
+> Start with [`AGENTS.md`](AGENTS.md) (orientation, commands, rules) and
+> [`llms.txt`](llms.txt) (compact summary). This file adds architecture detail.
 
 ## Overview
-Lite Benchmarks is a personal LLM Leaderboard & Benchmark Studio featuring 100% programmatic scoring, deterministic sampling, and a 3-layer sandboxed execution environment.
+Lite Benchmarks is a personal LLM Leaderboard & Benchmark Studio featuring 100%
+programmatic scoring, deterministic sampling, and a 3-layer sandboxed execution
+environment.
+
+## Architecture
+Modular subpackages under `lite_bench/` (all modules <500 LOC):
+
+| Package | Responsibility |
+|---|---|
+| `benchmarks/` (+ `math/`) | Benchmark definitions, thread-safe `BenchmarkRegistry`, `@register_benchmark`, `class_path` swapping in `config.yaml` |
+| `engine/` | Orchestrator, question worker, scoring aggregation, journal crash-recovery, callbacks (`on_token`, `on_question_start/done`) |
+| `providers/` | litellm wrapper: retry/backoff, circuit breakers, streaming continuations, reasoning-effort ladders, token clamping, secret redaction |
+| `verifier/` | Optional LLM-as-judge verifier (answer extraction support; never scoring) |
+| `results/` | Results persistence, schema v2, atomic writes, file locking |
+| `continue_run/` | Run continuation, failure planning, status inspection |
+| `sandbox/` | Unified sandbox: Windows Low-IL/Job Object, Linux namespaces/prctl/rlimit, POSIX fallback |
+| `web/` | HTTP server, SSE event streaming, CSP headers, routes |
+| `cli/` | CLI parsing, execution, interactive modes, display |
+
+Root facades: `bench_192.py` (CLI), `web_app.py` (web server), `windows_sandbox.py`
+(sandbox), `refresh_site.py` (Astro site sync).
+
+## Web dashboard
+- `web/index.html` — main dashboard, single-file HTML/JS (inline styles/scripts, no build step)
+- `web/visualizer.html` — live streaming viewer: per-model token/thinking stream, tok/s, judge verdicts in real time (replaced the old "Compute Forge" particle visualizer)
+- `web/inspector.html` — post-run question inspector (prompt / response / judge detail)
+- `web/compute.html` — legacy standalone page
+- Endpoints: `GET /api/status`, `GET /api/events` (SSE), `GET /api/model-questions?model=...`, `POST /api/run`
 
 ## 3-Layer Sandbox
-1. Layer 1 - Windows Job Object: Enforced by OS kernel. Blocks subprocess spawning, sets UI restrictions.
-2. Layer 2 - Restricted impersonation token: Disables privileges and sets SANDBOX_INERT.
-3. Layer 3 - Python runtime hooks: Deterministic monkey-patching of dangerous endpoints (File I/O, Network, Subprocesses).
+1. Windows Job Object: OS-kernel enforced; blocks subprocess spawning, UI restrictions.
+2. Restricted impersonation token: disables privileges, sets SANDBOX_INERT.
+3. Python runtime hooks: deterministic monkey-patching of file I/O, network, subprocesses.
+On Linux: dedicated namespace / prctl / rlimit confinement with POSIX process-group fallback.
+The sandbox fails closed and requires explicit opt-in (`allow_unsafe_code_execution`).
 
 ## Benchmarks & Datasets
-1. BigCodeBench-Hard (Coding)
-2. HumanEval+ (Coding)
-3. MBPP+ (Coding)
-4. GPQA Diamond (Science)
-5. SciBench (Science)
-6. AIME 2024/2025 (Math)
-7. MATH-500 (Math)
-8. MMLU-Pro (Knowledge)
-9. IFEval (Instruction)
-10. SciCode (Coding)
-11. SuperGPQA (Knowledge)
-12. Tau-Bench (Retail) (Instruction)
+1. BigCodeBench-Hard (Coding) — 2. HumanEval+ (Coding) — 3. MBPP+ (Coding)
+4. GPQA Diamond (Science) — 5. SciBench (Science)
+6. AIME 2024/2025 (Math) — 7. MATH-500 (Math)
+8. MMLU-Pro (Knowledge) — 9. SuperGPQA (Knowledge)
+10. SciCode (Coding) — 11. IFEval (Instruction) — 12. Tau-Bench Retail (Instruction)
 
-## Execution & CLI
-- Local Web UI: `py web_app.py` -> http://127.0.0.1:8000
-- 192.168 Rig Execution: `py bench_192.py`
-The system deterministically samples 50 questions per dataset with seed 42.
+## Models
+- Cloud via litellm (DeepSeek, Groq, Gemini, OpenAI, Anthropic, HuggingFace).
+- Local via LM Studio: `lm_studio/<model-id>` at `http://localhost:1234/v1`, no API key.
+- Local models always run with benchmark-standard sampling (temperature 0, top_p 1)
+  and no system prompt, overriding any LM Studio app-side preset.
 
-## Output and Results
-Results are stored in `results/*.json`. It includes token usage (Input, Output, Thinking), TPS, Latency, and Estimated Cost.
-Metrics use Wilson score confidence intervals for statistical rigor.
+## Execution
+```bash
+pip install -e .[dev]
+py web_app.py          # dashboard at http://127.0.0.1:8000
+py bench_192.py        # CLI / 192.168 rig
+```
+Deterministic sampling: fixed seed 42, ~50 questions per dataset (configurable).
+
+## Results
+Stored in `results/*.json` (schema v2, atomic writes). Includes token usage
+(input/output/thinking), TPS, latency, estimated cost, and Wilson 95% confidence
+intervals. `results/latest.json` feeds the README leaderboard and the Astro site.
+
+## CI
+GitHub Actions (`ci.yml`): `ruff check .` with zero errors and `pytest -q` on Python 3.12.

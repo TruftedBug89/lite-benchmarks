@@ -1,0 +1,62 @@
+---
+dataset_info:
+  features:
+  - name: conversations
+    list:
+    - name: annotations
+      list: 'null'
+    - name: content
+      dtype: string
+    - name: function_call
+      dtype: 'null'
+    - name: name
+      dtype: string
+    - name: role
+      dtype: string
+    - name: tool_call_id
+      dtype: string
+    - name: tool_calls
+      list:
+      - name: function
+        struct:
+        - name: arguments
+          dtype: string
+        - name: name
+          dtype: string
+      - name: id
+        dtype: string
+      - name: type
+        dtype: string
+  - name: answer
+    list:
+    - name: role
+      dtype: string
+    - name: tool_calls
+      list:
+      - name: function
+        struct:
+        - name: arguments
+          dtype: string
+        - name: name
+          dtype: string
+      - name: id
+        dtype: string
+      - name: type
+        dtype: string
+  splits:
+  - name: train
+    num_bytes: 731080
+    num_examples: 82
+  download_size: 240939
+  dataset_size: 731080
+configs:
+- config_name: default
+  data_files:
+  - split: train
+    path: data/train-*
+---
+
+trajectory from tau-bench retail train set with GPT-5 `reasoning_effort='high'`  
+https://github.com/sierra-research/tau-bench/blob/main/tau_bench/envs/retail/tasks_train.py
+
+

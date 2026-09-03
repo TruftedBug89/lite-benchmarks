@@ -68,3 +68,4 @@ brain/
 !results/verifier_config.json
 !results/bench_192.json
 .venv/
+.env.example
