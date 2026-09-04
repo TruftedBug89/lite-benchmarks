@@ -28,7 +28,10 @@ def compute_conditions_fingerprint(
     parts: list[str] = [f"model={model.id}"]
     parts.append(f"api_base={(model.api_base or '').rstrip('/')}")
     parts.append(f"api_key_env={model.api_key_env or ''}")
-    parts.append(f"thinking={model.thinking_effort or ''}")
+    # Unspecified thinking_effort runs as max (providers/runner.py), so
+    # normalize None -> "max": otherwise the same effective conditions
+    # fingerprint differently and a continue needlessly re-runs.
+    parts.append(f"thinking={model.thinking_effort or 'max'}")
     parts.append(f"model_max_tokens={model.max_tokens if model.max_tokens is not None else ''}")
     parts.append(f"quant={model.quantization or ''}")
     parts.append(f"kv_quant={model.kv_quant or ''}")

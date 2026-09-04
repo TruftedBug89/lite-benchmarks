@@ -18,7 +18,7 @@
   "models": [
     {
       "id": "bai/qwen3.8-flash",
-      "name": "Qwen 3.8 Flash (192.168.50.57)",
+      "name": "Qwen 3.8 Flash",
       "api_base": "http://192.168.50.57:8787/v1",
       "api_key_env": null,
       "thinking_effort": "max",
@@ -29,7 +29,7 @@
     },
     {
       "id": "bai/hy3",
-      "name": "HY3 (192.168.50.57)",
+      "name": "HY3 (bai)",
       "api_base": "http://192.168.50.57:8787/v1",
       "api_key_env": null,
       "thinking_effort": "max",
@@ -40,7 +40,7 @@
     },
     {
       "id": "laguna-s-2.1",
-      "name": "Laguna S 2.1 (192.168.50.57)",
+      "name": "Laguna S 2.1",
       "api_base": "http://192.168.50.57:8787/v1",
       "api_key_env": null,
       "thinking_effort": "max",
@@ -51,7 +51,7 @@
     },
     {
       "id": "nvidia/minimaxai/minimax-m3",
-      "name": "MiniMax M3 (192.168.50.57)",
+      "name": "MiniMax M3",
       "api_base": "http://192.168.50.57:8787/v1",
       "api_key_env": null,
       "thinking_effort": "max",
@@ -62,7 +62,7 @@
     },
     {
       "id": "mimo-v2.5",
-      "name": "Mimo v2.5 (192.168.50.57)",
+      "name": "Mimo v2.5",
       "api_base": "http://192.168.50.57:8787/v1",
       "api_key_env": null,
       "thinking_effort": "max",
@@ -159,7 +159,7 @@
     }
   },
   "progress": {
-    "HY3 (192.168.50.57)": {
+    "HY3": {
       "aime": {
         "status": "complete",
         "done": 50,
@@ -201,7 +201,7 @@
         "updated_at": "2026-09-03T21:39:17.041263+00:00"
       }
     },
-    "Qwen 3.8 Flash (192.168.50.57)": {
+    "Qwen 3.8 Flash": {
       "scicode": {
         "status": "complete",
         "done": 50,
@@ -227,7 +227,7 @@
         "updated_at": "2026-09-03T22:35:48.048465+00:00"
       }
     },
-    "Laguna S 2.1 (192.168.50.57)": {
+    "Laguna S 2.1": {
       "bigcodebench_hard": {
         "status": "running",
         "done": 2,

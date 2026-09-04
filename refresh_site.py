@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -41,6 +42,15 @@ _PROVIDER_LABELS = {
     "perplexity": "Perplexity",
     "cohere": "Cohere",
 }
+
+
+_IP_TAG_RE = re.compile(r"\s*\((?:[^()]*\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}[^()]*)\)")
+
+
+def _public_name(model_name: str) -> str:
+    """Strip private-network tags (e.g. " (192.168.x.x)") so endpoint IPs
+    never reach the published site. Render-only; ids and api_base untouched."""
+    return _IP_TAG_RE.sub("", str(model_name)).strip()
 
 
 def provider_for(model_id: str, model_name: str = "") -> str:
@@ -163,7 +173,7 @@ def build_summary(config: Config, results: dict, run_timestamp: str | None = Non
 
         models.append(
             {
-                "name": mname,
+                "name": _public_name(mname),
                 "model_id": mdata.get("model_id", ""),
                 "provider": provider_for(str(mdata.get("model_id", "")), mname),
                 "thinking_effort": mdata.get("thinking_effort"),

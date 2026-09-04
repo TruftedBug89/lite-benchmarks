@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..metadata import BENCHMARK_INFO, CATEGORY_ICONS, CATEGORY_LABELS
-from .context import ReportContext, escape_md_cell, wilson_half_width
+from .context import ReportContext, display_name, escape_md_cell, wilson_half_width
 
 
 def render_header(ctx: ReportContext, lines: list[str]) -> None:
@@ -190,19 +190,27 @@ def render_leaderboard(ctx: ReportContext, lines: list[str]) -> None:
         score = ctx.overall[mname]
         overall_cell = f"**{score * 100:.1f}%**" if score is not None else "N/A"
 
-        is_thinking = (
-            ctx.total_think_tokens.get(mname, 0) > 0
-            or ctx.results.get(mname, {}).get("thinking_effort") is not None
-        )
-        display_name = f"**{escape_md_cell(mname)}** 🧠" if is_thinking else f"**{escape_md_cell(mname)}**"
+        # 🧠 = thinking tokens were actually recorded for this run.
+        # ⚡ = attempted but zero thinking tokens observed (thinking was
+        # requested at max, but the endpoint returned no reasoning output),
+        # so the score reflects answers alone.
+        think = ctx.total_think_tokens.get(mname, 0)
+        attempted = bool(ctx.bench_scores.get(mname))
+        pub = escape_md_cell(display_name(mname))
+        if think > 0:
+            display_name_cell = f"**{pub}** 🧠"
+        elif attempted:
+            display_name_cell = f"**{pub}** ⚡"
+        else:
+            display_name_cell = f"**{pub}**"
 
-        row = f"| {medal} | {display_name} | {overall_cell} |"
+        row = f"| {medal} | {display_name_cell} | {overall_cell} |"
         for cat in ctx.cat_names:
             category_score = ctx.cat_scores[mname].get(cat)
             row += f" {category_score * 100:.1f}% |" if category_score is not None else " N/A |"
         _a(row)
     _a("")
-    _a("*🧠 indicates reasoning models that utilize thinking tokens or have explicit thinking effort configured.*")
+    _a("*🧠 thinking observed (reasoning tokens recorded). ⚡ no-thinking: the run recorded zero thinking tokens — the score reflects answers alone (thinking was requested at max, but the endpoint returned no reasoning output).*")
     _a("")
 
     _a("### Per-Benchmark Scores")
@@ -216,7 +224,7 @@ def render_leaderboard(ctx: ReportContext, lines: list[str]) -> None:
     _a(header)
     _a(sep)
     for mname in ctx.ranked:
-        row = f"| {escape_md_cell(mname)} |"
+        row = f"| {escape_md_cell(display_name(mname))} |"
         for bname in ctx.bench_names:
             s = ctx.bench_scores[mname].get(bname)
             correct = ctx.results[mname].get(bname, {}).get("correct", 0)

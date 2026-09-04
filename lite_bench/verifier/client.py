@@ -61,6 +61,32 @@ _TRANSIENT_HINTS = (
     "temporarily",
 )
 
+_UNSUPPORTED_PARAM_HINTS = (
+    "unsupported",
+    "unexpected keyword",
+    "not supported",
+    "invalid parameter",
+    "unrecognized",
+    "unknown parameter",
+)
+
+
+def _map_judge_effort(effort: str) -> str:
+    """Map a judge thinking level to the provider wire value."""
+    e = (effort or "").strip().lower()
+    if e in ("max", "high"):
+        return "high"
+    if e in ("medium", "mid"):
+        return "medium"
+    if e in ("low", "min"):
+        return "low"
+    return "high"
+
+
+def _is_unsupported_param_error(e: Exception) -> bool:
+    s = str(e).lower()
+    return any(h in s for h in _UNSUPPORTED_PARAM_HINTS)
+
 
 def _is_transient_judge_error(e: Exception) -> bool:
     s = str(e).lower()
@@ -99,9 +125,11 @@ class LLMJudge:
         primary_model: str | None = None,
         primary_api_base: str | None = None,
         primary_key_env: str | None = None,
+        primary_thinking: str | None = None,
         fallback_model: str | None = None,
         fallback_api_base: str | None = None,
         fallback_key_env: str | None = None,
+        fallback_thinking: str | None = None,
         enabled: bool | None = None,
         persist: bool = True,
     ) -> None:
@@ -114,6 +142,9 @@ class LLMJudge:
                 self.config.primary.api_base = primary_api_base.strip() or None
             if primary_key_env is not None:
                 self.config.primary.api_key_env = primary_key_env.strip() or None
+            if primary_thinking is not None:
+                t = primary_thinking.strip().lower()
+                self.config.primary.thinking = t if t in ("max", "high", "medium", "low") else None
 
             if fallback_model is not None:
                 if fallback_model.strip():
@@ -133,6 +164,10 @@ class LLMJudge:
                             self.config.fallback.api_key_env = fallback_key_env.strip() or None
                 else:
                     self.config.fallback = None
+
+            if fallback_thinking is not None and self.config.fallback is not None:
+                t = fallback_thinking.strip().lower()
+                self.config.fallback.thinking = t if t in ("max", "high", "medium", "low") else None
 
             if persist:
                 try:
@@ -164,6 +199,13 @@ class LLMJudge:
             kwargs["api_base"] = api_base
         if api_key:
             kwargs["api_key"] = api_key
+        # The judge itself reasons at high effort (Gemini Flash Lite included):
+        # LiteLLM translates reasoning_effort for providers that support it
+        # (o-series, Anthropic, Gemini thinkingBudget via proxy). Endpoints
+        # that reject the parameter get one fallback call without it.
+        thinking = (endpoint.thinking or "high").strip().lower()
+        if thinking:
+            kwargs["reasoning_effort"] = _map_judge_effort(thinking)
         if endpoint.extra_params:
             for k, v in endpoint.extra_params.items():
                 if k not in ("model", "messages", "api_key", "api_base", "timeout"):
@@ -176,6 +218,17 @@ class LLMJudge:
                 resp = litellm.completion(**kwargs)
                 break
             except Exception as e:
+                if "reasoning_effort" in kwargs and _is_unsupported_param_error(e):
+                    log.warning(
+                        f"Judge endpoint {model} rejected reasoning_effort; "
+                        f"retrying once without it ({scrub(str(e))[:150]})"
+                    )
+                    kwargs.pop("reasoning_effort", None)
+                    try:
+                        resp = litellm.completion(**kwargs)
+                        break
+                    except Exception as e2:
+                        raise e2
                 if attempt < retries and _is_transient_judge_error(e):
                     backoff = min(8.0, 1.5 * (2 ** attempt))
                     log.warning(

@@ -5,39 +5,39 @@
     "models": [
       {
         "id": "deepseek-v4-flash",
-        "name": "DeepSeek v4 Flash (192.168.50.57)"
+        "name": "DeepSeek v4 Flash"
       },
       {
         "id": "hy3",
-        "name": "HY3 (192.168.50.57)"
+        "name": "HY3"
       },
       {
         "id": "laguna-s-2.1",
-        "name": "Laguna S 2.1 (192.168.50.57)"
+        "name": "Laguna S 2.1"
       },
       {
         "id": "mimo-v2.5",
-        "name": "Mimo v2.5 (192.168.50.57)"
+        "name": "Mimo v2.5"
       },
       {
         "id": "muse-spark-1.2",
-        "name": "Muse Spark 1.2 (192.168.50.57)"
+        "name": "Muse Spark 1.2"
       },
       {
         "id": "muse-spark-1.2-contributor",
-        "name": "Muse Spark 1.2 Contributor (192.168.50.57)"
+        "name": "Muse Spark 1.2 Contributor"
       },
       {
         "id": "nemotron-3-ultra",
-        "name": "Nemotron 3 Ultra (192.168.50.57)"
+        "name": "Nemotron 3 Ultra"
       },
       {
         "id": "nemotron-3.5-lightning",
-        "name": "Nemotron 3.5 Lightning (192.168.50.57)"
+        "name": "Nemotron 3.5 Lightning"
       },
       {
         "id": "x-preview-f",
-        "name": "Ox Preview F (192.168.50.57)"
+        "name": "Ox Preview F"
       }
     ],
     "deduplicated_from": {

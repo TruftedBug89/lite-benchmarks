@@ -27,14 +27,15 @@ const items = [
       "Overall score = equal-weight average of completed category scores. Provider outages are excluded, not scored as zero, so one bad API day doesn't sink a model.",
     ],
   },
-  {
-    icon: "⚙️",
-    title: "Inference settings",
-    body: [
-      `temperature ${summary.temperature} · max_tokens ${summary.max_tokens} · 300s timeout per request.`,
-      "Transient errors retry with exponential backoff until a good response arrives; permanent errors (context length, content filter) are never retried.",
-    ],
-  },
+    {
+      icon: "⚙️",
+      title: "Inference settings",
+      body: [
+        `temperature ${summary.temperature} · max_tokens ${summary.max_tokens} · 300s timeout per request.`,
+        "All runs request max reasoning. Models badged ⚡ no thinking returned zero thinking tokens (the endpoint exposed no reasoning output) — their scores reflect answers alone.",
+        "Transient errors retry with backoff until a good response arrives (same failure 3x in a row stops the question); permanent errors (context length, content filter) are never retried.",
+      ],
+    },
 ];
 ---
 

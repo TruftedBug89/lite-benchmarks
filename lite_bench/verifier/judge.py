@@ -101,10 +101,19 @@ class VerifierEndpointConfig:
     api_key_env: str = "VERIFIER_API_KEY"
     temperature: float = 0.0
     max_tokens: int = 4096
+    # Reasoning effort for the judge itself ("max", "high", "medium", "low",
+    # or None to send nothing). The judge must think hard about every
+    # verdict, so this defaults to "high". Sent as ``reasoning_effort``
+    # (mapped to the provider wire value); endpoints that reject the
+    # parameter fall back to a single un-thinking call.
+    thinking: str | None = "high"
     extra_params: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.temperature = max(0.0, min(2.0, float(self.temperature)))
+        if self.thinking is not None:
+            t = str(self.thinking).strip().lower()
+            self.thinking = t if t in ("max", "high", "medium", "low") else None
 
     def resolve_api_key(self) -> str | None:
         """Resolve the API key securely from the environment variable."""

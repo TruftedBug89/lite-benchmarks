@@ -59,6 +59,16 @@ def escape_md_cell(s: str) -> str:
     return str(s).replace("|", r"\|").replace("\n", " ").replace("\r", "")
 
 
+_IP_TAG_RE = re.compile(r"\s*\((?:[^()]*\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}[^()]*)\)")
+
+
+def display_name(model_name: str) -> str:
+    """Public display name for a model: strips private-network tags such as
+    ``" (192.168.x.x)"`` that must never appear on the published leaderboard.
+    Functional endpoint URLs (api_base) are unaffected — this is render-only."""
+    return _IP_TAG_RE.sub("", str(model_name)).strip()
+
+
 def now_utc_str() -> str:
     """Footer timestamp. Honors ``SOURCE_DATE_EPOCH`` (seconds since UTC epoch)
     when set so report generation is reproducible/hermetic; otherwise the

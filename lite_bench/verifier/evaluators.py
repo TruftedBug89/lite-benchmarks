@@ -150,6 +150,11 @@ def load_saved_verifier_config(config_path: str | Path = "results/verifier_confi
                     max_tokens=_num(
                         raw.get("max_tokens", defaults.max_tokens), int, defaults.max_tokens
                     ),
+                    thinking=(
+                        raw.get("thinking", defaults.thinking)
+                        if raw.get("thinking", defaults.thinking) is not None
+                        else None
+                    ),
                     extra_params=dict(extra) if isinstance(extra, dict) else {},
                 )
 
@@ -189,6 +194,7 @@ def save_verifier_config(config: VerifierConfig, config_path: str | Path = "resu
             "api_key_env": ep.api_key_env,
             "temperature": ep.temperature,
             "max_tokens": ep.max_tokens,
+            "thinking": ep.thinking,
             "extra_params": ep.extra_params,
         }
 

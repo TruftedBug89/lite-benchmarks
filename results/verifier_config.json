@@ -5,6 +5,7 @@
     "api_key_env": null,
     "temperature": 0.0,
     "max_tokens": 4096,
+    "thinking": "high",
     "extra_params": {}
   },
   "fallback": {
@@ -13,6 +14,7 @@
     "api_key_env": null,
     "temperature": 0.0,
     "max_tokens": 4096,
+    "thinking": "high",
     "extra_params": {}
   },
   "timeout": 60,

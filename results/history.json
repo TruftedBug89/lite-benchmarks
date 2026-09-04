@@ -16,7 +16,16 @@
   {
     "timestamp": "2026-08-24T02:41:05.960943+00:00",
     "models": {
-      "Ox Preview F (192.168.50.57)": {
+      "Minicpm 5 1B Modified": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "quantization": "Q8",
+        "flash_attention": true
+      },
+      "Ox Preview F": {
         "overall_score": 0.5623,
         "completed_benchmarks": 10,
         "total_benchmarks": 12,
@@ -34,22 +43,24 @@
           "supergpqa": 0.25
         },
         "flash_attention": false
-      },
-      "Minicpm 5 1B Modified": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "quantization": "Q8",
-        "flash_attention": true
       }
     }
   },
   {
     "timestamp": "2026-08-24T02:43:59.822499+00:00",
     "models": {
-      "Ox Preview F (192.168.50.57)": {
+      "Minicpm 5 1B Modified": {
+        "overall_score": 0.0,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "bigcodebench_hard": 0.0
+        },
+        "quantization": "Q8",
+        "flash_attention": true
+      },
+      "Ox Preview F": {
         "overall_score": 0.5623,
         "completed_benchmarks": 10,
         "total_benchmarks": 12,
@@ -67,24 +78,24 @@
           "supergpqa": 0.25
         },
         "flash_attention": false
-      },
-      "Minicpm 5 1B Modified": {
-        "overall_score": 0.0,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "bigcodebench_hard": 0.0
-        },
-        "quantization": "Q8",
-        "flash_attention": true
       }
     }
   },
   {
     "timestamp": "2026-08-24T16:18:22.977492+00:00",
     "models": {
-      "Ox Preview F (192.168.50.57)": {
+      "Minicpm 5 1B Modified": {
+        "overall_score": 0.0,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "bigcodebench_hard": 0.0
+        },
+        "quantization": "Q8",
+        "flash_attention": true
+      },
+      "Ox Preview F": {
         "overall_score": 0.5623,
         "completed_benchmarks": 10,
         "total_benchmarks": 12,
@@ -102,113 +113,12 @@
           "supergpqa": 0.25
         },
         "flash_attention": false
-      },
-      "Minicpm 5 1B Modified": {
-        "overall_score": 0.0,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "bigcodebench_hard": 0.0
-        },
-        "quantization": "Q8",
-        "flash_attention": true
       }
     }
   },
   {
     "timestamp": "2026-09-01T19:44:31.718664+00:00",
     "models": {
-      "Mimo v2.5 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 1,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "HY3 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 1,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "DeepSeek v4 Flash (192.168.50.57)": {
-        "overall_score": 0.68,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 1,
-        "is_complete": true,
-        "benchmarks": {
-          "gpqa": 0.68
-        },
-        "flash_attention": false
-      },
-      "DeepSeek v4 Flash Vision Exp (192.168.50.57)": {
-        "overall_score": 0.92,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 1,
-        "is_complete": true,
-        "benchmarks": {
-          "gpqa": 0.92
-        },
-        "flash_attention": false
-      },
-      "Qwen 3.8 Flash (192.168.50.57)": {
-        "overall_score": 0.64,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 1,
-        "is_complete": true,
-        "benchmarks": {
-          "gpqa": 0.64
-        },
-        "flash_attention": false
-      },
-      "Gemini 3.5 Flash Lite (192.168.50.57)": {
-        "overall_score": 0.88,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 1,
-        "is_complete": true,
-        "benchmarks": {
-          "gpqa": 0.88
-        },
-        "flash_attention": false
-      },
-      "Laguna S 2.1 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 1,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "MiniMax M3 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 1,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "Qwen 3.8 Max Free (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 1,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "Gemini 3.7 Flash (192.168.50.57)": {
-        "overall_score": 1.0,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 1,
-        "is_complete": true,
-        "benchmarks": {
-          "gpqa": 1.0
-        },
-        "flash_attention": false
-      },
       "LFM 2.5 2.6b": {
         "overall_score": 0.0,
         "completed_benchmarks": 1,
@@ -220,102 +130,102 @@
         "quantization": "Q4",
         "kv_quant": "f16",
         "flash_attention": true
+      },
+      "Mimo v2.5": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 1,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "HY3": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 1,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "DeepSeek v4 Flash": {
+        "overall_score": 0.68,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 1,
+        "is_complete": true,
+        "benchmarks": {
+          "gpqa": 0.68
+        },
+        "flash_attention": false
+      },
+      "DeepSeek v4 Flash Vision Exp": {
+        "overall_score": 0.92,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 1,
+        "is_complete": true,
+        "benchmarks": {
+          "gpqa": 0.92
+        },
+        "flash_attention": false
+      },
+      "Qwen 3.8 Flash": {
+        "overall_score": 0.64,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 1,
+        "is_complete": true,
+        "benchmarks": {
+          "gpqa": 0.64
+        },
+        "flash_attention": false
+      },
+      "Gemini 3.5 Flash Lite": {
+        "overall_score": 0.88,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 1,
+        "is_complete": true,
+        "benchmarks": {
+          "gpqa": 0.88
+        },
+        "flash_attention": false
+      },
+      "Laguna S 2.1": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 1,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "MiniMax M3": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 1,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "Qwen 3.8 Max Free": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 1,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "Gemini 3.7 Flash": {
+        "overall_score": 1.0,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 1,
+        "is_complete": true,
+        "benchmarks": {
+          "gpqa": 1.0
+        },
+        "flash_attention": false
       }
     }
   },
   {
     "timestamp": "2026-09-01T19:49:35.801693+00:00",
     "models": {
-      "Mimo v2.5 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 1,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "HY3 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 1,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "DeepSeek v4 Flash (192.168.50.57)": {
-        "overall_score": 0.68,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 1,
-        "is_complete": true,
-        "benchmarks": {
-          "gpqa": 0.68
-        },
-        "flash_attention": false
-      },
-      "DeepSeek v4 Flash Vision Exp (192.168.50.57)": {
-        "overall_score": 0.92,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 1,
-        "is_complete": true,
-        "benchmarks": {
-          "gpqa": 0.92
-        },
-        "flash_attention": false
-      },
-      "Qwen 3.8 Flash (192.168.50.57)": {
-        "overall_score": 0.64,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 1,
-        "is_complete": true,
-        "benchmarks": {
-          "gpqa": 0.64
-        },
-        "flash_attention": false
-      },
-      "Gemini 3.5 Flash Lite (192.168.50.57)": {
-        "overall_score": 0.88,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 1,
-        "is_complete": true,
-        "benchmarks": {
-          "gpqa": 0.88
-        },
-        "flash_attention": false
-      },
-      "Laguna S 2.1 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 1,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "MiniMax M3 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 1,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "Qwen 3.8 Max Free (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 1,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "Gemini 3.7 Flash (192.168.50.57)": {
-        "overall_score": 1.0,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 1,
-        "is_complete": true,
-        "benchmarks": {
-          "gpqa": 1.0
-        },
-        "flash_attention": false
-      },
       "LFM 2.5 2.6b": {
         "overall_score": 0.0,
         "completed_benchmarks": 1,
@@ -327,102 +237,102 @@
         "quantization": "Q4",
         "kv_quant": "f16",
         "flash_attention": true
+      },
+      "Mimo v2.5": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 1,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "HY3": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 1,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "DeepSeek v4 Flash": {
+        "overall_score": 0.68,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 1,
+        "is_complete": true,
+        "benchmarks": {
+          "gpqa": 0.68
+        },
+        "flash_attention": false
+      },
+      "DeepSeek v4 Flash Vision Exp": {
+        "overall_score": 0.92,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 1,
+        "is_complete": true,
+        "benchmarks": {
+          "gpqa": 0.92
+        },
+        "flash_attention": false
+      },
+      "Qwen 3.8 Flash": {
+        "overall_score": 0.64,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 1,
+        "is_complete": true,
+        "benchmarks": {
+          "gpqa": 0.64
+        },
+        "flash_attention": false
+      },
+      "Gemini 3.5 Flash Lite": {
+        "overall_score": 0.88,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 1,
+        "is_complete": true,
+        "benchmarks": {
+          "gpqa": 0.88
+        },
+        "flash_attention": false
+      },
+      "Laguna S 2.1": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 1,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "MiniMax M3": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 1,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "Qwen 3.8 Max Free": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 1,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "Gemini 3.7 Flash": {
+        "overall_score": 1.0,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 1,
+        "is_complete": true,
+        "benchmarks": {
+          "gpqa": 1.0
+        },
+        "flash_attention": false
       }
     }
   },
   {
     "timestamp": "2026-09-01T19:52:57.484460+00:00",
     "models": {
-      "Mimo v2.5 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 1,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "HY3 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 1,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "DeepSeek v4 Flash (192.168.50.57)": {
-        "overall_score": 0.68,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 1,
-        "is_complete": true,
-        "benchmarks": {
-          "gpqa": 0.68
-        },
-        "flash_attention": false
-      },
-      "DeepSeek v4 Flash Vision Exp (192.168.50.57)": {
-        "overall_score": 0.92,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 1,
-        "is_complete": true,
-        "benchmarks": {
-          "gpqa": 0.92
-        },
-        "flash_attention": false
-      },
-      "Qwen 3.8 Flash (192.168.50.57)": {
-        "overall_score": 0.64,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 1,
-        "is_complete": true,
-        "benchmarks": {
-          "gpqa": 0.64
-        },
-        "flash_attention": false
-      },
-      "Gemini 3.5 Flash Lite (192.168.50.57)": {
-        "overall_score": 0.88,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 1,
-        "is_complete": true,
-        "benchmarks": {
-          "gpqa": 0.88
-        },
-        "flash_attention": false
-      },
-      "Laguna S 2.1 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 1,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "MiniMax M3 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 1,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "Qwen 3.8 Max Free (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 1,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "Gemini 3.7 Flash (192.168.50.57)": {
-        "overall_score": 1.0,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 1,
-        "is_complete": true,
-        "benchmarks": {
-          "gpqa": 1.0
-        },
-        "flash_attention": false
-      },
       "LFM 2.5 2.6b": {
         "overall_score": 0.0,
         "completed_benchmarks": 1,
@@ -434,102 +344,102 @@
         "quantization": "Q4",
         "kv_quant": "f16",
         "flash_attention": true
+      },
+      "Mimo v2.5": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 1,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "HY3": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 1,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "DeepSeek v4 Flash": {
+        "overall_score": 0.68,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 1,
+        "is_complete": true,
+        "benchmarks": {
+          "gpqa": 0.68
+        },
+        "flash_attention": false
+      },
+      "DeepSeek v4 Flash Vision Exp": {
+        "overall_score": 0.92,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 1,
+        "is_complete": true,
+        "benchmarks": {
+          "gpqa": 0.92
+        },
+        "flash_attention": false
+      },
+      "Qwen 3.8 Flash": {
+        "overall_score": 0.64,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 1,
+        "is_complete": true,
+        "benchmarks": {
+          "gpqa": 0.64
+        },
+        "flash_attention": false
+      },
+      "Gemini 3.5 Flash Lite": {
+        "overall_score": 0.88,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 1,
+        "is_complete": true,
+        "benchmarks": {
+          "gpqa": 0.88
+        },
+        "flash_attention": false
+      },
+      "Laguna S 2.1": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 1,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "MiniMax M3": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 1,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "Qwen 3.8 Max Free": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 1,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "Gemini 3.7 Flash": {
+        "overall_score": 1.0,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 1,
+        "is_complete": true,
+        "benchmarks": {
+          "gpqa": 1.0
+        },
+        "flash_attention": false
       }
     }
   },
   {
     "timestamp": "2026-09-01T20:14:11.303101+00:00",
     "models": {
-      "Mimo v2.5 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "HY3 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "DeepSeek v4 Flash (192.168.50.57)": {
-        "overall_score": 0.68,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 0.68
-        },
-        "flash_attention": false
-      },
-      "DeepSeek v4 Flash Vision Exp (192.168.50.57)": {
-        "overall_score": 0.92,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 0.92
-        },
-        "flash_attention": false
-      },
-      "Qwen 3.8 Flash (192.168.50.57)": {
-        "overall_score": 0.64,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 0.64
-        },
-        "flash_attention": false
-      },
-      "Gemini 3.5 Flash Lite (192.168.50.57)": {
-        "overall_score": 0.88,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 0.88
-        },
-        "flash_attention": false
-      },
-      "Laguna S 2.1 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "MiniMax M3 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "Qwen 3.8 Max Free (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "Gemini 3.7 Flash (192.168.50.57)": {
-        "overall_score": 1.0,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 1.0
-        },
-        "flash_attention": false
-      },
       "LFM 2.5 2.6b": {
         "overall_score": 0.0,
         "completed_benchmarks": 1,
@@ -551,102 +461,102 @@
         "quantization": "Q4",
         "kv_quant": "f16",
         "flash_attention": true
+      },
+      "Mimo v2.5": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "HY3": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "DeepSeek v4 Flash": {
+        "overall_score": 0.68,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 0.68
+        },
+        "flash_attention": false
+      },
+      "DeepSeek v4 Flash Vision Exp": {
+        "overall_score": 0.92,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 0.92
+        },
+        "flash_attention": false
+      },
+      "Qwen 3.8 Flash": {
+        "overall_score": 0.64,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 0.64
+        },
+        "flash_attention": false
+      },
+      "Gemini 3.5 Flash Lite": {
+        "overall_score": 0.88,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 0.88
+        },
+        "flash_attention": false
+      },
+      "Laguna S 2.1": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "MiniMax M3": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "Qwen 3.8 Max Free": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "Gemini 3.7 Flash": {
+        "overall_score": 1.0,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 1.0
+        },
+        "flash_attention": false
       }
     }
   },
   {
     "timestamp": "2026-09-01T20:33:54.498458+00:00",
     "models": {
-      "Mimo v2.5 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "HY3 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "DeepSeek v4 Flash (192.168.50.57)": {
-        "overall_score": 0.68,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 0.68
-        },
-        "flash_attention": false
-      },
-      "DeepSeek v4 Flash Vision Exp (192.168.50.57)": {
-        "overall_score": 0.92,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 0.92
-        },
-        "flash_attention": false
-      },
-      "Qwen 3.8 Flash (192.168.50.57)": {
-        "overall_score": 0.64,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 0.64
-        },
-        "flash_attention": false
-      },
-      "Gemini 3.5 Flash Lite (192.168.50.57)": {
-        "overall_score": 0.88,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 0.88
-        },
-        "flash_attention": false
-      },
-      "Laguna S 2.1 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "MiniMax M3 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "Qwen 3.8 Max Free (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "Gemini 3.7 Flash (192.168.50.57)": {
-        "overall_score": 1.0,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 1.0
-        },
-        "flash_attention": false
-      },
       "LFM 2.5 2.6b": {
         "overall_score": 0.0,
         "completed_benchmarks": 1,
@@ -668,102 +578,102 @@
         "quantization": "Q4",
         "kv_quant": "f16",
         "flash_attention": true
+      },
+      "Mimo v2.5": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "HY3": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "DeepSeek v4 Flash": {
+        "overall_score": 0.68,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 0.68
+        },
+        "flash_attention": false
+      },
+      "DeepSeek v4 Flash Vision Exp": {
+        "overall_score": 0.92,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 0.92
+        },
+        "flash_attention": false
+      },
+      "Qwen 3.8 Flash": {
+        "overall_score": 0.64,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 0.64
+        },
+        "flash_attention": false
+      },
+      "Gemini 3.5 Flash Lite": {
+        "overall_score": 0.88,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 0.88
+        },
+        "flash_attention": false
+      },
+      "Laguna S 2.1": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "MiniMax M3": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "Qwen 3.8 Max Free": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "Gemini 3.7 Flash": {
+        "overall_score": 1.0,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 1.0
+        },
+        "flash_attention": false
       }
     }
   },
   {
     "timestamp": "2026-09-01T20:43:54.494360+00:00",
     "models": {
-      "Mimo v2.5 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "HY3 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "DeepSeek v4 Flash (192.168.50.57)": {
-        "overall_score": 0.68,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 0.68
-        },
-        "flash_attention": false
-      },
-      "DeepSeek v4 Flash Vision Exp (192.168.50.57)": {
-        "overall_score": 0.92,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 0.92
-        },
-        "flash_attention": false
-      },
-      "Qwen 3.8 Flash (192.168.50.57)": {
-        "overall_score": 0.64,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 0.64
-        },
-        "flash_attention": false
-      },
-      "Gemini 3.5 Flash Lite (192.168.50.57)": {
-        "overall_score": 0.88,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 0.88
-        },
-        "flash_attention": false
-      },
-      "Laguna S 2.1 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "MiniMax M3 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "Qwen 3.8 Max Free (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "Gemini 3.7 Flash (192.168.50.57)": {
-        "overall_score": 1.0,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 1.0
-        },
-        "flash_attention": false
-      },
       "LFM 2.5 2.6b": {
         "overall_score": 0.0,
         "completed_benchmarks": 1,
@@ -787,102 +697,102 @@
         "quantization": "Q4",
         "kv_quant": "f16",
         "flash_attention": true
+      },
+      "Mimo v2.5": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "HY3": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "DeepSeek v4 Flash": {
+        "overall_score": 0.68,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 0.68
+        },
+        "flash_attention": false
+      },
+      "DeepSeek v4 Flash Vision Exp": {
+        "overall_score": 0.92,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 0.92
+        },
+        "flash_attention": false
+      },
+      "Qwen 3.8 Flash": {
+        "overall_score": 0.64,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 0.64
+        },
+        "flash_attention": false
+      },
+      "Gemini 3.5 Flash Lite": {
+        "overall_score": 0.88,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 0.88
+        },
+        "flash_attention": false
+      },
+      "Laguna S 2.1": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "MiniMax M3": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "Qwen 3.8 Max Free": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "Gemini 3.7 Flash": {
+        "overall_score": 1.0,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 1.0
+        },
+        "flash_attention": false
       }
     }
   },
   {
     "timestamp": "2026-09-01T20:47:04.145834+00:00",
     "models": {
-      "Mimo v2.5 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "HY3 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "DeepSeek v4 Flash (192.168.50.57)": {
-        "overall_score": 0.68,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 0.68
-        },
-        "flash_attention": false
-      },
-      "DeepSeek v4 Flash Vision Exp (192.168.50.57)": {
-        "overall_score": 0.92,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 0.92
-        },
-        "flash_attention": false
-      },
-      "Qwen 3.8 Flash (192.168.50.57)": {
-        "overall_score": 0.64,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 0.64
-        },
-        "flash_attention": false
-      },
-      "Gemini 3.5 Flash Lite (192.168.50.57)": {
-        "overall_score": 0.88,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 0.88
-        },
-        "flash_attention": false
-      },
-      "Laguna S 2.1 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "MiniMax M3 (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "Qwen 3.8 Max Free (192.168.50.57)": {
-        "overall_score": null,
-        "completed_benchmarks": 0,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {},
-        "flash_attention": false
-      },
-      "Gemini 3.7 Flash (192.168.50.57)": {
-        "overall_score": 1.0,
-        "completed_benchmarks": 1,
-        "total_benchmarks": 12,
-        "is_complete": false,
-        "benchmarks": {
-          "gpqa": 1.0
-        },
-        "flash_attention": false
-      },
       "LFM 2.5 2.6b": {
         "overall_score": 0.0,
         "completed_benchmarks": 1,
@@ -906,6 +816,96 @@
         "quantization": "Q4",
         "kv_quant": "f16",
         "flash_attention": true
+      },
+      "Mimo v2.5": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "HY3": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "DeepSeek v4 Flash": {
+        "overall_score": 0.68,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 0.68
+        },
+        "flash_attention": false
+      },
+      "DeepSeek v4 Flash Vision Exp": {
+        "overall_score": 0.92,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 0.92
+        },
+        "flash_attention": false
+      },
+      "Qwen 3.8 Flash": {
+        "overall_score": 0.64,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 0.64
+        },
+        "flash_attention": false
+      },
+      "Gemini 3.5 Flash Lite": {
+        "overall_score": 0.88,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 0.88
+        },
+        "flash_attention": false
+      },
+      "Laguna S 2.1": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "MiniMax M3": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "Qwen 3.8 Max Free": {
+        "overall_score": null,
+        "completed_benchmarks": 0,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {},
+        "flash_attention": false
+      },
+      "Gemini 3.7 Flash": {
+        "overall_score": 1.0,
+        "completed_benchmarks": 1,
+        "total_benchmarks": 12,
+        "is_complete": false,
+        "benchmarks": {
+          "gpqa": 1.0
+        },
+        "flash_attention": false
       }
     }
   }

@@ -128,9 +128,9 @@ settings:
   # number caps attempts. Permanent errors (context length, content filter)
   # are never retried — they can never succeed.
   max_retries: 0
-  # Gentle multi-model concurrency tailored for Raspberry Pi gateway stability
-  max_concurrency: 2
-  max_concurrent_models: 2
+  # Default multi-model concurrency configured for Endpoint 57 / high-throughput gateway
+  max_concurrency: 4
+  max_concurrent_models: 4
   results_dir: results
   charts_dir: charts
   allow_unsafe_code_execution: true

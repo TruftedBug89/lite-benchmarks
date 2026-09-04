@@ -120,7 +120,7 @@ class Settings:
     # additionally gives up after the same error repeats 3x in a row.
     # Permanent errors (context length, content filter) never retry.
     max_retries: int = 10
-    max_concurrency: int = 5
+    max_concurrency: int = 4
     max_concurrent_models: int = 4
     results_dir: str = "results"
     charts_dir: str = "charts"
@@ -420,7 +420,7 @@ def load_config(path: str | Path = "config.yaml") -> Config:
             raw_settings.get("code_exec_timeout", 15), "settings.code_exec_timeout"
         ),
         max_retries=_nonnegative_int(raw_settings.get("max_retries", Settings.max_retries), "settings.max_retries"),
-        max_concurrency=_positive_int(raw_settings.get("max_concurrency", 5), "settings.max_concurrency"),
+        max_concurrency=_positive_int(raw_settings.get("max_concurrency", 4), "settings.max_concurrency"),
         max_concurrent_models=_positive_int(
             raw_settings.get("max_concurrent_models", 4),
             "settings.max_concurrent_models",

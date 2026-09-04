@@ -122,33 +122,33 @@ Then select models, pick benchmarks, hit **Run Benchmarks**, and **Generate Repo
 
 | Rank | Model | Overall | 💻 Coding | 🔬 Science | 📐 Math | 📚 Knowledge | 📋 Instruction |
 |:----:|-------|:-------:|:-------:|:-------:|:-------:|:-------:|:-------:|
-| 🥇 | **Gemini 3.7 Flash (192.168.50.57)** | **73.9%** | 48.5% | 84.0% | 97.0% | 82.0% | 58.0% |
-| 🥈 | **Gemini 3.5 Flash Lite (192.168.50.57)** | **67.6%** | 46.0% | 77.0% | 88.0% | 74.0% | 53.0% |
-| 🥉 | **Mimo v2.5 (192.168.50.57)** 🧠 | **62.0%** | 62.0% | N/A | N/A | N/A | N/A |
-| 4 | **DeepSeek v4 Flash (192.168.50.57)** 🧠 | **56.8%** | 42.0% | 52.0% | 77.0% | 68.0% | 45.0% |
-| 5 | **Qwen 3.8 Flash (192.168.50.57)** 🧠 | **56.0%** | 54.0% | 58.0% | N/A | N/A | N/A |
-| 6 | **DeepSeek v4 Flash Vision Exp (192.168.50.57)** 🧠 | **54.8%** | 37.0% | 70.0% | 61.0% | 63.0% | 43.0% |
-| 7 | **HY3 (192.168.50.57)** 🧠 | **51.3%** | 51.3% | N/A | N/A | N/A | N/A |
-| 8 | **Laguna S 2.1 (192.168.50.57)** 🧠 | N/A | N/A | N/A | N/A | N/A | N/A |
-| 9 | **MiniMax M3 (192.168.50.57)** 🧠 | N/A | N/A | N/A | N/A | N/A | N/A |
-| 10 | **Qwen 3.8 Max Free (192.168.50.57)** 🧠 | N/A | N/A | N/A | N/A | N/A | N/A |
+| 🥇 | **Gemini 3.7 Flash** ⚡ | **73.9%** | 48.5% | 84.0% | 97.0% | 82.0% | 58.0% |
+| 🥈 | **Gemini 3.5 Flash Lite** ⚡ | **67.6%** | 46.0% | 77.0% | 88.0% | 74.0% | 53.0% |
+| 🥉 | **Mimo v2.5** ⚡ | **62.0%** | 62.0% | N/A | N/A | N/A | N/A |
+| 4 | **DeepSeek v4 Flash** 🧠 | **56.8%** | 42.0% | 52.0% | 77.0% | 68.0% | 45.0% |
+| 5 | **Qwen 3.8 Flash** 🧠 | **55.3%** | 40.5% | 58.0% | 93.0% | 41.0% | 44.0% |
+| 6 | **DeepSeek v4 Flash Vision Exp** 🧠 | **54.8%** | 37.0% | 70.0% | 61.0% | 63.0% | 43.0% |
+| 7 | **HY3** 🧠 | **44.9%** | 51.3% | 69.0% | 88.0% | 16.0% | 0.0% |
+| 8 | **Laguna S 2.1** | N/A | N/A | N/A | N/A | N/A | N/A |
+| 9 | **MiniMax M3** | N/A | N/A | N/A | N/A | N/A | N/A |
+| 10 | **Qwen 3.8 Max Free** | N/A | N/A | N/A | N/A | N/A | N/A |
 
-*🧠 indicates reasoning models that utilize thinking tokens or have explicit thinking effort configured.*
+*🧠 thinking observed (reasoning tokens recorded). ⚡ no-thinking: the run recorded zero thinking tokens — the score reflects answers alone (thinking was requested at max, but the endpoint returned no reasoning output).*
 
 ### Per-Benchmark Scores
 
 | Model | BigCodeBench-Hard | HumanEval+ | MBPP+ | GPQA Diamond | SciBench | AIME 2024/2025 | MATH-500 | MMLU-Pro | IFEval | SciCode | SuperGPQA | Tau-Bench (Retail) |
 |-------|:-------:|:-------:|:-------:|:-------:|:-------:|:-------:|:-------:|:-------:|:-------:|:-------:|:-------:|:-------:|
-| Gemini 3.7 Flash (192.168.50.57) | 6% (3.0/50) ±7.1pp | 100% (50.0/50) ±3.6pp | 88% (44.0/50) ±9.1pp | 100% (50.0/50) ±3.6pp | 68% (34.0/50) ±12.5pp | 98% (49.0/50) ±5.1pp | 96% (48.0/50) ±6.2pp | 90% (45.0/50) ±8.5pp | 92% (46.0/50) ±7.8pp | 0% (0.0/50) ±3.6pp | 74% (37.0/50) ±11.8pp | 24% (12.0/50) ±11.6pp |
-| Gemini 3.5 Flash Lite (192.168.50.57) | 4% (2.0/50) ±6.2pp | 100% (50.0/50) ±3.6pp | 80% (40.0/50) ±10.9pp | 88% (44.0/50) ±9.1pp | 66% (33.0/50) ±12.7pp | 80% (40.0/50) ±10.9pp | 96% (48.0/50) ±6.2pp | 90% (45.0/50) ±8.5pp | 92% (46.0/50) ±7.8pp | 0% (0.0/50) ±3.6pp | 58% (29.0/50) ±13.2pp | 14% (7.0/50) ±9.6pp |
-| Mimo v2.5 (192.168.50.57) | 12% (6.0/50) ±9.1pp | 98% (49.0/50) ±5.1pp | 76% (38.0/50) ±11.6pp | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
-| DeepSeek v4 Flash (192.168.50.57) | 2% (1.0/50) ±5.1pp | 86% (43.0/50) ±9.6pp | 80% (40.0/50) ±10.9pp | 68% (34.0/50) ±12.5pp | 36% (18.0/50) ±12.9pp | 78% (39.0/50) ±11.2pp | 76% (38.0/50) ±11.6pp | 78% (39.0/50) ±11.2pp | 78% (39.0/50) ±11.2pp | 0% (0.0/50) ±3.6pp | 58% (29.0/50) ±13.2pp | 12% (6.0/50) ±9.1pp |
-| Qwen 3.8 Flash (192.168.50.57) | 2% (1.0/50) ±5.1pp | 90% (45.0/50) ±8.5pp | 70% (35.0/50) ±12.3pp | 64% (32.0/50) ±12.9pp | 52% (26.0/50) ±13.3pp | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
-| DeepSeek v4 Flash Vision Exp (192.168.50.57) | 4% (2.0/50) ±6.2pp | 68% (34.0/50) ±12.5pp | 76% (38.0/50) ±11.6pp | 92% (46.0/50) ±7.8pp | 48% (24.0/50) ±13.3pp | 48% (24.0/50) ±13.3pp | 74% (37.0/50) ±11.8pp | 64% (32.0/50) ±12.9pp | 76% (38.0/50) ±11.6pp | 0% (0.0/50) ±3.6pp | 62% (31.0/50) ±13.0pp | 10% (5.0/50) ±8.5pp |
-| HY3 (192.168.50.57) | 2% (1.0/50) ±5.1pp | 72% (36.0/50) ±12.1pp | 80% (40.0/50) ±10.9pp | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
-| Laguna S 2.1 (192.168.50.57) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
-| MiniMax M3 (192.168.50.57) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
-| Qwen 3.8 Max Free (192.168.50.57) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Gemini 3.7 Flash | 6% (3.0/50) ±7.1pp | 100% (50.0/50) ±3.6pp | 88% (44.0/50) ±9.1pp | 100% (50.0/50) ±3.6pp | 68% (34.0/50) ±12.5pp | 98% (49.0/50) ±5.1pp | 96% (48.0/50) ±6.2pp | 90% (45.0/50) ±8.5pp | 92% (46.0/50) ±7.8pp | 0% (0.0/50) ±3.6pp | 74% (37.0/50) ±11.8pp | 24% (12.0/50) ±11.6pp |
+| Gemini 3.5 Flash Lite | 4% (2.0/50) ±6.2pp | 100% (50.0/50) ±3.6pp | 80% (40.0/50) ±10.9pp | 88% (44.0/50) ±9.1pp | 66% (33.0/50) ±12.7pp | 80% (40.0/50) ±10.9pp | 96% (48.0/50) ±6.2pp | 90% (45.0/50) ±8.5pp | 92% (46.0/50) ±7.8pp | 0% (0.0/50) ±3.6pp | 58% (29.0/50) ±13.2pp | 14% (7.0/50) ±9.6pp |
+| Mimo v2.5 | 12% (6.0/50) ±9.1pp | 98% (49.0/50) ±5.1pp | 76% (38.0/50) ±11.6pp | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| DeepSeek v4 Flash | 2% (1.0/50) ±5.1pp | 86% (43.0/50) ±9.6pp | 80% (40.0/50) ±10.9pp | 68% (34.0/50) ±12.5pp | 36% (18.0/50) ±12.9pp | 78% (39.0/50) ±11.2pp | 76% (38.0/50) ±11.6pp | 78% (39.0/50) ±11.2pp | 78% (39.0/50) ±11.2pp | 0% (0.0/50) ±3.6pp | 58% (29.0/50) ±13.2pp | 12% (6.0/50) ±9.1pp |
+| Qwen 3.8 Flash | 2% (1.0/50) ±5.1pp | 90% (45.0/50) ±8.5pp | 70% (35.0/50) ±12.3pp | 64% (32.0/50) ±12.9pp | 52% (26.0/50) ±13.3pp | 94% (47.0/50) ±7.1pp | 92% (46.0/50) ±7.8pp | 82% (41.0/50) ±10.5pp | 88% (44.0/50) ±9.1pp | 0% (0.0/50) ±3.6pp | 0% (0/50) ±3.6pp | 0% (0/50) ±3.6pp |
+| DeepSeek v4 Flash Vision Exp | 4% (2.0/50) ±6.2pp | 68% (34.0/50) ±12.5pp | 76% (38.0/50) ±11.6pp | 92% (46.0/50) ±7.8pp | 48% (24.0/50) ±13.3pp | 48% (24.0/50) ±13.3pp | 74% (37.0/50) ±11.8pp | 64% (32.0/50) ±12.9pp | 76% (38.0/50) ±11.6pp | 0% (0.0/50) ±3.6pp | 62% (31.0/50) ±13.0pp | 10% (5.0/50) ±8.5pp |
+| HY3 | 2% (1.0/50) ±5.1pp | 72% (36.0/50) ±12.1pp | 80% (40.0/50) ±10.9pp | 86% (43.0/50) ±9.6pp | 52% (26.0/50) ±13.3pp | 82% (41.0/50) ±10.5pp | 94% (47.0/50) ±7.1pp | 16% (8.0/50) ±10.1pp | 0% (0/50) ±3.6pp | N/A | N/A | N/A |
+| Laguna S 2.1 | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| MiniMax M3 | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Qwen 3.8 Max Free | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
 *±pp indicates 95% Wilson score confidence interval half-width.*
 
@@ -194,18 +194,18 @@ Then select models, pick benchmarks, hit **Run Benchmarks**, and **Generate Repo
 
 | Model | Input | Output | Thinking | Total | Out % | Think % | Avg TPS | Avg Time | Est. Cost |
 |-------|------:|-------:|---------:|------:|------:|--------:|--------:|---------:|----------:|
-| Gemini 3.7 Flash (192.168.50.57) | 314,999 | 204,193 | 0 | 519,192 | 39% | — | 22.7 | 14.5s | — |
-| Gemini 3.5 Flash Lite (192.168.50.57) | 314,999 | 202,689 | 0 | 517,688 | 39% | — | 78.4 | 6.2s | — |
-| Mimo v2.5 (192.168.50.57) | 57,723 | 234,435 | 0 | 292,158 | 80% | — | 61.4 | 23.8s | — |
-| DeepSeek v4 Flash (192.168.50.57) | 243,326 | 116,314 | 1,500,068 | 1,859,708 | 6% | 81% | 89.1 | 43.7s | — |
-| Qwen 3.8 Flash (192.168.50.57) | 48,824 | 35,256 | 1,188,498 | 1,272,578 | 3% | 93% | 104.6 | 51.9s | — |
-| DeepSeek v4 Flash Vision Exp (192.168.50.57) | 241,244 | 69,356 | 1,663,159 | 1,973,759 | 4% | 84% | 85.0 | 61.6s | — |
-| HY3 (192.168.50.57) | 19,554 | 18,435 | 353,146 | 391,135 | 5% | 90% | 117.8 | 23.6s | — |
-| Laguna S 2.1 (192.168.50.57) | 0 | 0 | 0 | 0 | — | — | — | — | — |
-| MiniMax M3 (192.168.50.57) | 0 | 0 | 0 | 0 | — | — | — | — | — |
-| Qwen 3.8 Max Free (192.168.50.57) | 0 | 0 | 0 | 0 | — | — | — | — | — |
+| Gemini 3.7 Flash | 314,999 | 204,193 | 0 ⚡ | 519,192 | 39% | — | 22.7 | 14.5s | — |
+| Gemini 3.5 Flash Lite | 314,999 | 202,689 | 0 ⚡ | 517,688 | 39% | — | 78.4 | 6.2s | — |
+| Mimo v2.5 | 57,723 | 234,435 | 0 ⚡ | 292,158 | 80% | — | 61.4 | 23.8s | — |
+| DeepSeek v4 Flash | 243,326 | 116,314 | 1,500,068 | 1,859,708 | 6% | 81% | 89.1 | 43.7s | — |
+| Qwen 3.8 Flash | 98,983 | 99,178 | 2,038,234 | 2,236,395 | 4% | 91% | 93.4 | 69.9s | — |
+| DeepSeek v4 Flash Vision Exp | 241,244 | 69,356 | 1,663,159 | 1,973,759 | 4% | 84% | 85.0 | 61.6s | — |
+| HY3 | 53,307 | 54,796 | 1,897,742 | 2,005,845 | 3% | 95% | 103.7 | 72.3s | — |
+| Laguna S 2.1 | 0 | 0 | 0 | 0 | — | — | — | — | — |
+| MiniMax M3 | 0 | 0 | 0 | 0 | — | — | — | — | — |
+| Qwen 3.8 Max Free | 0 | 0 | 0 | 0 | — | — | — | — | — |
 
-*TPS = output tokens/second (cloud APIs only, skipped for local models). Est. Cost calculated via LiteLLM cost tables.*
+*TPS = output tokens/second (cloud APIs only, skipped for local models). Est. Cost calculated via LiteLLM cost tables. 0 ⚡ = no thinking tokens recorded for that run (score reflects answers alone).*
 
 ## 🏗️ Architecture
 
@@ -351,7 +351,7 @@ models:
 
 <div align="center">
 
-*Auto-generated by [lite-benchmarks](.) on 2026-09-01 12:01 UTC · Licensed under [MIT](LICENSE) · Built with [litellm](https://github.com/BerriAI/litellm) + [HuggingFace Datasets](https://github.com/huggingface/datasets)*
+*Auto-generated by [lite-benchmarks](.) on 2026-09-04 12:21 UTC · Licensed under [MIT](LICENSE) · Built with [litellm](https://github.com/BerriAI/litellm) + [HuggingFace Datasets](https://github.com/huggingface/datasets)*
 
 **⭐ Star this repo if you find it useful!**
 

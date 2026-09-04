@@ -110,10 +110,16 @@ const ranks = computeRanks(models.map((m) => m.overall));
                     <span class="min-w-0">
                       <span class="flex items-center gap-2">
                         <span class="truncate text-sm font-medium">{m.name}</span>
-                        {m.thinking_effort && (
-                          <span class="rounded-full border border-edge bg-panel-2/50 px-1.5 py-px font-mono text-[10px] text-muted" title="Reasoning model with explicit thinking effort">
+                        {m.tokens.thinking > 0 ? (
+                          <span class="rounded-full border border-edge bg-panel-2/50 px-1.5 py-px font-mono text-[10px] text-muted" title="Thinking observed — reasoning tokens were recorded for this run">
                             🧠 {m.thinking_effort}
                           </span>
+                        ) : (
+                          m.completed_benchmarks > 0 && (
+                            <span class="rounded-full border border-edge bg-panel-2/50 px-1.5 py-px font-mono text-[10px] text-muted" title="No thinking tokens recorded for this run — score reflects answers alone (thinking was requested at max, but the endpoint returned no reasoning output)">
+                              ⚡ no thinking
+                            </span>
+                          )
                         )}
                       </span>
                       <span class="block truncate font-mono text-[11px] text-muted">

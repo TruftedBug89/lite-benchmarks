@@ -177,11 +177,22 @@ def run_single_benchmark(
     harness_problem = False
     fatal_encountered = False
 
-    is_local_model = model.id.startswith(("lm_studio/", "ollama/")) or (
-        isinstance(model.api_base, str) and is_local_api_base(model.api_base)
+    # Endpoint 57 / remote gateways (e.g. 192.168.50.57:8787) are remote proxy endpoints,
+    # not single-batch local GPU inference engines. Do not throttle them to concurrency=1.
+    is_endpoint_57 = isinstance(model.api_base, str) and (
+        "192.168.50.57" in model.api_base or ":8787" in model.api_base
+    )
+    is_local_model = not is_endpoint_57 and (
+        model.id.startswith(("lm_studio/", "ollama/"))
+        or (isinstance(model.api_base, str) and is_local_api_base(model.api_base))
     )
     if is_local_model and "concurrency" not in model.extra_params:
         effective_concurrency = min(settings.max_concurrency, 1)
+    elif "concurrency" in model.extra_params:
+        try:
+            effective_concurrency = max(1, int(model.extra_params["concurrency"]))
+        except (ValueError, TypeError):
+            effective_concurrency = max(1, settings.max_concurrency)
     else:
         effective_concurrency = max(1, settings.max_concurrency)
 

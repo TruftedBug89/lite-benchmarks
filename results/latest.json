@@ -17,7 +17,7 @@
     "max_concurrent_models": 2
   },
   "models": {
-    "Mimo v2.5 (192.168.50.57)": {
+    "Mimo v2.5": {
       "model_id": "mimo-v2.5",
       "thinking_effort": "max",
       "flash_attention": false,
@@ -3414,7 +3414,7 @@
         "total_time_ms": 1106454.7
       }
     },
-    "HY3 (192.168.50.57)": {
+    "HY3": {
       "model_id": "hy3",
       "thinking_effort": "max",
       "flash_attention": false,
@@ -12090,7 +12090,7 @@
         ]
       }
     },
-    "DeepSeek v4 Flash (192.168.50.57)": {
+    "DeepSeek v4 Flash": {
       "model_id": "bai/deepseek-v4-flash",
       "thinking_effort": "max",
       "flash_attention": false,
@@ -23523,7 +23523,7 @@
         "total_time_ms": 234211.4
       }
     },
-    "DeepSeek v4 Flash Vision Exp (192.168.50.57)": {
+    "DeepSeek v4 Flash Vision Exp": {
       "model_id": "bai/deepseek-v4-flash-vision-exp",
       "thinking_effort": "max",
       "flash_attention": false,
@@ -34856,7 +34856,7 @@
         "total_time_ms": 328610.4
       }
     },
-    "Qwen 3.8 Flash (192.168.50.57)": {
+    "Qwen 3.8 Flash": {
       "model_id": "bai/qwen3.8-flash",
       "thinking_effort": "max",
       "flash_attention": false,
@@ -45788,7 +45788,7 @@
         ]
       }
     },
-    "Gemini 3.5 Flash Lite (192.168.50.57)": {
+    "Gemini 3.5 Flash Lite": {
       "model_id": "gemini/gemini-3.5-flash-lite",
       "thinking_effort": null,
       "flash_attention": false,
@@ -57488,7 +57488,7 @@
         "total_time_ms": 164494.4
       }
     },
-    "Laguna S 2.1 (192.168.50.57)": {
+    "Laguna S 2.1": {
       "model_id": "laguna-s-2.1",
       "thinking_effort": "max",
       "flash_attention": false,
@@ -57512,7 +57512,7 @@
         "avg_time_ms": null
       }
     },
-    "MiniMax M3 (192.168.50.57)": {
+    "MiniMax M3": {
       "model_id": "nvidia/minimaxai/minimax-m3",
       "thinking_effort": "max",
       "flash_attention": false,
@@ -57536,7 +57536,7 @@
         "avg_time_ms": null
       }
     },
-    "Qwen 3.8 Max Free (192.168.50.57)": {
+    "Qwen 3.8 Max Free": {
       "model_id": "qwen/qwen3.8-max-free",
       "thinking_effort": "max",
       "flash_attention": false,
@@ -57560,7 +57560,7 @@
         "avg_time_ms": null
       }
     },
-    "Gemini 3.7 Flash (192.168.50.57)": {
+    "Gemini 3.7 Flash": {
       "model_id": "gemini/gemini-3.7-flash",
       "thinking_effort": null,
       "flash_attention": false,

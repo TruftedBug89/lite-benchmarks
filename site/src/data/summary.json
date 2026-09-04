@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-09-01T12:00:49.282566+00:00",
-  "run_timestamp": "2026-09-01T02:12:12.136802+00:00",
+  "generated_at": "2026-09-04T12:20:11.137247+00:00",
+  "run_timestamp": "2026-09-03T22:35:47.681899+00:00",
   "seed": 42,
   "temperature": 0.0,
   "max_tokens": 16384,
@@ -189,7 +189,7 @@
   ],
   "models": [
     {
-      "name": "Gemini 3.7 Flash (192.168.50.57)",
+      "name": "Gemini 3.7 Flash",
       "model_id": "gemini/gemini-3.7-flash",
       "provider": "Google",
       "thinking_effort": null,
@@ -206,73 +206,121 @@
           "score": 0.06,
           "correct": 3.0,
           "total": 50,
-          "wilson": 7.1
+          "wilson": 7.1,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "humanevalplus": {
           "score": 1.0,
           "correct": 50.0,
           "total": 50,
-          "wilson": 3.6
+          "wilson": 3.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": true
         },
         "mbppplus": {
           "score": 0.88,
           "correct": 44.0,
           "total": 50,
-          "wilson": 9.1
+          "wilson": 9.1,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "gpqa": {
           "score": 1.0,
           "correct": 50.0,
           "total": 50,
-          "wilson": 3.6
+          "wilson": 3.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": true
         },
         "scibench": {
           "score": 0.68,
           "correct": 34.0,
           "total": 50,
-          "wilson": 12.5
+          "wilson": 12.5,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "aime": {
           "score": 0.98,
           "correct": 49.0,
           "total": 50,
-          "wilson": 5.1
+          "wilson": 5.1,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "math_500": {
           "score": 0.96,
           "correct": 48.0,
           "total": 50,
-          "wilson": 6.2
+          "wilson": 6.2,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "mmlu_pro": {
           "score": 0.9,
           "correct": 45.0,
           "total": 50,
-          "wilson": 8.5
+          "wilson": 8.5,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "ifeval": {
           "score": 0.92,
           "correct": 46.0,
           "total": 50,
-          "wilson": 7.8
+          "wilson": 7.8,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "scicode": {
           "score": 0.0,
           "correct": 0.0,
           "total": 50,
-          "wilson": 3.6
+          "wilson": 3.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "supergpqa": {
           "score": 0.74,
           "correct": 37.0,
           "total": 50,
-          "wilson": 11.8
+          "wilson": 11.8,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "tau_bench": {
           "score": 0.24,
           "correct": 12.0,
           "total": 50,
-          "wilson": 11.6
+          "wilson": 11.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         }
       },
       "completed_benchmarks": 12,
@@ -287,7 +335,7 @@
       "avg_time_ms": 14529
     },
     {
-      "name": "Gemini 3.5 Flash Lite (192.168.50.57)",
+      "name": "Gemini 3.5 Flash Lite",
       "model_id": "gemini/gemini-3.5-flash-lite",
       "provider": "Google",
       "thinking_effort": null,
@@ -304,73 +352,121 @@
           "score": 0.04,
           "correct": 2.0,
           "total": 50,
-          "wilson": 6.2
+          "wilson": 6.2,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "humanevalplus": {
           "score": 1.0,
           "correct": 50.0,
           "total": 50,
-          "wilson": 3.6
+          "wilson": 3.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": true
         },
         "mbppplus": {
           "score": 0.8,
           "correct": 40.0,
           "total": 50,
-          "wilson": 10.9
+          "wilson": 10.9,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "gpqa": {
           "score": 0.88,
           "correct": 44.0,
           "total": 50,
-          "wilson": 9.1
+          "wilson": 9.1,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "scibench": {
           "score": 0.66,
           "correct": 33.0,
           "total": 50,
-          "wilson": 12.7
+          "wilson": 12.7,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "aime": {
           "score": 0.8,
           "correct": 40.0,
           "total": 50,
-          "wilson": 10.9
+          "wilson": 10.9,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "math_500": {
           "score": 0.96,
           "correct": 48.0,
           "total": 50,
-          "wilson": 6.2
+          "wilson": 6.2,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "mmlu_pro": {
           "score": 0.9,
           "correct": 45.0,
           "total": 50,
-          "wilson": 8.5
+          "wilson": 8.5,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "ifeval": {
           "score": 0.92,
           "correct": 46.0,
           "total": 50,
-          "wilson": 7.8
+          "wilson": 7.8,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "scicode": {
           "score": 0.0,
           "correct": 0.0,
           "total": 50,
-          "wilson": 3.6
+          "wilson": 3.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "supergpqa": {
           "score": 0.58,
           "correct": 29.0,
           "total": 50,
-          "wilson": 13.2
+          "wilson": 13.2,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "tau_bench": {
           "score": 0.14,
           "correct": 7.0,
           "total": 50,
-          "wilson": 9.6
+          "wilson": 9.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         }
       },
       "completed_benchmarks": 12,
@@ -385,7 +481,7 @@
       "avg_time_ms": 6238
     },
     {
-      "name": "Mimo v2.5 (192.168.50.57)",
+      "name": "Mimo v2.5",
       "model_id": "mimo-v2.5",
       "provider": "Mimo",
       "thinking_effort": "max",
@@ -402,19 +498,31 @@
           "score": 0.12,
           "correct": 6.0,
           "total": 50,
-          "wilson": 9.1
+          "wilson": 9.1,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "humanevalplus": {
           "score": 0.98,
           "correct": 49.0,
           "total": 50,
-          "wilson": 5.1
+          "wilson": 5.1,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "mbppplus": {
           "score": 0.76,
           "correct": 38.0,
           "total": 50,
-          "wilson": 11.6
+          "wilson": 11.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         }
       },
       "completed_benchmarks": 3,
@@ -429,7 +537,7 @@
       "avg_time_ms": 23840
     },
     {
-      "name": "DeepSeek v4 Flash (192.168.50.57)",
+      "name": "DeepSeek v4 Flash",
       "model_id": "bai/deepseek-v4-flash",
       "provider": "DeepSeek",
       "thinking_effort": "max",
@@ -446,73 +554,121 @@
           "score": 0.02,
           "correct": 1.0,
           "total": 50,
-          "wilson": 5.1
+          "wilson": 5.1,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "humanevalplus": {
           "score": 0.86,
           "correct": 43.0,
           "total": 50,
-          "wilson": 9.6
+          "wilson": 9.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "mbppplus": {
           "score": 0.8,
           "correct": 40.0,
           "total": 50,
-          "wilson": 10.9
+          "wilson": 10.9,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "gpqa": {
           "score": 0.68,
           "correct": 34.0,
           "total": 50,
-          "wilson": 12.5
+          "wilson": 12.5,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "scibench": {
           "score": 0.36,
           "correct": 18.0,
           "total": 50,
-          "wilson": 12.9
+          "wilson": 12.9,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "aime": {
           "score": 0.78,
           "correct": 39.0,
           "total": 50,
-          "wilson": 11.2
+          "wilson": 11.2,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "math_500": {
           "score": 0.76,
           "correct": 38.0,
           "total": 50,
-          "wilson": 11.6
+          "wilson": 11.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "mmlu_pro": {
           "score": 0.78,
           "correct": 39.0,
           "total": 50,
-          "wilson": 11.2
+          "wilson": 11.2,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "ifeval": {
           "score": 0.78,
           "correct": 39.0,
           "total": 50,
-          "wilson": 11.2
+          "wilson": 11.2,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "scicode": {
           "score": 0.0,
           "correct": 0.0,
           "total": 50,
-          "wilson": 3.6
+          "wilson": 3.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "supergpqa": {
           "score": 0.58,
           "correct": 29.0,
           "total": 50,
-          "wilson": 13.2
+          "wilson": 13.2,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "tau_bench": {
           "score": 0.12,
           "correct": 6.0,
           "total": 50,
-          "wilson": 9.1
+          "wilson": 9.1,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         }
       },
       "completed_benchmarks": 12,
@@ -527,63 +683,153 @@
       "avg_time_ms": 43681
     },
     {
-      "name": "Qwen 3.8 Flash (192.168.50.57)",
+      "name": "Qwen 3.8 Flash",
       "model_id": "bai/qwen3.8-flash",
       "provider": "Qwen",
       "thinking_effort": "max",
-      "overall": 0.56,
+      "overall": 0.553,
       "categories": {
-        "coding": 0.54,
+        "coding": 0.405,
         "science": 0.58,
-        "math": null,
-        "knowledge": null,
-        "instruction": null
+        "math": 0.93,
+        "knowledge": 0.41,
+        "instruction": 0.44
       },
       "benchmarks": {
         "bigcodebench_hard": {
           "score": 0.02,
           "correct": 1.0,
           "total": 50,
-          "wilson": 5.1
+          "wilson": 5.1,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "humanevalplus": {
           "score": 0.9,
           "correct": 45.0,
           "total": 50,
-          "wilson": 8.5
+          "wilson": 8.5,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "mbppplus": {
           "score": 0.7,
           "correct": 35.0,
           "total": 50,
-          "wilson": 12.3
+          "wilson": 12.3,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "gpqa": {
           "score": 0.64,
           "correct": 32.0,
           "total": 50,
-          "wilson": 12.9
+          "wilson": 12.9,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "scibench": {
           "score": 0.52,
           "correct": 26.0,
           "total": 50,
-          "wilson": 13.3
+          "wilson": 13.3,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
+        },
+        "aime": {
+          "score": 0.94,
+          "correct": 47.0,
+          "total": 50,
+          "wilson": 7.1,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
+        },
+        "math_500": {
+          "score": 0.92,
+          "correct": 46.0,
+          "total": 50,
+          "wilson": 7.8,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
+        },
+        "mmlu_pro": {
+          "score": 0.82,
+          "correct": 41.0,
+          "total": 50,
+          "wilson": 10.5,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
+        },
+        "ifeval": {
+          "score": 0.88,
+          "correct": 44.0,
+          "total": 50,
+          "wilson": 9.1,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
+        },
+        "scicode": {
+          "score": 0.0,
+          "correct": 0.0,
+          "total": 50,
+          "wilson": 3.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
+        },
+        "supergpqa": {
+          "score": 0.0,
+          "correct": 0,
+          "total": 50,
+          "wilson": 3.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
+        },
+        "tau_bench": {
+          "score": 0.0,
+          "correct": 0,
+          "total": 50,
+          "wilson": 3.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         }
       },
-      "completed_benchmarks": 5,
+      "completed_benchmarks": 12,
       "tokens": {
-        "input": 48824,
-        "output": 35256,
-        "thinking": 1188498,
-        "total": 1272578
+        "input": 98983,
+        "output": 99178,
+        "thinking": 2038234,
+        "total": 2236395
       },
       "cost_usd": null,
-      "avg_tps": 104.6,
-      "avg_time_ms": 51855
+      "avg_tps": 93.4,
+      "avg_time_ms": 69859
     },
     {
-      "name": "DeepSeek v4 Flash Vision Exp (192.168.50.57)",
+      "name": "DeepSeek v4 Flash Vision Exp",
       "model_id": "bai/deepseek-v4-flash-vision-exp",
       "provider": "DeepSeek",
       "thinking_effort": "max",
@@ -600,73 +846,121 @@
           "score": 0.04,
           "correct": 2.0,
           "total": 50,
-          "wilson": 6.2
+          "wilson": 6.2,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "humanevalplus": {
           "score": 0.68,
           "correct": 34.0,
           "total": 50,
-          "wilson": 12.5
+          "wilson": 12.5,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "mbppplus": {
           "score": 0.76,
           "correct": 38.0,
           "total": 50,
-          "wilson": 11.6
+          "wilson": 11.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "gpqa": {
           "score": 0.92,
           "correct": 46.0,
           "total": 50,
-          "wilson": 7.8
+          "wilson": 7.8,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "scibench": {
           "score": 0.48,
           "correct": 24.0,
           "total": 50,
-          "wilson": 13.3
+          "wilson": 13.3,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "aime": {
           "score": 0.48,
           "correct": 24.0,
           "total": 50,
-          "wilson": 13.3
+          "wilson": 13.3,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "math_500": {
           "score": 0.74,
           "correct": 37.0,
           "total": 50,
-          "wilson": 11.8
+          "wilson": 11.8,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "mmlu_pro": {
           "score": 0.64,
           "correct": 32.0,
           "total": 50,
-          "wilson": 12.9
+          "wilson": 12.9,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "ifeval": {
           "score": 0.76,
           "correct": 38.0,
           "total": 50,
-          "wilson": 11.6
+          "wilson": 11.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "scicode": {
           "score": 0.0,
           "correct": 0.0,
           "total": 50,
-          "wilson": 3.6
+          "wilson": 3.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "supergpqa": {
           "score": 0.62,
           "correct": 31.0,
           "total": 50,
-          "wilson": 13.0
+          "wilson": 13.0,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "tau_bench": {
           "score": 0.1,
           "correct": 5.0,
           "total": 50,
-          "wilson": 8.5
+          "wilson": 8.5,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         }
       },
       "completed_benchmarks": 12,
@@ -681,51 +975,123 @@
       "avg_time_ms": 61574
     },
     {
-      "name": "HY3 (192.168.50.57)",
+      "name": "HY3",
       "model_id": "hy3",
       "provider": "Hunyuan",
       "thinking_effort": "max",
-      "overall": 0.5133,
+      "overall": 0.4487,
       "categories": {
         "coding": 0.5133,
-        "science": null,
-        "math": null,
-        "knowledge": null,
-        "instruction": null
+        "science": 0.69,
+        "math": 0.88,
+        "knowledge": 0.16,
+        "instruction": 0.0
       },
       "benchmarks": {
         "bigcodebench_hard": {
           "score": 0.02,
           "correct": 1.0,
           "total": 50,
-          "wilson": 5.1
+          "wilson": 5.1,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "humanevalplus": {
           "score": 0.72,
           "correct": 36.0,
           "total": 50,
-          "wilson": 12.1
+          "wilson": 12.1,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         },
         "mbppplus": {
           "score": 0.8,
           "correct": 40.0,
           "total": 50,
-          "wilson": 10.9
+          "wilson": 10.9,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
+        },
+        "gpqa": {
+          "score": 0.86,
+          "correct": 43.0,
+          "total": 50,
+          "wilson": 9.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
+        },
+        "scibench": {
+          "score": 0.52,
+          "correct": 26.0,
+          "total": 50,
+          "wilson": 13.3,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
+        },
+        "aime": {
+          "score": 0.82,
+          "correct": 41.0,
+          "total": 50,
+          "wilson": 10.5,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
+        },
+        "math_500": {
+          "score": 0.94,
+          "correct": 47.0,
+          "total": 50,
+          "wilson": 7.1,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
+        },
+        "mmlu_pro": {
+          "score": 0.16,
+          "correct": 8.0,
+          "total": 50,
+          "wilson": 10.1,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
+        },
+        "ifeval": {
+          "score": 0.0,
+          "correct": 0,
+          "total": 50,
+          "wilson": 3.6,
+          "partial": false,
+          "answered": 50,
+          "expected": 50,
+          "saturated": false
         }
       },
-      "completed_benchmarks": 3,
+      "completed_benchmarks": 9,
       "tokens": {
-        "input": 19554,
-        "output": 18435,
-        "thinking": 353146,
-        "total": 391135
+        "input": 53307,
+        "output": 54796,
+        "thinking": 1897742,
+        "total": 2005845
       },
       "cost_usd": null,
-      "avg_tps": 117.8,
-      "avg_time_ms": 23572
+      "avg_tps": 103.7,
+      "avg_time_ms": 72255
     },
     {
-      "name": "Laguna S 2.1 (192.168.50.57)",
+      "name": "Laguna S 2.1",
       "model_id": "laguna-s-2.1",
       "provider": "Laguna",
       "thinking_effort": "max",
@@ -750,7 +1116,7 @@
       "avg_time_ms": null
     },
     {
-      "name": "MiniMax M3 (192.168.50.57)",
+      "name": "MiniMax M3",
       "model_id": "nvidia/minimaxai/minimax-m3",
       "provider": "MiniMax",
       "thinking_effort": "max",
@@ -775,7 +1141,7 @@
       "avg_time_ms": null
     },
     {
-      "name": "Qwen 3.8 Max Free (192.168.50.57)",
+      "name": "Qwen 3.8 Max Free",
       "model_id": "qwen/qwen3.8-max-free",
       "provider": "Qwen",
       "thinking_effort": "max",

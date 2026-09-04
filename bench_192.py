@@ -191,6 +191,9 @@ def run_benchmarks(wanted: list[str], args) -> int:
     if args.concurrency is not None:
         settings = dataclasses.replace(settings, max_concurrency=args.concurrency)
         print(f"[override] max_concurrency={args.concurrency}")
+    if getattr(args, "parallel_models", None) is not None:
+        settings = dataclasses.replace(settings, max_concurrent_models=args.parallel_models)
+        print(f"[override] max_concurrent_models={args.parallel_models}")
     if args.timeout is not None:
         settings = dataclasses.replace(settings, request_timeout=args.timeout)
         print(f"[override] request_timeout={args.timeout}")
@@ -735,7 +738,13 @@ def main() -> None:
         "--concurrency",
         type=int,
         default=None,
-        help="Override max_concurrency",
+        help="Override max_concurrency (concurrent questions per model)",
+    )
+    parser.add_argument(
+        "--parallel-models",
+        type=int,
+        default=None,
+        help="Override max_concurrent_models (concurrent models running in parallel)",
     )
     parser.add_argument(
         "--timeout",
