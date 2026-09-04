@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import logging
 
+import pytest
+
 from lite_bench.logging_utils import (
     get_logger,
     log_ref,
@@ -10,6 +12,44 @@ from lite_bench.logging_utils import (
     run_log_rel,
     scrub,
 )
+
+
+@pytest.fixture(autouse=True)
+def restore_logging_state():
+    """Stop these tests from leaking run-log state into the rest of the session.
+
+    ``open_run_log`` is global by design: it attaches a ``FileHandler`` to the
+    ``litebench`` logger, pins ``propagate = False`` and stores the path in the
+    module global that :func:`run_log_rel` / :func:`log_ref` read. Redirecting
+    it at ``tmp_path`` therefore leaves every later test in the session logging
+    into a file inside a directory pytest is about to delete — an open handle
+    on Windows, and ordering-dependent output for any test that logs
+    afterwards. Snapshot the logger and the global, then restore both.
+    """
+    from lite_bench import logging_utils
+
+    logger = logging.getLogger("litebench")
+    saved_handlers = list(logger.handlers)
+    saved_level = logger.level
+    saved_propagate = logger.propagate
+    saved_run_log = logging_utils._RUN_LOG
+    try:
+        yield
+    finally:
+        for handler in list(logger.handlers):
+            if handler in saved_handlers:
+                continue
+            logger.removeHandler(handler)
+            try:
+                handler.close()
+            except Exception:
+                pass
+        for handler in saved_handlers:
+            if handler not in logger.handlers:
+                logger.addHandler(handler)
+        logger.setLevel(saved_level)
+        logger.propagate = saved_propagate
+        logging_utils._RUN_LOG = saved_run_log
 
 
 def test_scrub_redacts_secrets():
