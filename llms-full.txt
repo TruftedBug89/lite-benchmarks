@@ -1,4 +1,4 @@
-# Lite Benchmarks — Full AI Agent Documentation
+# Lite Benchmarks - Full AI Agent Documentation
 
 > Start with [`AGENTS.md`](AGENTS.md) (orientation, commands, rules) and
 > [`llms.txt`](llms.txt) (compact summary). This file adds architecture detail.
@@ -27,10 +27,10 @@ Root facades: `bench_192.py` (CLI), `web_app.py` (web server), `windows_sandbox.
 (sandbox), `refresh_site.py` (Astro site sync).
 
 ## Web dashboard
-- `web/index.html` — main dashboard, single-file HTML/JS (inline styles/scripts, no build step)
-- `web/visualizer.html` — live streaming viewer: per-model token/thinking stream, tok/s, judge verdicts in real time (replaced the old "Compute Forge" particle visualizer)
-- `web/inspector.html` — post-run question inspector (prompt / response / judge detail)
-- `web/compute.html` — legacy standalone page
+- `web/index.html` - main dashboard, single-file HTML/JS (inline styles/scripts, no build step)
+- `web/visualizer.html` - live streaming viewer: per-model token/thinking stream, tok/s, judge verdicts in real time (replaced the old "Compute Forge" particle visualizer)
+- `web/inspector.html` - post-run question inspector (prompt / response / judge detail)
+- `web/compute.html` - legacy standalone page
 - Endpoints: `GET /api/status`, `GET /api/events` (SSE), `GET /api/model-questions?model=...`, `POST /api/run`
 
 ## 3-Layer Sandbox
@@ -41,23 +41,23 @@ On Linux: dedicated namespace / prctl / rlimit confinement with POSIX process-gr
 The sandbox fails closed and requires explicit opt-in (`allow_unsafe_code_execution`).
 
 ## Benchmarks & Datasets
-1. BigCodeBench-Hard (Coding) — 2. HumanEval+ (Coding) — 3. MBPP+ (Coding)
-4. GPQA Diamond (Science) — 5. SciBench (Science)
-6. AIME 2024/2025 (Math) — 7. MATH-500 (Math)
-8. MMLU-Pro (Knowledge) — 9. SuperGPQA (Knowledge)
-10. SciCode (Coding) — 11. IFEval (Instruction) — 12. Tau-Bench Retail (Instruction)
+1. BigCodeBench-Hard (Coding) - 2. HumanEval+ (Coding) - 3. MBPP+ (Coding)
+4. GPQA Diamond (Science) - 5. SciBench (Science)
+6. AIME 2024/2025 (Math) - 7. MATH-500 (Math)
+8. MMLU-Pro (Knowledge) - 9. SuperGPQA (Knowledge)
+10. SciCode (Coding) - 11. IFEval (Instruction) - 12. Tau-Bench Retail (Instruction)
 
 ## Models
 - Cloud via litellm (DeepSeek, Groq, Gemini, OpenAI, Anthropic, HuggingFace).
 - Local via LM Studio: `lm_studio/<model-id>` at `http://localhost:1234/v1`, no API key.
 - Local models always run with benchmark-standard sampling (temperature 0, top_p 1)
-  and no system prompt, overriding any LM Studio app-side preset.
+ and no system prompt, overriding any LM Studio app-side preset.
 
 ## Execution
 ```bash
 pip install -e .[dev]
-py web_app.py          # dashboard at http://127.0.0.1:8000
-py bench_192.py        # CLI / 192.168 rig
+py web_app.py # dashboard at http://127.0.0.1:8000
+py bench_192.py # CLI / 192.168 rig
 ```
 Deterministic sampling: fixed seed 42, ~50 questions per dataset (configurable).
 

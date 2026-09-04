@@ -1,16 +1,16 @@
-# Lite Benchmarks — AI Agent Documentation
+# Lite Benchmarks - AI Agent Documentation
 
 Lite Benchmarks is a personal LLM Leaderboard & Benchmark Studio. It runs small,
 repeatable samples of established benchmarks with 100% programmatic scoring
 (no LLM-as-judge for scoring), deterministic sampling, and sandboxed code execution.
 
-> **Up-to-date agent guide: [`AGENTS.md`](AGENTS.md)** — read that first for
+> **Up-to-date agent guide: [`AGENTS.md`](AGENTS.md)** - read that first for
 > layout, commands, and rules. This file is a compact summary.
 
 ## Supported models
 - Cloud models via litellm (DeepSeek, Groq, Google Gemini, OpenAI, Anthropic, HuggingFace).
 - Local models via LM Studio (`lm_studio/<model-id>`, default `http://localhost:1234/v1`, no API key).
-- Full model list lives in `config.yaml` and `custom_models.json` — those are the sources of truth, not this file.
+- Full model list lives in `config.yaml` and `custom_models.json` - those are the sources of truth, not this file.
 
 ## Benchmarks (12, ~50 questions each, 5 categories)
 - Coding: BigCodeBench-Hard, HumanEval+, MBPP+, SciCode
@@ -20,28 +20,28 @@ repeatable samples of established benchmarks with 100% programmatic scoring
 - Instruction: IFEval, Tau-Bench (Retail)
 
 ## Scoring
-Every answer is verified by code — regex extraction, unit-test execution, exact
+Every answer is verified by code - regex extraction, unit-test execution, exact
 match. Zero LLM-as-judge bias. Scores include overall %, category breakdowns,
 and 95% Wilson score confidence intervals.
 
 ## Running
 ```bash
 pip install -e .[dev]
-py web_app.py          # dashboard at http://127.0.0.1:8000
-py bench_192.py        # CLI / 192.168 rig
+py web_app.py # dashboard at http://127.0.0.1:8000
+py bench_192.py # CLI / 192.168 rig
 ```
 
 ## Key endpoints
-- `GET /api/status` — live run state (per-model token stream, tok/s, progress, verdicts)
-- `GET /api/events` — SSE stream of the same status
-- `GET /api/model-questions?model=...` — per-question detail (live or saved)
-- `POST /api/run` — start a run (models, benchmarks, settings)
+- `GET /api/status` - live run state (per-model token stream, tok/s, progress, verdicts)
+- `GET /api/events` - SSE stream of the same status
+- `GET /api/model-questions?model=...` - per-question detail (live or saved)
+- `POST /api/run` - start a run (models, benchmarks, settings)
 
 ## Pages
-- `/index.html` — dashboard
-- `/visualizer.html` — live token/thinking stream + judge verdicts (replaces the old Compute Forge)
-- `/inspector.html` — post-run question inspector
-- `/compute.html` — legacy
+- `/index.html` - dashboard
+- `/visualizer.html` - live token/thinking stream + judge verdicts (replaces the old Compute Forge)
+- `/inspector.html` - post-run question inspector
+- `/compute.html` - legacy
 
 ## More
 See `llms-full.txt` for the extended version and `AGENTS.md` for agent conventions.

@@ -1,498 +1,498 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Live Visualizer - Lite Benchmarks</title>
-  <style>
-    :root {
-      --bg: #0a0e17;
-      --panel: #0d1320;
-      --border: rgba(255, 255, 255, 0.08);
-      --text: #e8edf4;
-      --dim: #7d8ba1;
-      --accent: #6366f1;
-      --cyan: #06b6d4;
-      --green: #10b981;
-      --rose: #f43f5e;
-      --amber: #f59e0b;
-      --violet: #a78bfa;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
-      background: var(--bg);
-      color: var(--text);
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-    .menu {
-      display: flex; align-items: center; gap: 0.75rem;
-      padding: 0.5rem 0.9rem;
-      background: rgba(12, 17, 28, 0.95);
-      border-bottom: 1px solid var(--border);
-      flex-shrink: 0; font-size: 0.78rem;
-    }
-    .menu .logo { font-weight: 700; color: var(--accent); }
-    .menu .status {
-      display: flex; align-items: center; gap: 0.4rem;
-      padding: 0.18rem 0.6rem; border-radius: 12px;
-      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
-    }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
-    .dot.live { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 1.6s infinite; }
-    .dot.idle { background: var(--dim); }
-    @keyframes pulse { 50% { opacity: 0.45; } }
-    .menu .spacer { flex: 1; }
-    .menu a {
-      color: var(--dim); text-decoration: none; padding: 0.22rem 0.55rem;
-      border: 1px solid var(--border); border-radius: 6px; font-size: 0.72rem;
-    }
-    .menu a:hover { color: var(--text); border-color: var(--accent); }
-    .menu .verdicts-toggle {
-      cursor: pointer; padding: 0.22rem 0.55rem; border-radius: 6px;
-      border: 1px solid var(--border); font-size: 0.72rem; color: var(--dim);
-      user-select: none;
-    }
-    .menu .verdicts-toggle.on { color: var(--accent); border-color: var(--accent); }
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <title>Live Visualizer - Lite Benchmarks</title>
+ <style>
+ :root {
+ --bg: #0a0e17;
+ --panel: #0d1320;
+ --border: rgba(255, 255, 255, 0.08);
+ --text: #e8edf4;
+ --dim: #7d8ba1;
+ --accent: #6366f1;
+ --cyan: #06b6d4;
+ --green: #10b981;
+ --rose: #f43f5e;
+ --amber: #f59e0b;
+ --violet: #a78bfa;
+ }
+ * { box-sizing: border-box; margin: 0; padding: 0; }
+ body {
+ font-family: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
+ background: var(--bg);
+ color: var(--text);
+ height: 100vh;
+ display: flex;
+ flex-direction: column;
+ overflow: hidden;
+ }
+ .menu {
+ display: flex; align-items: center; gap: 0.75rem;
+ padding: 0.5rem 0.9rem;
+ background: rgba(12, 17, 28, 0.95);
+ border-bottom: 1px solid var(--border);
+ flex-shrink: 0; font-size: 0.78rem;
+ }
+ .menu .logo { font-weight: 700; color: var(--accent); }
+ .menu .status {
+ display: flex; align-items: center; gap: 0.4rem;
+ padding: 0.18rem 0.6rem; border-radius: 12px;
+ background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+ }
+ .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
+ .dot.live { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 1.6s infinite; }
+ .dot.idle { background: var(--dim); }
+ @keyframes pulse { 50% { opacity: 0.45; } }
+ .menu .spacer { flex: 1; }
+ .menu a {
+ color: var(--dim); text-decoration: none; padding: 0.22rem 0.55rem;
+ border: 1px solid var(--border); border-radius: 6px; font-size: 0.72rem;
+ }
+ .menu a:hover { color: var(--text); border-color: var(--accent); }
+ .menu .verdicts-toggle {
+ cursor: pointer; padding: 0.22rem 0.55rem; border-radius: 6px;
+ border: 1px solid var(--border); font-size: 0.72rem; color: var(--dim);
+ user-select: none;
+ }
+ .menu .verdicts-toggle.on { color: var(--accent); border-color: var(--accent); }
 
-    .columns { flex: 1; display: flex; gap: 1px; background: var(--border); overflow: hidden; }
-    .column {
-      flex: 1; min-width: 0; display: flex; flex-direction: column;
-      background: var(--bg); overflow: hidden;
-    }
-    .column-header {
-      padding: 0.5rem 0.9rem;
-      border-bottom: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 0.5rem; flex-shrink: 0;
-    }
-    .column-header .name { font-weight: 700; font-size: 0.85rem; }
-    .column-header .bench { font-size: 0.66rem; color: var(--dim); }
-    .column-header .progress {
-      font-size: 0.66rem; color: var(--dim); padding: 0.12rem 0.5rem;
-      border-radius: 10px; background: rgba(99, 102, 241, 0.12);
-      border: 1px solid rgba(99, 102, 241, 0.3);
-    }
-    .column-header .acc { font-size: 0.66rem; color: var(--green); }
+ .columns { flex: 1; display: flex; gap: 1px; background: var(--border); overflow: hidden; }
+ .column {
+ flex: 1; min-width: 0; display: flex; flex-direction: column;
+ background: var(--bg); overflow: hidden;
+ }
+ .column-header {
+ padding: 0.5rem 0.9rem;
+ border-bottom: 1px solid var(--border);
+ display: flex; align-items: center; justify-content: space-between;
+ gap: 0.5rem; flex-shrink: 0;
+ }
+ .column-header .name { font-weight: 700; font-size: 0.85rem; }
+ .column-header .bench { font-size: 0.66rem; color: var(--dim); }
+ .column-header .progress {
+ font-size: 0.66rem; color: var(--dim); padding: 0.12rem 0.5rem;
+ border-radius: 10px; background: rgba(99, 102, 241, 0.12);
+ border: 1px solid rgba(99, 102, 241, 0.3);
+ }
+ .column-header .acc { font-size: 0.66rem; color: var(--green); }
 
-    /* ── Phase strip ─────────────────────────────────────────── */
-    .phase-strip {
-      display: flex; align-items: center; gap: 0.6rem;
-      padding: 0.3rem 0.9rem; border-bottom: 1px solid var(--border);
-      flex-shrink: 0; font-size: 0.68rem;
-    }
-    .phase-chip {
-      display: inline-flex; align-items: center; gap: 0.35rem;
-      padding: 0.14rem 0.6rem; border-radius: 11px;
-      font-weight: 700; letter-spacing: 0.05em; font-size: 0.64rem;
-      text-transform: uppercase; border: 1px solid var(--border);
-      color: var(--dim); transition: all 0.25s;
-    }
-    .phase-chip .pdot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-    .phase-chip.prefill { color: var(--amber); border-color: rgba(245,158,11,0.5); background: rgba(245,158,11,0.1); animation: phasePulse 1.1s infinite; }
-    .phase-chip.prefill .pdot { animation: blink 0.7s step-end infinite; }
-    .phase-chip.generating { color: var(--green); border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.1); }
-    .phase-chip.generating .pdot { animation: pulse 1s infinite; }
-    .phase-chip.judging { color: var(--violet); border-color: rgba(167,139,250,0.5); background: rgba(167,139,250,0.1); }
-    .phase-chip.judging .pdot { animation: spin 0.9s linear infinite; border-radius: 1px; }
-    .phase-chip.paused { color: var(--amber); }
-    .phase-chip.done { color: var(--cyan); }
-    .phase-chip.failed { color: var(--rose); }
-    @keyframes phasePulse { 50% { box-shadow: 0 0 10px rgba(245,158,11,0.35); } }
-    @keyframes spin { to { transform: rotate(180deg); } }
-    .tps { color: var(--cyan); font-size: 0.66rem; min-width: 6.5rem; }
-    .phase-note { color: var(--dim); font-size: 0.64rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; text-align: right; }
+ /* ── Phase strip ─────────────────────────────────────────── */
+ .phase-strip {
+ display: flex; align-items: center; gap: 0.6rem;
+ padding: 0.3rem 0.9rem; border-bottom: 1px solid var(--border);
+ flex-shrink: 0; font-size: 0.68rem;
+ }
+ .phase-chip {
+ display: inline-flex; align-items: center; gap: 0.35rem;
+ padding: 0.14rem 0.6rem; border-radius: 11px;
+ font-weight: 700; letter-spacing: 0.05em; font-size: 0.64rem;
+ text-transform: uppercase; border: 1px solid var(--border);
+ color: var(--dim); transition: all 0.25s;
+ }
+ .phase-chip .pdot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+ .phase-chip.prefill { color: var(--amber); border-color: rgba(245,158,11,0.5); background: rgba(245,158,11,0.1); animation: phasePulse 1.1s infinite; }
+ .phase-chip.prefill .pdot { animation: blink 0.7s step-end infinite; }
+ .phase-chip.generating { color: var(--green); border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.1); }
+ .phase-chip.generating .pdot { animation: pulse 1s infinite; }
+ .phase-chip.judging { color: var(--violet); border-color: rgba(167,139,250,0.5); background: rgba(167,139,250,0.1); }
+ .phase-chip.judging .pdot { animation: spin 0.9s linear infinite; border-radius: 1px; }
+ .phase-chip.paused { color: var(--amber); }
+ .phase-chip.done { color: var(--cyan); }
+ .phase-chip.failed { color: var(--rose); }
+ @keyframes phasePulse { 50% { box-shadow: 0 0 10px rgba(245,158,11,0.35); } }
+ @keyframes spin { to { transform: rotate(180deg); } }
+ .tps { color: var(--cyan); font-size: 0.66rem; min-width: 6.5rem; }
+ .phase-note { color: var(--dim); font-size: 0.64rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; text-align: right; }
 
-    /* Indeterminate activity bar under the phase strip */
-    .activity { height: 2px; flex-shrink: 0; background: rgba(255,255,255,0.04); overflow: hidden; }
-    .activity .bar { height: 100%; width: 30%; background: var(--dim); opacity: 0.35; transition: background 0.3s; }
-    .activity.prefill .bar { background: var(--amber); animation: sweep 1.2s ease-in-out infinite; }
-    .activity.judging .bar { background: var(--violet); animation: sweep 1.6s ease-in-out infinite; }
-    .activity.generating .bar { background: var(--green); width: 100%; opacity: 0.18; }
-    @keyframes sweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(380%); } }
+ /* Indeterminate activity bar under the phase strip */
+ .activity { height: 2px; flex-shrink: 0; background: rgba(255,255,255,0.04); overflow: hidden; }
+ .activity .bar { height: 100%; width: 30%; background: var(--dim); opacity: 0.35; transition: background 0.3s; }
+ .activity.prefill .bar { background: var(--amber); animation: sweep 1.2s ease-in-out infinite; }
+ .activity.judging .bar { background: var(--violet); animation: sweep 1.6s ease-in-out infinite; }
+ .activity.generating .bar { background: var(--green); width: 100%; opacity: 0.18; }
+ @keyframes sweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(380%); } }
 
-    /* ── Error / retry banner ────────────────────────────────── */
-    .banner {
-      flex-shrink: 0; display: none;
-      padding: 0.28rem 0.9rem; font-size: 0.66rem;
-      background: rgba(244,63,94,0.08); border-bottom: 1px solid rgba(244,63,94,0.3);
-      color: var(--rose); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    }
-    .banner.retry { background: rgba(245,158,11,0.08); border-bottom-color: rgba(245,158,11,0.3); color: var(--amber); }
-    .banner.show { display: block; }
+ /* ── Error / retry banner ────────────────────────────────── */
+ .banner {
+ flex-shrink: 0; display: none;
+ padding: 0.28rem 0.9rem; font-size: 0.66rem;
+ background: rgba(244,63,94,0.08); border-bottom: 1px solid rgba(244,63,94,0.3);
+ color: var(--rose); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+ }
+ .banner.retry { background: rgba(245,158,11,0.08); border-bottom-color: rgba(245,158,11,0.3); color: var(--amber); }
+ .banner.show { display: block; }
 
-    /* ── Panes ───────────────────────────────────────────────── */
-    .panes { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-    .pane { display: flex; flex-direction: column; min-height: 0; position: relative; }
-    .pane.thinking { flex: 1.1; border-bottom: 1px solid var(--border); }
-    .pane.response { flex: 1; }
-    .pane-label {
-      flex-shrink: 0; padding: 0.22rem 0.9rem;
-      font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.1em;
-      color: var(--dim); display: flex; align-items: center; gap: 0.45rem;
-    }
-    .pane-label .plen { margin-left: auto; font-size: 0.58rem; opacity: 0.7; }
-    .pane.thinking .pane-label { color: var(--violet); background: rgba(167,139,250,0.04); }
-    .pane.response .pane-label { color: var(--cyan); background: rgba(6,182,212,0.04); }
-    .stream {
-      flex: 1; overflow-y: auto; padding: 0.5rem 0.9rem 0.75rem;
-      font-size: 0.74rem; line-height: 1.55;
-      white-space: pre-wrap; word-break: break-word; min-height: 0;
-    }
-    .stream .thinking { color: var(--violet); font-style: italic; opacity: 0.9; }
-    .stream .cursor {
-      display: inline-block; width: 7px; height: 0.95em;
-      background: currentColor; vertical-align: text-bottom;
-      animation: blink 1s step-end infinite;
-    }
-    @keyframes blink { 50% { opacity: 0; } }
-    .stream.idle::before { content: "--"; color: var(--dim); font-size: 0.7rem; opacity: 0.5; }
-    /* Judging overlay on the panes */
-    .pane.judging .stream { opacity: 0.35; }
-    .pane .judge-wait {
-      display: none; position: absolute; top: 45%; left: 0; right: 0;
-      text-align: center; color: var(--violet); font-size: 0.72rem;
-      animation: pulse 1.4s infinite; pointer-events: none;
-    }
-    .pane.judging .judge-wait { display: block; }
+ /* ── Panes ───────────────────────────────────────────────── */
+ .panes { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+ .pane { display: flex; flex-direction: column; min-height: 0; position: relative; }
+ .pane.thinking { flex: 1.1; border-bottom: 1px solid var(--border); }
+ .pane.response { flex: 1; }
+ .pane-label {
+ flex-shrink: 0; padding: 0.22rem 0.9rem;
+ font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.1em;
+ color: var(--dim); display: flex; align-items: center; gap: 0.45rem;
+ }
+ .pane-label .plen { margin-left: auto; font-size: 0.58rem; opacity: 0.7; }
+ .pane.thinking .pane-label { color: var(--violet); background: rgba(167,139,250,0.04); }
+ .pane.response .pane-label { color: var(--cyan); background: rgba(6,182,212,0.04); }
+ .stream {
+ flex: 1; overflow-y: auto; padding: 0.5rem 0.9rem 0.75rem;
+ font-size: 0.74rem; line-height: 1.55;
+ white-space: pre-wrap; word-break: break-word; min-height: 0;
+ }
+ .stream .thinking { color: var(--violet); font-style: italic; opacity: 0.9; }
+ .stream .cursor {
+ display: inline-block; width: 7px; height: 0.95em;
+ background: currentColor; vertical-align: text-bottom;
+ animation: blink 1s step-end infinite;
+ }
+ @keyframes blink { 50% { opacity: 0; } }
+ .stream.idle::before { content: "--"; color: var(--dim); font-size: 0.7rem; opacity: 0.5; }
+ /* Judging overlay on the panes */
+ .pane.judging .stream { opacity: 0.35; }
+ .pane .judge-wait {
+ display: none; position: absolute; top: 45%; left: 0; right: 0;
+ text-align: center; color: var(--violet); font-size: 0.72rem;
+ animation: pulse 1.4s infinite; pointer-events: none;
+ }
+ .pane.judging .judge-wait { display: block; }
 
-    .verdicts {
-      flex-shrink: 0; max-height: 26vh; overflow-y: auto;
-      border-top: 1px solid var(--border); padding: 0.4rem 0.9rem;
-      display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.7rem;
-    }
-    .verdicts.hidden { display: none; }
-    .verdicts .v-title {
-      color: var(--dim); font-size: 0.62rem; text-transform: uppercase;
-      letter-spacing: 0.08em; margin-bottom: 0.15rem;
-    }
-    .verdict {
-      display: flex; align-items: center; gap: 0.5rem;
-      padding: 0.28rem 0.5rem; border-radius: 6px;
-      background: rgba(255,255,255,0.025); border: 1px solid var(--border);
-      animation: slideIn 0.25s ease-out;
-    }
-    @keyframes slideIn { from { opacity: 0; transform: translateY(-4px); } }
-    .verdict .q { color: var(--dim); flex-shrink: 0; }
-    .verdict .bench { color: var(--cyan); flex-shrink: 0; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .verdict .answer { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .verdict .chip { flex-shrink: 0; padding: 0.1rem 0.45rem; border-radius: 9px; font-weight: 700; font-size: 0.64rem; }
-    .chip.pass { background: rgba(16,185,129,0.15); color: var(--green); border: 1px solid rgba(16,185,129,0.4); }
-    .chip.fail { background: rgba(244,63,94,0.15); color: var(--rose); border: 1px solid rgba(244,63,94,0.4); }
-    .chip.err { background: rgba(245,158,11,0.15); color: var(--amber); border: 1px solid rgba(245,158,11,0.4); }
-    .verdict.flash { animation: verdictFlash 1.2s ease-out; }
-    @keyframes verdictFlash { 0% { background: rgba(99,102,241,0.25); } 100% { background: rgba(255,255,255,0.025); } }
+ .verdicts {
+ flex-shrink: 0; max-height: 26vh; overflow-y: auto;
+ border-top: 1px solid var(--border); padding: 0.4rem 0.9rem;
+ display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.7rem;
+ }
+ .verdicts.hidden { display: none; }
+ .verdicts .v-title {
+ color: var(--dim); font-size: 0.62rem; text-transform: uppercase;
+ letter-spacing: 0.08em; margin-bottom: 0.15rem;
+ }
+ .verdict {
+ display: flex; align-items: center; gap: 0.5rem;
+ padding: 0.28rem 0.5rem; border-radius: 6px;
+ background: rgba(255,255,255,0.025); border: 1px solid var(--border);
+ animation: slideIn 0.25s ease-out;
+ }
+ @keyframes slideIn { from { opacity: 0; transform: translateY(-4px); } }
+ .verdict .q { color: var(--dim); flex-shrink: 0; }
+ .verdict .bench { color: var(--cyan); flex-shrink: 0; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ .verdict .answer { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ .verdict .chip { flex-shrink: 0; padding: 0.1rem 0.45rem; border-radius: 9px; font-weight: 700; font-size: 0.64rem; }
+ .chip.pass { background: rgba(16,185,129,0.15); color: var(--green); border: 1px solid rgba(16,185,129,0.4); }
+ .chip.fail { background: rgba(244,63,94,0.15); color: var(--rose); border: 1px solid rgba(244,63,94,0.4); }
+ .chip.err { background: rgba(245,158,11,0.15); color: var(--amber); border: 1px solid rgba(245,158,11,0.4); }
+ .verdict.flash { animation: verdictFlash 1.2s ease-out; }
+ @keyframes verdictFlash { 0% { background: rgba(99,102,241,0.25); } 100% { background: rgba(255,255,255,0.025); } }
 
-    .empty {
-      flex: 1; display: flex; align-items: center; justify-content: center;
-      color: var(--dim); font-size: 0.8rem; text-align: center; padding: 2rem;
-      flex-direction: column; gap: 0.8rem;
-    }
-    .empty .big { font-size: 2rem; }
-    .empty a { color: var(--accent); }
-    ::-webkit-scrollbar { width: 8px; }
-    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
-  </style>
+ .empty {
+ flex: 1; display: flex; align-items: center; justify-content: center;
+ color: var(--dim); font-size: 0.8rem; text-align: center; padding: 2rem;
+ flex-direction: column; gap: 0.8rem;
+ }
+ .empty .big { font-size: 2rem; }
+ .empty a { color: var(--accent); }
+ ::-webkit-scrollbar { width: 8px; }
+ ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+ </style>
 </head>
 <body>
 
 <div class="menu">
-  <span class="logo">&#9670; lite-bench live</span>
-  <span class="status"><span class="dot idle" id="run-dot"></span><span id="run-label">idle</span></span>
-  <span class="spacer"></span>
-  <span class="verdicts-toggle on" id="verdicts-toggle" onclick="toggleVerdicts()">&#9878; verdicts</span>
-  <a href="/index.html" title="Full dashboard">&#9638; dashboard</a>
-  <a href="/inspector.html" title="Post-run question inspector">&#128269; inspector</a>
+ <span class="logo">&#9670; lite-bench live</span>
+ <span class="status"><span class="dot idle" id="run-dot"></span><span id="run-label">idle</span></span>
+ <span class="spacer"></span>
+ <span class="verdicts-toggle on" id="verdicts-toggle" onclick="toggleVerdicts()">&#9878; verdicts</span>
+ <a href="/index.html" title="Full dashboard">&#9638; dashboard</a>
+ <a href="/inspector.html" title="Post-run question inspector">&#128269; inspector</a>
 </div>
 
 <div class="columns" id="columns">
-  <div class="empty" id="empty-state">
-    <div class="big">&#128225;</div>
-    <div>Waiting for a benchmark run&#8230;</div>
-    <div>Start one from the <a href="/index.html">dashboard</a>, then this page streams each model's thinking, response, and judge verdicts live.</div>
-  </div>
+ <div class="empty" id="empty-state">
+ <div class="big">&#128225;</div>
+ <div>Waiting for a benchmark run&#8230;</div>
+ <div>Start one from the <a href="/index.html">dashboard</a>, then this page streams each model's thinking, response, and judge verdicts live.</div>
+ </div>
 </div>
 
 <script>
-  var MAX_VERDICTS = 40;
-  var verdictsVisible = true;
-  var columns = new Map();
-  var lastQ = new Map();
+ var MAX_VERDICTS = 40;
+ var verdictsVisible = true;
+ var columns = new Map();
+ var lastQ = new Map();
 
-  function esc(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  }
+ function esc(s) {
+ return String(s == null ? '' : s)
+ .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+ .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+ }
 
-  function toggleVerdicts() {
-    verdictsVisible = !verdictsVisible;
-    var t = document.getElementById('verdicts-toggle');
-    t.classList.toggle('on', verdictsVisible);
-    columns.forEach(function (col) {
-      col.verdictsEl.classList.toggle('hidden', !verdictsVisible);
-    });
-  }
+ function toggleVerdicts() {
+ verdictsVisible = !verdictsVisible;
+ var t = document.getElementById('verdicts-toggle');
+ t.classList.toggle('on', verdictsVisible);
+ columns.forEach(function (col) {
+ col.verdictsEl.classList.toggle('hidden', !verdictsVisible);
+ });
+ }
 
-  function makeStreamPane(kind, label) {
-    return '<div class="pane ' + kind + '" data-role="pane-' + kind + '">' +
-      '<div class="pane-label">' + label + '<span class="plen" data-role="len-' + kind + '"></span></div>' +
-      '<div class="stream idle" data-role="stream-' + kind + '"></div>' +
-      '<div class="judge-wait">&#9878; judge is deliberating&#8230;</div>' +
-    '</div>';
-  }
+ function makeStreamPane(kind, label) {
+ return '<div class="pane ' + kind + '" data-role="pane-' + kind + '">' +
+ '<div class="pane-label">' + label + '<span class="plen" data-role="len-' + kind + '"></span></div>' +
+ '<div class="stream idle" data-role="stream-' + kind + '"></div>' +
+ '<div class="judge-wait">&#9878; judge is deliberating&#8230;</div>' +
+ '</div>';
+ }
 
-  function ensureColumn(name) {
-    var col = columns.get(name);
-    if (col) return col;
-    var empty = document.getElementById('empty-state');
-    if (empty) empty.remove();
+ function ensureColumn(name) {
+ var col = columns.get(name);
+ if (col) return col;
+ var empty = document.getElementById('empty-state');
+ if (empty) empty.remove();
 
-    var root = document.createElement('div');
-    root.className = 'column';
-    root.innerHTML =
-      '<div class="column-header">' +
-        '<div><div class="name">' + esc(name) + '</div>' +
-        '<div class="bench" data-role="bench"></div></div>' +
-        '<div style="text-align:right"><div class="progress" data-role="progress"></div>' +
-        '<div class="acc" data-role="acc"></div></div>' +
-      '</div>' +
-      '<div class="phase-strip">' +
-        '<span class="phase-chip" data-role="phase"><span class="pdot"></span><span data-role="phase-text">idle</span></span>' +
-        '<span class="tps" data-role="tps"></span>' +
-        '<span class="phase-note" data-role="note"></span>' +
-      '</div>' +
-      '<div class="activity" data-role="activity"><div class="bar"></div></div>' +
-      '<div class="banner" data-role="banner"></div>' +
-      '<div class="panes">' +
-        makeStreamPane('thinking', '&#129504; thinking') +
-        makeStreamPane('response', '&#128221; response') +
-      '</div>' +
-      '<div class="verdicts" data-role="verdicts">' +
-        '<div class="v-title">&#9878; judge verdicts</div>' +
-        '<div data-role="vlist"></div>' +
-      '</div>';
-    document.getElementById('columns').appendChild(root);
-    col = {
-      root: root,
-      benchEl: root.querySelector('[data-role=bench]'),
-      progressEl: root.querySelector('[data-role=progress]'),
-      accEl: root.querySelector('[data-role=acc]'),
-      phaseEl: root.querySelector('[data-role=phase]'),
-      phaseTextEl: root.querySelector('[data-role=phase-text]'),
-      tpsEl: root.querySelector('[data-role=tps]'),
-      noteEl: root.querySelector('[data-role=note]'),
-      activityEl: root.querySelector('[data-role=activity]'),
-      bannerEl: root.querySelector('[data-role=banner]'),
-      verdictsEl: root.querySelector('[data-role=verdicts]'),
-      vlistEl: root.querySelector('[data-role=vlist]'),
-      panes: {
-        thinking: {
-          paneEl: root.querySelector('[data-role=pane-thinking]'),
-          el: root.querySelector('[data-role=stream-thinking]'),
-          lenEl: root.querySelector('[data-role=len-thinking]'),
-          text: '', stick: true
-        },
-        response: {
-          paneEl: root.querySelector('[data-role=pane-response]'),
-          el: root.querySelector('[data-role=stream-response]'),
-          lenEl: root.querySelector('[data-role=len-response]'),
-          text: '', stick: true
-        }
-      },
-      phase: ''
-    };
-    ['thinking', 'response'].forEach(function (kind) {
-      var p = col.panes[kind];
-      p.el.addEventListener('scroll', function () {
-        p.stick = p.el.scrollHeight - p.el.scrollTop - p.el.clientHeight < 40;
-      });
-    });
-    col.verdictsEl.classList.toggle('hidden', !verdictsVisible);
-    columns.set(name, col);
-    return col;
-  }
+ var root = document.createElement('div');
+ root.className = 'column';
+ root.innerHTML =
+ '<div class="column-header">' +
+ '<div><div class="name">' + esc(name) + '</div>' +
+ '<div class="bench" data-role="bench"></div></div>' +
+ '<div style="text-align:right"><div class="progress" data-role="progress"></div>' +
+ '<div class="acc" data-role="acc"></div></div>' +
+ '</div>' +
+ '<div class="phase-strip">' +
+ '<span class="phase-chip" data-role="phase"><span class="pdot"></span><span data-role="phase-text">idle</span></span>' +
+ '<span class="tps" data-role="tps"></span>' +
+ '<span class="phase-note" data-role="note"></span>' +
+ '</div>' +
+ '<div class="activity" data-role="activity"><div class="bar"></div></div>' +
+ '<div class="banner" data-role="banner"></div>' +
+ '<div class="panes">' +
+ makeStreamPane('thinking', '&#129504; thinking') +
+ makeStreamPane('response', '&#128221; response') +
+ '</div>' +
+ '<div class="verdicts" data-role="verdicts">' +
+ '<div class="v-title">&#9878; judge verdicts</div>' +
+ '<div data-role="vlist"></div>' +
+ '</div>';
+ document.getElementById('columns').appendChild(root);
+ col = {
+ root: root,
+ benchEl: root.querySelector('[data-role=bench]'),
+ progressEl: root.querySelector('[data-role=progress]'),
+ accEl: root.querySelector('[data-role=acc]'),
+ phaseEl: root.querySelector('[data-role=phase]'),
+ phaseTextEl: root.querySelector('[data-role=phase-text]'),
+ tpsEl: root.querySelector('[data-role=tps]'),
+ noteEl: root.querySelector('[data-role=note]'),
+ activityEl: root.querySelector('[data-role=activity]'),
+ bannerEl: root.querySelector('[data-role=banner]'),
+ verdictsEl: root.querySelector('[data-role=verdicts]'),
+ vlistEl: root.querySelector('[data-role=vlist]'),
+ panes: {
+ thinking: {
+ paneEl: root.querySelector('[data-role=pane-thinking]'),
+ el: root.querySelector('[data-role=stream-thinking]'),
+ lenEl: root.querySelector('[data-role=len-thinking]'),
+ text: '', stick: true
+ },
+ response: {
+ paneEl: root.querySelector('[data-role=pane-response]'),
+ el: root.querySelector('[data-role=stream-response]'),
+ lenEl: root.querySelector('[data-role=len-response]'),
+ text: '', stick: true
+ }
+ },
+ phase: ''
+ };
+ ['thinking', 'response'].forEach(function (kind) {
+ var p = col.panes[kind];
+ p.el.addEventListener('scroll', function () {
+ p.stick = p.el.scrollHeight - p.el.scrollTop - p.el.clientHeight < 40;
+ });
+ });
+ col.verdictsEl.classList.toggle('hidden', !verdictsVisible);
+ columns.set(name, col);
+ return col;
+ }
 
-  var PHASE_LABELS = {
-    prefill: '&#8987; prefilling&#8230;',
-    generating: '&#9889; generating',
-    judging: '&#9878; judging',
-    idle: 'idle',
-    paused: '&#10074;&#10074; paused',
-    done: '&#10003; done',
-    failed: '&#10007; failed'
-  };
-  var PHASE_NOTES = {
-    prefill: 'processing prompt &#8594; first token',
-    judging: 'scoring answer against expected',
-    generating: ''
-  };
+ var PHASE_LABELS = {
+ prefill: '&#8987; prefilling&#8230;',
+ generating: '&#9889; generating',
+ judging: '&#9878; judging',
+ idle: 'idle',
+ paused: '&#10074;&#10074; paused',
+ done: '&#10003; done',
+ failed: '&#10007; failed'
+ };
+ var PHASE_NOTES = {
+ prefill: 'processing prompt &#8594; first token',
+ judging: 'scoring answer against expected',
+ generating: ''
+ };
 
-  function renderPhase(col, state) {
-    var phase = state.phase || 'idle';
-    var stream = state.stream || {};
-    if (col.phase !== phase) {
-      col.phase = phase;
-      col.phaseEl.className = 'phase-chip ' + phase;
-      col.phaseTextEl.innerHTML = PHASE_LABELS[phase] || phase;
-      col.activityEl.className = 'activity ' + (phase === 'generating' || phase === 'prefill' || phase === 'judging' ? phase : '');
-      col.panes.thinking.paneEl.classList.toggle('judging', phase === 'judging');
-      col.panes.response.paneEl.classList.toggle('judging', phase === 'judging');
-    }
-    col.noteEl.innerHTML = PHASE_NOTES[phase] || '';
-    col.tpsEl.textContent = phase === 'generating' ? ((stream.rate || 0) + ' tok/s') : '';
-  }
+ function renderPhase(col, state) {
+ var phase = state.phase || 'idle';
+ var stream = state.stream || {};
+ if (col.phase !== phase) {
+ col.phase = phase;
+ col.phaseEl.className = 'phase-chip ' + phase;
+ col.phaseTextEl.innerHTML = PHASE_LABELS[phase] || phase;
+ col.activityEl.className = 'activity ' + (phase === 'generating' || phase === 'prefill' || phase === 'judging' ? phase : '');
+ col.panes.thinking.paneEl.classList.toggle('judging', phase === 'judging');
+ col.panes.response.paneEl.classList.toggle('judging', phase === 'judging');
+ }
+ col.noteEl.innerHTML = PHASE_NOTES[phase] || '';
+ col.tpsEl.textContent = phase === 'generating' ? ((stream.rate || 0) + ' tok/s') : '';
+ }
 
-  function renderPane(p, text, active) {
-    if (text.length < p.text.length) {
-      p.el.textContent = '';          // new question — server reset the tail
-      p.text = '';
-    }
-    if (text.length > p.text.length) {
-      var span = document.createElement('span');
-      span.textContent = text.slice(p.text.length);
-      if (p.paneEl.classList.contains('thinking')) span.className = 'thinking';
-      p.el.appendChild(span);
-      p.text = text;
-    }
-    p.lenEl.textContent = text.length > 0 ? (text.length + ' ch') : '';
-    var cur = p.el.querySelector('.cursor');
-    if (active) {
-      if (!cur) { cur = document.createElement('span'); cur.className = 'cursor'; p.el.appendChild(cur); }
-    } else if (cur) { cur.remove(); }
-    p.el.classList.toggle('idle', !active && !text);
-    if (p.stick) p.el.scrollTop = p.el.scrollHeight;
-  }
+ function renderPane(p, text, active) {
+ if (text.length < p.text.length) {
+ p.el.textContent = ''; // new question - server reset the tail
+ p.text = '';
+ }
+ if (text.length > p.text.length) {
+ var span = document.createElement('span');
+ span.textContent = text.slice(p.text.length);
+ if (p.paneEl.classList.contains('thinking')) span.className = 'thinking';
+ p.el.appendChild(span);
+ p.text = text;
+ }
+ p.lenEl.textContent = text.length > 0 ? (text.length + ' ch') : '';
+ var cur = p.el.querySelector('.cursor');
+ if (active) {
+ if (!cur) { cur = document.createElement('span'); cur.className = 'cursor'; p.el.appendChild(cur); }
+ } else if (cur) { cur.remove(); }
+ p.el.classList.toggle('idle', !active && !text);
+ if (p.stick) p.el.scrollTop = p.el.scrollHeight;
+ }
 
-  function renderHeader(col, state) {
-    var bench = state.current_benchmark_display || state.current_benchmark || '';
-    col.benchEl.textContent = bench;
-    var done = state.q_index || 0;
-    var total = state.q_total || 0;
-    col.progressEl.textContent = total > 0 ? 'Q ' + done + '/' + total : '--';
-    var acc = state.accuracy;
-    col.accEl.textContent = (acc != null && state.scored > 0)
-      ? '&#10003; ' + Math.round(acc * 100) + '% (' + state.correct + '/' + state.scored + ')'
-      : '';
-    col.accEl.innerHTML = col.accEl.textContent;
-  }
+ function renderHeader(col, state) {
+ var bench = state.current_benchmark_display || state.current_benchmark || '';
+ col.benchEl.textContent = bench;
+ var done = state.q_index || 0;
+ var total = state.q_total || 0;
+ col.progressEl.textContent = total > 0 ? 'Q ' + done + '/' + total : '--';
+ var acc = state.accuracy;
+ col.accEl.textContent = (acc != null && state.scored > 0)
+ ? '&#10003; ' + Math.round(acc * 100) + '% (' + state.correct + '/' + state.scored + ')'
+ : '';
+ col.accEl.innerHTML = col.accEl.textContent;
+ }
 
-  function renderBanner(col, state) {
-    var note = state.retry_note || '';
-    var err = state.last_error || '';
-    if (note) {
-      col.bannerEl.className = 'banner retry show';
-      col.bannerEl.textContent = note;
-    } else if (err) {
-      col.bannerEl.className = 'banner show';
-      col.bannerEl.textContent = err.split('\n')[0].slice(0, 300);
-    } else {
-      col.bannerEl.className = 'banner';
-      col.bannerEl.textContent = '';
-    }
-  }
+ function renderBanner(col, state) {
+ var note = state.retry_note || '';
+ var err = state.last_error || '';
+ if (note) {
+ col.bannerEl.className = 'banner retry show';
+ col.bannerEl.textContent = note;
+ } else if (err) {
+ col.bannerEl.className = 'banner show';
+ col.bannerEl.textContent = err.split('\n')[0].slice(0, 300);
+ } else {
+ col.bannerEl.className = 'banner';
+ col.bannerEl.textContent = '';
+ }
+ }
 
-  function pushVerdict(col, q) {
-    var list = col.vlistEl;
-    var isErr = q.status === 'eval_error';
-    var chipClass = isErr ? 'err' : (q.score >= 1.0 ? 'pass' : 'fail');
-    var chipText = isErr ? 'ERR' : ((q.score >= 1.0 ? 'PASS' : 'FAIL') + ' ' + q.score);
-    var ans = q.extracted_answer || q.response_text || '--';
-    var expected = q.expected_answer || '';
-    var el = document.createElement('div');
-    el.className = 'verdict flash';
-    el.innerHTML =
-      '<span class="q">Q' + esc(String(q.index == null ? '?' : q.index)) + '</span>' +
-      '<span class="bench">' + esc(q.benchmark || '') + '</span>' +
-      '<span class="answer" title="' + esc('got: ' + ans + (expected ? ' | expected: ' + expected : '')) + '">' +
-        esc(ans) + (expected && String(ans).trim() !== String(expected).trim()
-          ? ' <span style="color:var(--dim)">&#8594; ' + esc(expected) + '</span>' : '') +
-      '</span>' +
-      '<span class="chip ' + chipClass + '">' + esc(chipText) + '</span>';
-    list.insertBefore(el, list.firstChild);
-    while (list.children.length > MAX_VERDICTS) list.removeChild(list.lastChild);
-  }
+ function pushVerdict(col, q) {
+ var list = col.vlistEl;
+ var isErr = q.status === 'eval_error';
+ var chipClass = isErr ? 'err' : (q.score >= 1.0 ? 'pass' : 'fail');
+ var chipText = isErr ? 'ERR' : ((q.score >= 1.0 ? 'PASS' : 'FAIL') + ' ' + q.score);
+ var ans = q.extracted_answer || q.response_text || '--';
+ var expected = q.expected_answer || '';
+ var el = document.createElement('div');
+ el.className = 'verdict flash';
+ el.innerHTML =
+ '<span class="q">Q' + esc(String(q.index == null ? '?' : q.index)) + '</span>' +
+ '<span class="bench">' + esc(q.benchmark || '') + '</span>' +
+ '<span class="answer" title="' + esc('got: ' + ans + (expected ? ' | expected: ' + expected : '')) + '">' +
+ esc(ans) + (expected && String(ans).trim() !== String(expected).trim()
+ ? ' <span style="color:var(--dim)">&#8594; ' + esc(expected) + '</span>' : '') +
+ '</span>' +
+ '<span class="chip ' + chipClass + '">' + esc(chipText) + '</span>';
+ list.insertBefore(el, list.firstChild);
+ while (list.children.length > MAX_VERDICTS) list.removeChild(list.lastChild);
+ }
 
-  function poll() {
-    return fetch('/api/status').then(function (r) { return r.json(); }).then(function (data) {
-      var dot = document.getElementById('run-dot');
-      var label = document.getElementById('run-label');
-      if (data.is_running) {
-        dot.className = 'dot live';
-        var e = Math.floor(data.elapsed_seconds || 0);
-        label.textContent = 'live / ' + Math.floor(e / 60) + 'm ' + (e % 60) + 's';
-      } else {
-        dot.className = 'dot idle';
-        label.textContent = 'idle';
-      }
-      var models = data.models || {};
-      Object.keys(models).forEach(function (name) {
-        var state = models[name];
-        var col = ensureColumn(name);
-        var stream = state.stream || {};
-        var active = state.phase === 'generating';
-        renderHeader(col, state);
-        renderPhase(col, state);
-        renderBanner(col, state);
-        renderPane(col.panes.thinking, stream.reasoning || '', active);
-        renderPane(col.panes.response, stream.text || '', active);
-      });
-      columns.forEach(function (col, name) {
-        if (!models[name]) { col.root.remove(); columns.delete(name); }
-      });
-    }).catch(function () {});
-  }
+ function poll() {
+ return fetch('/api/status').then(function (r) { return r.json(); }).then(function (data) {
+ var dot = document.getElementById('run-dot');
+ var label = document.getElementById('run-label');
+ if (data.is_running) {
+ dot.className = 'dot live';
+ var e = Math.floor(data.elapsed_seconds || 0);
+ label.textContent = 'live / ' + Math.floor(e / 60) + 'm ' + (e % 60) + 's';
+ } else {
+ dot.className = 'dot idle';
+ label.textContent = 'idle';
+ }
+ var models = data.models || {};
+ Object.keys(models).forEach(function (name) {
+ var state = models[name];
+ var col = ensureColumn(name);
+ var stream = state.stream || {};
+ var active = state.phase === 'generating';
+ renderHeader(col, state);
+ renderPhase(col, state);
+ renderBanner(col, state);
+ renderPane(col.panes.thinking, stream.reasoning || '', active);
+ renderPane(col.panes.response, stream.text || '', active);
+ });
+ columns.forEach(function (col, name) {
+ if (!models[name]) { col.root.remove(); columns.delete(name); }
+ });
+ }).catch(function () {});
+ }
 
-  function pollVerdicts() {
-    return fetch('/api/status').then(function (r) { return r.json(); }).then(function (data) {
-      var models = data.models || {};
-      var chain = Promise.resolve();
-      Object.keys(models).forEach(function (name) {
-        var state = models[name];
-        var done = state.q_index || 0;
-        var prev = lastQ.get(name);
-        lastQ.set(name, done);
-        if (prev != null && done > prev) {
-          var col = columns.get(name);
-          if (!col) return;
-          chain = chain.then(function () {
-            return fetch('/api/model-questions?model=' + encodeURIComponent(name))
-              .then(function (r) { return r.json(); })
-              .then(function (qdata) {
-                var qs = qdata.questions || [];
-                var q = null;
-                for (var i = qs.length - 1; i >= 0; i--) {
-                  var idx = qs[i].index == null ? qs[i].question_id : qs[i].index;
-                  if (idx === done - 1) { q = qs[i]; break; }
-                }
-                if (!q && qs.length) q = qs[qs.length - 1];
-                if (q) pushVerdict(col, q);
-              }).catch(function () {});
-          });
-        }
-      });
-      return chain;
-    }).catch(function () {});
-  }
+ function pollVerdicts() {
+ return fetch('/api/status').then(function (r) { return r.json(); }).then(function (data) {
+ var models = data.models || {};
+ var chain = Promise.resolve();
+ Object.keys(models).forEach(function (name) {
+ var state = models[name];
+ var done = state.q_index || 0;
+ var prev = lastQ.get(name);
+ lastQ.set(name, done);
+ if (prev != null && done > prev) {
+ var col = columns.get(name);
+ if (!col) return;
+ chain = chain.then(function () {
+ return fetch('/api/model-questions?model=' + encodeURIComponent(name))
+ .then(function (r) { return r.json(); })
+ .then(function (qdata) {
+ var qs = qdata.questions || [];
+ var q = null;
+ for (var i = qs.length - 1; i >= 0; i--) {
+ var idx = qs[i].index == null ? qs[i].question_id : qs[i].index;
+ if (idx === done - 1) { q = qs[i]; break; }
+ }
+ if (!q && qs.length) q = qs[qs.length - 1];
+ if (q) pushVerdict(col, q);
+ }).catch(function () {});
+ });
+ }
+ });
+ return chain;
+ }).catch(function () {});
+ }
 
-  function loadBenchAndStart() {
-    var booted = false;
-    function boot() {
-      if (booted) return;
-      booted = true;
-      poll();
-      pollVerdicts();
-      setInterval(poll, 400);
-      setInterval(pollVerdicts, 2000);
-    }
-    fetch('/api/config').then(function (r) { return r.json(); }).catch(function () {}).then(boot);
-    setTimeout(boot, 1500);
-  }
+ function loadBenchAndStart() {
+ var booted = false;
+ function boot() {
+ if (booted) return;
+ booted = true;
+ poll();
+ pollVerdicts();
+ setInterval(poll, 400);
+ setInterval(pollVerdicts, 2000);
+ }
+ fetch('/api/config').then(function (r) { return r.json(); }).catch(function () {}).then(boot);
+ setTimeout(boot, 1500);
+ }
 
-  loadBenchAndStart();
+ loadBenchAndStart();
 </script>
 
 </body>

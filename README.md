@@ -17,12 +17,12 @@
 </div>
 
 > [!WARNING]
-> **Project Status:** 🟡 **In Development / Work in Progress**  
+> **Project Status:** 🟡 **In Development / Work in Progress** 
 > *This repository is currently under active development and may contain experimental, partial, or non-working features.*
 
 ## 🌐 Live Leaderboard
 
-**[lite-benchmarks.netlify.app](https://lite-benchmarks.netlify.app/)** — interactive leaderboard, charts, and per-benchmark breakdowns, auto-rebuilt from this repo on every push.
+**[lite-benchmarks.netlify.app](https://lite-benchmarks.netlify.app/)** - interactive leaderboard, charts, and per-benchmark breakdowns, auto-rebuilt from this repo on every push.
 
 ## ✨ Why Lite Benchmarks?
 
@@ -32,7 +32,7 @@
 
 🎯 **Programmatic Scoring**
 
-Every answer is verified by code — regex extraction, unit test execution, exact match. Zero LLM-as-judge bias.
+Every answer is verified by code - regex extraction, unit test execution, exact match. Zero LLM-as-judge bias.
 
 </td>
 <td width="50%">
@@ -48,7 +48,7 @@ AST scan → hardened subprocess → Windows Job Object. Model code runs isolate
 
 🌐 **Web Dashboard**
 
-Select models, pick benchmarks, run, and generate reports — all from a local browser UI. No CLI wrangling.
+Select models, pick benchmarks, run, and generate reports - all from a local browser UI. No CLI wrangling.
 
 </td>
 <td width="50%">
@@ -80,8 +80,8 @@ Per-model token breakdown (input/output/thinking), throughput (TPS), latency, an
 ## ⚡ Quick Start
 
 ```bash
-pip install -e .[dev]    # install dependencies
-py web_app.py            # launch dashboard → http://127.0.0.1:8000
+pip install -e .[dev] # install dependencies
+py web_app.py # launch dashboard → http://127.0.0.1:8000
 ```
 
 Then select models, pick benchmarks, hit **Run Benchmarks**, and **Generate Reports**.
@@ -133,7 +133,7 @@ Then select models, pick benchmarks, hit **Run Benchmarks**, and **Generate Repo
 | 9 | **MiniMax M3** | N/A | N/A | N/A | N/A | N/A | N/A |
 | 10 | **Qwen 3.8 Max Free** | N/A | N/A | N/A | N/A | N/A | N/A |
 
-*🧠 thinking observed (reasoning tokens recorded). ⚡ no-thinking: the run recorded zero thinking tokens — the score reflects answers alone (thinking was requested at max, but the endpoint returned no reasoning output).*
+*🧠 thinking observed (reasoning tokens recorded). ⚡ no-thinking: the run recorded zero thinking tokens - the score reflects answers alone (thinking was requested at max, but the endpoint returned no reasoning output).*
 
 ### Per-Benchmark Scores
 
@@ -194,16 +194,16 @@ Then select models, pick benchmarks, hit **Run Benchmarks**, and **Generate Repo
 
 | Model | Input | Output | Thinking | Total | Out % | Think % | Avg TPS | Avg Time | Est. Cost |
 |-------|------:|-------:|---------:|------:|------:|--------:|--------:|---------:|----------:|
-| Gemini 3.7 Flash | 314,999 | 204,193 | 0 ⚡ | 519,192 | 39% | — | 22.7 | 14.5s | — |
-| Gemini 3.5 Flash Lite | 314,999 | 202,689 | 0 ⚡ | 517,688 | 39% | — | 78.4 | 6.2s | — |
-| Mimo v2.5 | 57,723 | 234,435 | 0 ⚡ | 292,158 | 80% | — | 61.4 | 23.8s | — |
-| DeepSeek v4 Flash | 243,326 | 116,314 | 1,500,068 | 1,859,708 | 6% | 81% | 89.1 | 43.7s | — |
-| Qwen 3.8 Flash | 98,983 | 99,178 | 2,038,234 | 2,236,395 | 4% | 91% | 93.4 | 69.9s | — |
-| DeepSeek v4 Flash Vision Exp | 241,244 | 69,356 | 1,663,159 | 1,973,759 | 4% | 84% | 85.0 | 61.6s | — |
-| HY3 | 53,307 | 54,796 | 1,897,742 | 2,005,845 | 3% | 95% | 103.7 | 72.3s | — |
-| Laguna S 2.1 | 0 | 0 | 0 | 0 | — | — | — | — | — |
-| MiniMax M3 | 0 | 0 | 0 | 0 | — | — | — | — | — |
-| Qwen 3.8 Max Free | 0 | 0 | 0 | 0 | — | — | — | — | — |
+| Gemini 3.7 Flash | 314,999 | 204,193 | 0 ⚡ | 519,192 | 39% | - | 22.7 | 14.5s | - |
+| Gemini 3.5 Flash Lite | 314,999 | 202,689 | 0 ⚡ | 517,688 | 39% | - | 78.4 | 6.2s | - |
+| Mimo v2.5 | 57,723 | 234,435 | 0 ⚡ | 292,158 | 80% | - | 61.4 | 23.8s | - |
+| DeepSeek v4 Flash | 243,326 | 116,314 | 1,500,068 | 1,859,708 | 6% | 81% | 89.1 | 43.7s | - |
+| Qwen 3.8 Flash | 98,983 | 99,178 | 2,038,234 | 2,236,395 | 4% | 91% | 93.4 | 69.9s | - |
+| DeepSeek v4 Flash Vision Exp | 241,244 | 69,356 | 1,663,159 | 1,973,759 | 4% | 84% | 85.0 | 61.6s | - |
+| HY3 | 53,307 | 54,796 | 1,897,742 | 2,005,845 | 3% | 95% | 103.7 | 72.3s | - |
+| Laguna S 2.1 | 0 | 0 | 0 | 0 | - | - | - | - | - |
+| MiniMax M3 | 0 | 0 | 0 | 0 | - | - | - | - | - |
+| Qwen 3.8 Max Free | 0 | 0 | 0 | 0 | - | - | - | - | - |
 
 *TPS = output tokens/second (cloud APIs only, skipped for local models). Est. Cost calculated via LiteLLM cost tables. 0 ⚡ = no thinking tokens recorded for that run (score reflects answers alone).*
 
@@ -211,16 +211,16 @@ Then select models, pick benchmarks, hit **Run Benchmarks**, and **Generate Repo
 
 ```mermaid
 flowchart LR
-    A[config.yaml] --> B[datasets.py<br/>HF sampling]
-    B --> C[engine.py<br/>concurrent execution]
-    C --> D[providers.py<br/>litellm calls]
-    D --> E[benchmarks.py<br/>scoring & verification]
-    E --> F[results_store.py<br/>schema v2 JSON]
-    F --> G[charts.py<br/>matplotlib PNGs]
-    F --> H[readme_gen.py<br/>this README]
+ A[config.yaml] --> B[datasets.py<br/>HF sampling]
+ B --> C[engine.py<br/>concurrent execution]
+ C --> D[providers.py<br/>litellm calls]
+ D --> E[benchmarks.py<br/>scoring & verification]
+ E --> F[results_store.py<br/>schema v2 JSON]
+ F --> G[charts.py<br/>matplotlib PNGs]
+ F --> H[readme_gen.py<br/>this README]
 
-    C --> I[sandbox.py<br/>3-layer isolation]
-    I --> E
+ C --> I[sandbox.py<br/>3-layer isolation]
+ I --> E
 ```
 
 ## 🔬 Methodology
@@ -238,7 +238,7 @@ flowchart LR
 <details>
 <summary><strong>✅ Scoring & Verification</strong></summary>
 
-- **All scoring in these results is programmatic** — no LLM-as-judge was used
+- **All scoring in these results is programmatic** - no LLM-as-judge was used
 - Code benchmarks require explicit opt-in (``allow_unsafe_code_execution``) and run in a layered sandbox: an AST scan of generated code rejects destructive / escape constructs, the child runs with a scrubbed environment (no API keys, temp working dir), a runtime confinement shim restricts file I/O to the sandbox dir and sockets to loopback, and on Windows it is additionally confined by a Job Object that blocks grandchild processes and UI access. The opt-in gate is enforced at the sandbox layer, so it fails closed even for direct callers. Tasks whose reference solution the sandbox cannot run are filtered before sampling, so every graded task is passable.
 - Multiple-choice benchmarks extract the answer letter and compare to ground truth
 - Math benchmarks extract boxed/numerical answers (scientific notation included) and evaluate via normalized string, deterministic symbolic (sympy) equivalence, or numerical comparison
@@ -251,11 +251,11 @@ flowchart LR
 <summary><strong>📊 Category & Overall Scores</strong></summary>
 
 - **Category score** = average of its benchmark scores
-  - 💻 **Coding** = avg(BigCodeBench-Hard, HumanEval+, MBPP+, SciCode)
-  - 🔬 **Science** = avg(GPQA Diamond, SciBench)
-  - 📐 **Math** = avg(AIME 2024/2025, MATH-500)
-  - 📚 **Knowledge** = avg(MMLU-Pro, SuperGPQA)
-  - 📋 **Instruction** = avg(IFEval, Tau-Bench (Retail))
+- 💻 **Coding** = avg(BigCodeBench-Hard, HumanEval+, MBPP+, SciCode)
+- 🔬 **Science** = avg(GPQA Diamond, SciBench)
+- 📐 **Math** = avg(AIME 2024/2025, MATH-500)
+- 📚 **Knowledge** = avg(MMLU-Pro, SuperGPQA)
+- 📋 **Instruction** = avg(IFEval, Tau-Bench (Retail))
 - **Overall score** = average of completed category scores (equal weight per category)
 - Provider failures are excluded and recorded separately; scorer exceptions score 0.0 without retrying provider
 
@@ -313,38 +313,38 @@ Edit `config.yaml` or add models directly in the Web UI:
 
 ```yaml
 models:
-  - id: anthropic/claude-sonnet-4-20250514
-    name: Claude Sonnet 4
-    max_tokens: 16384
-  - id: openai/gpt-4o
-    name: GPT-4o
-  - id: lm_studio/qwen2.5-coder-7b-instruct
-    name: Qwen 2.5 Coder 7B (local)
+- id: anthropic/claude-sonnet-4-20250514
+ name: Claude Sonnet 4
+ max_tokens: 16384
+- id: openai/gpt-4o
+ name: GPT-4o
+- id: lm_studio/qwen2.5-coder-7b-instruct
+ name: Qwen 2.5 Coder 7B (local)
 ```
 
 ## 📁 Project Structure
 
 ```
-├── config.yaml              # Models, benchmarks, categories, settings
-├── web_app.py               # Web dashboard server
-├── windows_sandbox.py       # Windows Job-object/restricted-token sandbox
-├── README.md                # ← this file (auto-generated)
-├── web/                     # Web dashboard frontend (HTML/CSS/JS)
+├── config.yaml # Models, benchmarks, categories, settings
+├── web_app.py # Web dashboard server
+├── windows_sandbox.py # Windows Job-object/restricted-token sandbox
+├── README.md # ← this file (auto-generated)
+├── web/ # Web dashboard frontend (HTML/CSS/JS)
 ├── lite_bench/
-│   ├── engine.py            # Unified execution engine & thread concurrency
-│   ├── results_store.py     # Results persistence, schema v2, atomic writes
-│   ├── metadata.py          # Benchmark display metadata & category mapping
-│   ├── config.py            # Config loading & validation
-│   ├── providers.py         # litellm wrapper & telemetry
-│   ├── datasets.py          # Deterministic HuggingFace sampling
-│   ├── benchmarks.py        # Benchmark implementations & verifiers
-│   ├── ifeval_verifiers.py  # 25 strict IFEval verifiers
-│   ├── sandbox.py           # Code-exec sandbox (AST scan + subprocess + Win job)
-│   ├── charts.py            # matplotlib chart generation
-│   └── readme_gen.py        # README generator
-├── results/                 # JSON results per run
-│   └── latest.json          # Leaderboard results (schema v2)
-└── charts/                  # Generated PNG charts
+│ ├── engine.py # Unified execution engine & thread concurrency
+│ ├── results_store.py # Results persistence, schema v2, atomic writes
+│ ├── metadata.py # Benchmark display metadata & category mapping
+│ ├── config.py # Config loading & validation
+│ ├── providers.py # litellm wrapper & telemetry
+│ ├── datasets.py # Deterministic HuggingFace sampling
+│ ├── benchmarks.py # Benchmark implementations & verifiers
+│ ├── ifeval_verifiers.py # 25 strict IFEval verifiers
+│ ├── sandbox.py # Code-exec sandbox (AST scan + subprocess + Win job)
+│ ├── charts.py # matplotlib chart generation
+│ └── readme_gen.py # README generator
+├── results/ # JSON results per run
+│ └── latest.json # Leaderboard results (schema v2)
+└── charts/ # Generated PNG charts
 ```
 
 ---
