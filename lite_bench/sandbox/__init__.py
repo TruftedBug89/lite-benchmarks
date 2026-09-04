@@ -5,7 +5,13 @@ from __future__ import annotations
 import os
 import sys
 
-from .ast_scan import scan_code
+from .ast_scan import (
+    _BLOCKED_ATTRS,
+    _BLOCKED_BUILTINS,
+    _BLOCKED_MODULES,
+    _UNCONDITIONAL_BUILTINS,
+    scan_code,
+)
 from .base import (
     ExecutionResult,
     IConfinedChild,
@@ -95,4 +101,8 @@ __all__ = [
     "scan_code",
     "set_path_low_integrity",
     "spawn_confined_child",
+    "_BLOCKED_ATTRS",
+    "_BLOCKED_BUILTINS",
+    "_BLOCKED_MODULES",
+    "_UNCONDITIONAL_BUILTINS",
 ]

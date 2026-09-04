@@ -359,7 +359,11 @@ function heatmapOption(t: Theme): Opt {
         label: {
           show: models.length <= 8,
           formatter: (p: any) => {
-            const v = p.data[2];
+            // `p.data` is the [x, y, score, correct, total, wilson] tuple we
+            // build above, but defend against a short/absent tuple so a
+            // malformed cell cannot throw during render. The value is already
+            // numeric (or null) — never interpolated as raw HTML here.
+            const v: number | null = p?.data?.[2] ?? null;
             if (v == null) return "{dash|–}";
             return v <= 50 ? `{lo|${v}}` : `${v}`;
           },

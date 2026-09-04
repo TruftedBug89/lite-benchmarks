@@ -220,13 +220,28 @@ def _now_iso() -> str:
 
 
 def _sanitize_json(obj: object) -> object:
+    """Recursively replace NaN/±Inf with None so the output is valid RFC 8259.
+
+    Mirrors ``lite_bench.results_store._sanitize_json``. ``json`` emits bare
+    ``NaN`` / ``Infinity`` literals, which strict parsers (including the
+    browser's ``JSON.parse``) reject with a SyntaxError — a single non-finite
+    telemetry value would otherwise make ``site/src/data/summary.json``
+    unparseable and blank out the whole leaderboard.
+
+    Tuples are walked too: ``json`` renders them as arrays, so a NaN nested in
+    a tuple would still escape as a bare literal. Dict *keys* are cleaned for
+    the same reason — ``json`` stringifies a float key with ``repr()``, so
+    ``{nan: 1}`` would otherwise be written as ``{"NaN": 1}``, and with
+    ``allow_nan=False`` it would raise instead of being fixed.
+    """
     if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
         return None
     if isinstance(obj, dict):
-        return {k: _sanitize_json(v) for k, v in obj.items()}
-    if isinstance(obj, list):
+        return {_sanitize_json(k): _sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
         return [_sanitize_json(v) for v in obj]
     return obj
+
 
 def refresh_site(
     config: Config, results: dict, run_timestamp: str | None = None, path: Path = SITE_DATA_PATH
@@ -236,7 +251,11 @@ def refresh_site(
     summary = _sanitize_json(summary)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    # allow_nan=False is the backstop for _sanitize_json: if a non-finite value
+    # ever slips past the sanitizer we want a loud failure at refresh time
+    # rather than silently writing JSON the browser cannot parse.
+    text = json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False)
+    tmp.write_text(text, encoding="utf-8")
     tmp.replace(path)
     return path
 

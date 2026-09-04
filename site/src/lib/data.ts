@@ -77,8 +77,14 @@ export const CATEGORY_HUES: Record<string, string> = {
   instruction: "#f472b6",
 };
 
+/**
+ * Percentage rendering.
+ *
+ * Guards non-finite values as well as null: a NaN/Infinity score would other-
+ * wise print "NaN%" in the table (and heatColor() would emit invalid CSS).
+ */
 export const pct = (v: number | null, digits = 1): string =>
-  v == null ? "—" : `${(v * 100).toFixed(digits)}%`;
+  v == null || !Number.isFinite(v) ? "—" : `${(v * 100).toFixed(digits)}%`;
 
 /** Re-exported from `./format` (kept there so it stays dependency-free and testable). */
 export { fmtInt } from "./format";
@@ -107,9 +113,10 @@ export const fmtDate = (iso: string | null): string => {
   }
 };
 
-/** Red → amber → green heat ramp usable as text color in both themes. */
+/** Red → amber → green heat ramp usable as text color in both themes.
+ *  Non-finite values fall back to the muted color (`hsl(NaN ...)` is invalid). */
 export const heatColor = (v: number | null): string =>
-  v == null ? "var(--muted)" : `hsl(${Math.round(v * 140)} 68% 46%)`;
+  v == null || !Number.isFinite(v) ? "var(--muted)" : `hsl(${Math.round(v * 140)} 68% 46%)`;
 
 export const hfUrl = (source: string): string | null => {
   const slug = source.split(" ")[0];
