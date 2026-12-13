@@ -600,11 +600,97 @@ def test_spawn_confined_child_blocks_grandchildren(tmp_path):
     assert rc == 0
 
 
+def _get_path_integrity_sid(path: str) -> str | None:
+    """Return the mandatory integrity SID string (e.g. 'S-1-16-4096') on path, if any."""
+
+    class _ACL_SIZE_INFO(ctypes.Structure):
+        _fields_ = [
+            ("AceCount", wintypes.DWORD),
+            ("AclBytesInUse", wintypes.DWORD),
+            ("AclBytesFree", wintypes.DWORD),
+        ]
+
+    class _ACE_HEADER(ctypes.Structure):
+        _fields_ = [
+            ("AceType", ctypes.c_ubyte),
+            ("AceFlags", ctypes.c_ubyte),
+            ("AceSize", wintypes.WORD),
+        ]
+
+    class _MANDATORY_LABEL_ACE(ctypes.Structure):
+        _fields_ = [
+            ("Header", _ACE_HEADER),
+            ("Mask", wintypes.DWORD),
+            ("SidStart", wintypes.DWORD),
+        ]
+
+    advapi32 = ctypes.windll.advapi32
+    kernel32 = ctypes.windll.kernel32
+    advapi32.GetNamedSecurityInfoW.argtypes = [
+        wintypes.LPCWSTR, ctypes.c_int, wintypes.DWORD,
+        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p),
+    ]
+    advapi32.GetNamedSecurityInfoW.restype = wintypes.DWORD
+    advapi32.GetAclInformation.argtypes = [
+        ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.c_int,
+    ]
+    advapi32.GetAclInformation.restype = wintypes.BOOL
+    advapi32.GetAce.argtypes = [
+        ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p),
+    ]
+    advapi32.GetAce.restype = wintypes.BOOL
+    advapi32.ConvertSidToStringSidW.argtypes = [
+        ctypes.c_void_p, ctypes.POINTER(wintypes.LPWSTR),
+    ]
+    advapi32.ConvertSidToStringSidW.restype = wintypes.BOOL
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel32.LocalFree.restype = ctypes.c_void_p
+
+    sacl = ctypes.c_void_p()
+    sd = ctypes.c_void_p()
+    rc = advapi32.GetNamedSecurityInfoW(
+        path, 1, ws.LABEL_SECURITY_INFORMATION,
+        None, None, None, ctypes.byref(sacl), ctypes.byref(sd),
+    )
+    if rc != 0:
+        return None
+    try:
+        if not sacl.value:
+            return None
+        info = _ACL_SIZE_INFO()
+        if not advapi32.GetAclInformation(sacl, ctypes.byref(info), ctypes.sizeof(info), 2):
+            return None
+        for i in range(info.AceCount):
+            p_ace = ctypes.c_void_p()
+            if advapi32.GetAce(sacl, i, ctypes.byref(p_ace)):
+                ace = ctypes.cast(p_ace, ctypes.POINTER(_MANDATORY_LABEL_ACE)).contents
+                if ace.Header.AceType == 0x11:  # SYSTEM_MANDATORY_LABEL_ACE_TYPE
+                    sid_ptr = ctypes.c_void_p(
+                        p_ace.value + _MANDATORY_LABEL_ACE.SidStart.offset
+                    )
+                    str_sid = wintypes.LPWSTR()
+                    if advapi32.ConvertSidToStringSidW(sid_ptr, ctypes.byref(str_sid)):
+                        try:
+                            return str_sid.value
+                        finally:
+                            kernel32.LocalFree(str_sid)
+        return None
+    finally:
+        if sd.value:
+            kernel32.LocalFree(sd)
+
+
 @_spawn_skip
 def test_spawn_confined_child_cannot_write_outside_root(tmp_path, tmp_path_factory):
     """Low integrity + No-Write-Up: the kernel denies writes anywhere outside
     the labeled sandbox root, independent of Python-level hooks."""
     outside = tmp_path_factory.mktemp("outside")
+    if _get_path_integrity_sid(str(outside)) == ws.LOW_INTEGRITY_SID:
+        pytest.skip(
+            "Host temp directory already inherits Low-IL (S-1-16-4096) from parent; "
+            "No-Write-Up cannot distinguish it from the Low-IL sandbox root."
+        )
     target = outside / "pwned.txt"
 
     rc, _ = _run_child_until_exit(
@@ -618,6 +704,66 @@ def test_spawn_confined_child_cannot_write_outside_root(tmp_path, tmp_path_facto
     )
     assert rc == 0
     assert not target.exists()
+
+
+@_spawn_skip
+def test_spawn_confined_child_runs_at_low_integrity(tmp_path):
+    """Spawned child's primary token must carry the Low-IL SID (S-1-16-4096)."""
+    rc, out = _run_child_until_exit(
+        "import ctypes\n"
+        "from ctypes import wintypes\n"
+        "advapi32 = ctypes.windll.advapi32\n"
+        "kernel32 = ctypes.windll.kernel32\n"
+        "kernel32.GetCurrentProcess.restype = wintypes.HANDLE\n"
+        "advapi32.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]\n"
+        "advapi32.GetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]\n"
+        "advapi32.ConvertSidToStringSidW.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.LPWSTR)]\n"
+        "h_tok = wintypes.HANDLE()\n"
+        "advapi32.OpenProcessToken(kernel32.GetCurrentProcess(), 8, ctypes.byref(h_tok))\n"
+        "needed = wintypes.DWORD()\n"
+        "advapi32.GetTokenInformation(h_tok, 25, None, 0, ctypes.byref(needed))\n"
+        "buf = ctypes.create_string_buffer(needed.value)\n"
+        "advapi32.GetTokenInformation(h_tok, 25, buf, needed.value, ctypes.byref(needed))\n"
+        "sid_ptr = ctypes.c_void_p.from_buffer(buf).value\n"
+        "s = wintypes.LPWSTR()\n"
+        "advapi32.ConvertSidToStringSidW(sid_ptr, ctypes.byref(s))\n"
+        "print(s.value)\n",
+        str(tmp_path),
+    )
+    assert rc == 0
+    assert ws.LOW_INTEGRITY_SID.encode() in out
+
+
+def test_resolve_venv_launcher_handles_list_str_and_pyvenv_cfg(tmp_path):
+    """_resolve_venv_launcher resolves venv stubs without mutating caller env."""
+    from lite_bench.sandbox.windows_confinement import _resolve_venv_launcher
+
+    base_dir = tmp_path / "base"
+    base_dir.mkdir()
+    base_py = base_dir / "python.exe"
+    base_py.write_bytes(b"")
+
+    venv_dir = tmp_path / "venv"
+    scripts_dir = venv_dir / "Scripts"
+    scripts_dir.mkdir(parents=True)
+    venv_py = scripts_dir / "python.exe"
+    venv_py.write_bytes(b"")
+    (venv_dir / "pyvenv.cfg").write_text(f"home = {base_dir}\n", encoding="utf-8")
+
+    orig_env = {"SystemRoot": r"C:\Windows"}
+    cmd, env = _resolve_venv_launcher([str(venv_py), "-c", "print(1)"], orig_env)
+    assert cmd == [str(base_py), "-c", "print(1)"]
+    assert env["__PYVENV_LAUNCHER__"] == str(venv_py)
+    assert "__PYVENV_LAUNCHER__" not in orig_env
+
+    str_cmd, str_env = _resolve_venv_launcher(f'"{venv_py}" run.py', orig_env)
+    assert str_cmd == f'"{base_py}" run.py' or str_cmd == f"{base_py} run.py"
+    assert str_env["__PYVENV_LAUNCHER__"] == str(venv_py)
+
+    # Non-venv executable passes through unchanged
+    plain_cmd, plain_env = _resolve_venv_launcher(["cmd.exe", "/c", "echo"], orig_env)
+    assert plain_cmd == ["cmd.exe", "/c", "echo"]
+    assert plain_env is orig_env
 
 
 @_spawn_skip

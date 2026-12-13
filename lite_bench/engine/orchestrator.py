@@ -177,12 +177,12 @@ def run_single_benchmark(
     harness_problem = False
     fatal_encountered = False
 
-    # Endpoint 57 / remote gateways (e.g. 192.168.50.57:8787) are remote proxy endpoints,
+    # Remote gateways are remote proxy endpoints,
     # not single-batch local GPU inference engines. Do not throttle them to concurrency=1.
-    is_endpoint_57 = isinstance(model.api_base, str) and (
-        "192.168.50.57" in model.api_base or ":8787" in model.api_base
+    is_remote_gw = isinstance(model.api_base, str) and (
+        ":8787" in model.api_base
     )
-    is_local_model = not is_endpoint_57 and (
+    is_local_model = not is_remote_gw and (
         model.id.startswith(("lm_studio/", "ollama/"))
         or (isinstance(model.api_base, str) and is_local_api_base(model.api_base))
     )

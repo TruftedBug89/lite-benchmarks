@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "run_id": "bench192",
-  "started_at": "2026-09-03T20:03:37.357586+00:00",
+  "run_id": "1",
+  "started_at": "2026-09-04T22:26:39.818874+00:00",
   "finished_at": null,
   "status": "running",
-  "git_sha": "0279ef9",
+  "git_sha": "c296828",
   "settings": {
     "seed": 42,
     "max_tokens": 16384,
@@ -12,13 +12,13 @@
     "request_timeout": 300,
     "code_exec_timeout": 30,
     "max_retries": 0,
-    "max_concurrency": 2,
-    "max_concurrent_models": 2
+    "max_concurrency": 4,
+    "max_concurrent_models": 4
   },
   "models": [
     {
-      "id": "bai/qwen3.8-flash",
-      "name": "Qwen 3.8 Flash",
+      "id": "mimo-v2.5",
+      "name": "Mimo v2.5",
       "api_base": "http://192.168.50.57:8787/v1",
       "api_key_env": null,
       "thinking_effort": "max",
@@ -28,8 +28,8 @@
       "flash_attention": null
     },
     {
-      "id": "bai/hy3",
-      "name": "HY3 (bai)",
+      "id": "hy3",
+      "name": "HY3",
       "api_base": "http://192.168.50.57:8787/v1",
       "api_key_env": null,
       "thinking_effort": "max",
@@ -50,19 +50,8 @@
       "flash_attention": null
     },
     {
-      "id": "nvidia/minimaxai/minimax-m3",
-      "name": "MiniMax M3",
-      "api_base": "http://192.168.50.57:8787/v1",
-      "api_key_env": null,
-      "thinking_effort": "max",
-      "max_tokens": null,
-      "quantization": null,
-      "kv_quant": null,
-      "flash_attention": null
-    },
-    {
-      "id": "mimo-v2.5",
-      "name": "Mimo v2.5",
+      "id": "bai/qwen3.8-flash",
+      "name": "Qwen 3.8 Flash",
       "api_base": "http://192.168.50.57:8787/v1",
       "api_key_env": null,
       "thinking_effort": "max",
@@ -159,82 +148,92 @@
     }
   },
   "progress": {
-    "HY3": {
-      "aime": {
+    "Qwen 3.8 Flash": {
+      "bigcodebench_hard": {
         "status": "complete",
         "done": 50,
         "total": 50,
-        "question_hash": "d28044ef3ff2",
-        "conditions_hash": "2b0f5c4a7c51",
-        "updated_at": "2026-09-03T20:25:10.919716+00:00"
+        "question_hash": "be9de2a9fefc",
+        "conditions_hash": "cb3eda4e2d5b",
+        "updated_at": "2026-09-04T23:31:18.396279+00:00"
       },
-      "math_500": {
+      "humanevalplus": {
         "status": "complete",
         "done": 50,
         "total": 50,
-        "question_hash": "0371578efe95",
-        "conditions_hash": "7b12d6ae85f1",
-        "updated_at": "2026-09-03T20:27:40.273161+00:00"
+        "question_hash": "e5679968c1fb",
+        "conditions_hash": "18eb860c0fb0",
+        "updated_at": "2026-09-04T23:43:50.937674+00:00"
       },
-      "mmlu_pro": {
-        "status": "complete",
-        "done": 50,
-        "total": 50,
-        "question_hash": "1b0cd161b60c",
-        "conditions_hash": "a888bace2e45",
-        "updated_at": "2026-09-03T21:03:24.877463+00:00"
-      },
-      "ifeval": {
-        "status": "complete",
-        "done": 50,
-        "total": 50,
-        "question_hash": "bb563908c6b2",
-        "conditions_hash": "547f3736e114",
-        "updated_at": "2026-09-03T21:39:17.022189+00:00"
-      },
-      "scicode": {
+      "mbppplus": {
         "status": "running",
         "done": 0,
         "total": 50,
-        "question_hash": "9993fb6a852e",
-        "conditions_hash": "3b7c1deff32e",
-        "updated_at": "2026-09-03T21:39:17.041263+00:00"
+        "question_hash": "8380ab010c58",
+        "conditions_hash": "da6a6c78c949",
+        "updated_at": "2026-09-04T23:43:50.956678+00:00"
       }
     },
-    "Qwen 3.8 Flash": {
-      "scicode": {
+    "HY3": {
+      "bigcodebench_hard": {
         "status": "complete",
         "done": 50,
         "total": 50,
-        "question_hash": "9993fb6a852e",
-        "conditions_hash": "08e195ce37ba",
-        "updated_at": "2026-09-03T20:50:30.506673+00:00"
+        "question_hash": "be9de2a9fefc",
+        "conditions_hash": "794003fcda5b",
+        "updated_at": "2026-09-04T22:36:51.748630+00:00"
       },
-      "supergpqa": {
+      "humanevalplus": {
         "status": "complete",
         "done": 50,
         "total": 50,
-        "question_hash": "bfdebee5f63f",
-        "conditions_hash": "c4f1e4a48ae5",
-        "updated_at": "2026-09-03T21:12:04.499809+00:00"
+        "question_hash": "e5679968c1fb",
+        "conditions_hash": "b9faaa405125",
+        "updated_at": "2026-09-04T22:44:59.620098+00:00"
       },
-      "tau_bench": {
+      "mbppplus": {
         "status": "complete",
         "done": 50,
         "total": 50,
-        "question_hash": "1ec75452ad45",
-        "conditions_hash": "b8a886543fb6",
-        "updated_at": "2026-09-03T22:35:48.048465+00:00"
+        "question_hash": "8380ab010c58",
+        "conditions_hash": "9a41d0b28036",
+        "updated_at": "2026-09-04T22:53:11.704289+00:00"
+      },
+      "gpqa": {
+        "status": "complete",
+        "done": 50,
+        "total": 50,
+        "question_hash": "bfcf437034fc",
+        "conditions_hash": "f3bf27d6e9d5",
+        "updated_at": "2026-09-04T23:32:45.295794+00:00"
+      },
+      "scibench": {
+        "status": "running",
+        "done": 0,
+        "total": 50,
+        "question_hash": "e220735cbc6f",
+        "conditions_hash": "8d9e08673c11",
+        "updated_at": "2026-09-04T23:32:47.357528+00:00"
       }
     },
     "Laguna S 2.1": {
       "bigcodebench_hard": {
-        "status": "running",
-        "done": 2,
+        "status": "partial",
+        "done": 0,
         "total": 50,
         "question_hash": "be9de2a9fefc",
         "conditions_hash": "5e83235642f7",
-        "updated_at": "2026-09-03T22:35:48.080123+00:00"
+        "updated_at": "2026-09-04T22:26:47.388724+00:00"
+      }
+    },
+    "Mimo v2.5": {
+      "bigcodebench_hard": {
+        "status": "partial",
+        "done": 0,
+        "total": 50,
+        "question_hash": "be9de2a9fefc",
+        "conditions_hash": "417ea00f20fc",
+        "updated_at": "2026-09-04T22:26:46.950023+00:00"
       }
     }
   }

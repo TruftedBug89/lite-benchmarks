@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fast Recorder - Lite Benchmarks</title>
+  <style>
+    :root {
+      --bg: #0a0e17;
+      --panel: #0d1320;
+      --panel-alt: #131b2e;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #e8edf4;
+      --dim: #7d8ba1;
+      --accent: #6366f1;
+      --cyan: #06b6d4;
+      --green: #10b981;
+      --rose: #f43f5e;
+      --amber: #f59e0b;
+      --violet: #a78bfa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    /* ── Menu (from visualizer) ─────────────────────────────── */
+    .menu {
+      display: flex; align-items: center; gap: 0.75rem;
+      padding: 0.5rem 0.9rem;
+      background: rgba(12, 17, 28, 0.95);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0; font-size: 0.78rem;
+    }
+    .menu .logo { font-weight: 700; color: var(--accent); }
+    .menu .status {
+      display: flex; align-items: center; gap: 0.4rem;
+      padding: 0.18rem 0.6rem; border-radius: 12px;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+    }
+    .menu .sess { color: var(--dim); font-size: 0.68rem; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
+    .dot.live { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 1.6s infinite; }
+    @keyframes pulse { 50% { opacity: 0.45; } }
+    .menu .spacer { flex: 1; }
+    .menu a {
+      color: var(--dim); text-decoration: none; padding: 0.22rem 0.55rem;
+      border: 1px solid var(--border); border-radius: 6px; font-size: 0.72rem;
+    }
+    .menu a:hover { color: var(--text); border-color: var(--accent); }
+    /* ── Controls ───────────────────────────────────────────── */
+    .controls {
+      display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+      padding: 0.5rem 0.9rem; background: var(--panel);
+      border-bottom: 1px solid var(--border); flex-shrink: 0; font-size: 0.72rem;
+    }
+    .controls label { color: var(--dim); }
+    .controls select, .controls input[type=text] {
+      background: #fff; color: #000; border: none; border-radius: 6px;
+      padding: 0.3rem 0.5rem; font-size: 0.72rem; font-family: inherit;
+      max-width: 240px;
+    }
+    .controls .chk { display: flex; align-items: center; gap: 0.3rem; color: var(--text); cursor: pointer; }
+    .btn {
+      border: none; border-radius: 6px; padding: 0.32rem 0.8rem;
+      font-size: 0.72rem; font-weight: 700; cursor: pointer; font-family: inherit;
+    }
+    .btn.go { background: var(--green); color: #fff; }
+    .btn.go:disabled { background: #334155; cursor: default; }
+    .btn.stop { background: var(--rose); color: #fff; }
+    .btn.stop:disabled { background: #334155; cursor: default; }
+    .btn.judge { background: var(--accent); color: #fff; }
+    .btn.ghost { background: var(--panel-alt); color: var(--text); border: 1px solid var(--border); }
+    .btn.ghost:hover { border-color: var(--accent); }
+    /* ── Telemetry strip ────────────────────────────────────── */
+    .telemetry {
+      display: flex; align-items: center; gap: 0.8rem;
+      padding: 0.32rem 0.9rem; background: var(--panel);
+      border-bottom: 1px solid var(--border); flex-shrink: 0; font-size: 0.7rem;
+    }
+    .telemetry .prog { font-weight: 700; }
+    .telemetry .total { color: var(--green); font-weight: 700; }
+    .telemetry .workers { color: var(--cyan); }
+    .telemetry .last { color: var(--dim); margin-left: auto; }
+    .telemetry .barwrap { display: flex; align-items: center; gap: 0.4rem; }
+    .telemetry .bar { width: 140px; height: 8px; border-radius: 4px; background: rgba(255,255,255,0.07); overflow: hidden; }
+    .telemetry .bar > div { height: 100%; width: 0%; background: var(--accent); border-radius: 4px; transition: width 0.3s; }
+    .telemetry .pct { font-weight: 700; min-width: 3rem; }
+    #spark { background: transparent; }
+    /* ── Main split ─────────────────────────────────────────── */
+    .main { flex: 1; display: flex; min-height: 0; }
+    .streams { flex: 1.55; min-width: 0; display: flex; flex-direction: column; background: var(--bg); border-right: 1px solid var(--border); }
+    .side { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
+    /* Worker tabs */
+    .wtabs { display: flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.9rem; border-bottom: 1px solid var(--border); flex-shrink: 0; font-size: 0.7rem; }
+    .wtabs .lbl { color: var(--dim); }
+    .wtab {
+      padding: 0.18rem 0.6rem; border-radius: 6px; border: 1px solid transparent;
+      background: var(--panel-alt); color: var(--dim); cursor: pointer; font-family: inherit; font-size: 0.7rem; font-weight: 700;
+    }
+    .wtab.on { background: var(--accent); color: #fff; }
+    .wtab.live { border-color: rgba(16,185,129,0.5); color: var(--green); }
+    .wtab.on.live { color: #fff; }
+    /* Panes (from visualizer) */
+    .panes { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .pane { display: flex; flex-direction: column; min-height: 0; position: relative; transition: flex 0.25s; }
+    .pane.thinking { flex: 1.1; border-bottom: 1px solid var(--border); }
+    .pane.response { flex: 1; }
+    .panes.answercollapsed .pane.thinking { flex: 1; }
+    .panes.answercollapsed .pane.response { flex: 0.14; }
+    .pane-label {
+      flex-shrink: 0; padding: 0.22rem 0.9rem;
+      font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.1em;
+      display: flex; align-items: center; gap: 0.45rem;
+    }
+    .pane-label .plen { margin-left: auto; font-size: 0.58rem; opacity: 0.7; }
+    .pane.thinking .pane-label { color: var(--violet); background: rgba(167,139,250,0.04); }
+    .pane.response .pane-label { color: var(--cyan); background: rgba(6,182,212,0.04); }
+    .panes.answercollapsed .pane.response .pane-label { color: var(--dim); background: transparent; }
+    .stream {
+      flex: 1; overflow-y: auto; padding: 0.5rem 0.9rem 0.75rem;
+      font-size: 0.74rem; line-height: 1.55;
+      white-space: pre-wrap; word-break: break-word; min-height: 0;
+    }
+    .stream .thinking { color: var(--violet); font-style: italic; opacity: 0.9; }
+    .stream .cursor {
+      display: inline-block; width: 7px; height: 0.95em;
+      background: currentColor; vertical-align: text-bottom;
+      animation: blink 1s step-end infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+    .stream.idle::before { content: "--"; color: var(--dim); font-size: 0.7rem; opacity: 0.5; }
+    .waitnote { color: var(--dim); font-size: 0.7rem; }
+    /* All-view cards */
+    .cards { flex: 1; overflow-y: auto; padding: 0.6rem 0.9rem; display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; }
+    .card { border: 1px solid var(--border); border-radius: 8px; background: rgba(255,255,255,0.02); overflow: hidden; }
+    .card .chead {
+      display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.6rem;
+      background: rgba(99,102,241,0.08); font-size: 0.68rem; font-weight: 700;
+    }
+    .card .chead .q { color: var(--dim); font-weight: 400; }
+    .card .chead .tps { margin-left: auto; color: var(--green); }
+    .card .chead .tps.idle { color: var(--dim); }
+    .card .cbody { display: flex; }
+    .card .cthink, .card .cresp { flex: 1; min-width: 0; padding: 0.35rem 0.6rem; font-size: 0.68rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; max-height: 16vh; overflow-y: auto; }
+    .card .cthink { color: var(--violet); border-right: 1px solid var(--border); }
+    .card .cresp .empty-note { color: var(--dim); font-style: italic; }
+    /* Side panels */
+    .spanel { display: flex; flex-direction: column; min-height: 0; border-bottom: 1px solid var(--border); }
+    .spanel .stitle {
+      padding: 0.3rem 0.9rem; font-size: 0.62rem; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--dim); flex-shrink: 0;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .spanel .stitle .right { margin-left: auto; display: flex; gap: 0.35rem; }
+    .minibtn { background: var(--panel-alt); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 0.1rem 0.45rem; font-size: 0.62rem; cursor: pointer; font-family: inherit; }
+    .minibtn:hover { border-color: var(--accent); }
+    .minibtn.danger:hover { border-color: var(--rose); color: var(--rose); }
+    table.rows { width: 100%; border-collapse: collapse; font-size: 0.66rem; }
+    table.rows th { color: var(--dim); text-align: left; padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--border); font-weight: 400; position: sticky; top: 0; background: var(--bg); }
+    table.rows td { padding: 0.22rem 0.5rem; border-bottom: 1px solid rgba(255,255,255,0.04); }
+    table.rows tbody tr { cursor: pointer; }
+    table.rows tbody tr:nth-child(odd) { background: rgba(255,255,255,0.015); }
+    table.rows tbody tr:hover { background: rgba(99,102,241,0.1); }
+    table.rows tbody tr.sel { background: rgba(99,102,241,0.18); }
+    .scrollbox { overflow-y: auto; min-height: 0; }
+    #questions-box { flex: 1; }
+    #sessions-box { max-height: 24vh; }
+    .chip { padding: 0.08rem 0.4rem; border-radius: 9px; font-weight: 700; font-size: 0.6rem; }
+    .chip.rec { background: rgba(6,182,212,0.12); color: var(--cyan); border: 1px solid rgba(6,182,212,0.35); }
+    .chip.jud { background: rgba(16,185,129,0.12); color: var(--green); border: 1px solid rgba(16,185,129,0.35); }
+    .chip.err { background: rgba(244,63,94,0.12); color: var(--rose); border: 1px solid rgba(244,63,94,0.35); }
+    #inspector { flex-shrink: 0; max-height: 38vh; }
+    #inspector .ibody { overflow-y: auto; padding: 0.4rem 0.9rem 0.8rem; display: flex; flex-direction: column; gap: 0.45rem; font-size: 0.68rem; min-height: 0; }
+    #inspector pre {
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 6px;
+      padding: 0.4rem 0.55rem; white-space: pre-wrap; word-break: break-word;
+      max-height: 14vh; overflow-y: auto; font-family: inherit; font-size: 0.66rem;
+    }
+    #inspector .k { color: var(--accent); font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    #inspector .exp { color: var(--amber); }
+    #inspector .thi { color: var(--violet); }
+    .judgebanner {
+      display: none; padding: 0.3rem 0.9rem; font-size: 0.68rem; flex-shrink: 0;
+      background: rgba(167,139,250,0.08); border-bottom: 1px solid rgba(167,139,250,0.35); color: var(--violet);
+    }
+    .judgebanner.show { display: block; }
+    .judgebanner.done { background: rgba(16,185,129,0.08); border-bottom-color: rgba(16,185,129,0.35); color: var(--green); }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+<div class="menu">
+  <span class="logo">&#9889; fast recorder</span>
+  <span class="status"><span class="dot" id="run-dot"></span><span id="run-label">idle</span></span>
+  <span class="sess" id="sess-badge">no session</span>
+  <span class="spacer"></span>
+  <a href="/index.html">&#9638; dashboard</a>
+  <a href="/visualizer.html">&#9889; live visualizer</a>
+  <a href="/inspector.html">&#128269; inspector</a>
+</div>
+
+<div class="controls">
+  <label>Model:</label>
+  <select id="model-sel" style="min-width:200px"><option value="">loading…</option></select>
+  <label>Bench:</label>
+  <select id="bench-sel"><option value="">loading…</option></select>
+  <label>Count:</label>
+  <select id="limit-sel">
+    <option value="50" selected>50</option><option value="">All</option>
+    <option value="25">25</option><option value="10">10</option>
+    <option value="5">5</option><option value="2">2</option><option value="1">1</option>
+  </select>
+  <label>Workers:</label>
+  <select id="workers-sel"><option value="1">1</option><option value="2" selected>2</option><option value="4">4</option></select>
+  <label class="chk"><input type="checkbox" id="resume-chk" checked> resume</label>
+  <button class="btn go" id="btn-start" onclick="startRun()">▶ Start</button>
+  <button class="btn stop" id="btn-stop" onclick="stopRun()" disabled>⏹ Stop</button>
+  <button class="btn judge" id="btn-judge" onclick="judgeSession()">⚖ Judge &amp; Confirm</button>
+</div>
+
+<div class="telemetry">
+  <span class="prog" id="t-prog">ready</span>
+  <span class="barwrap"><span class="bar"><div id="t-bar"></div></span><span class="pct" id="t-pct">0%</span></span>
+  <span class="total" id="t-total">TOTAL 0.0 tok/s</span>
+  <span class="workers" id="t-workers"></span>
+  <canvas id="spark" width="140" height="22"></canvas>
+  <span class="last" id="t-last"></span>
+</div>
+<div class="judgebanner" id="judge-banner"></div>
+
+<div class="main">
+  <div class="streams">
+    <div class="wtabs"><span class="lbl">View:</span><span id="wtabs" style="display:flex;gap:0.35rem"></span></div>
+    <div class="panes" id="panes">
+      <div class="pane thinking">
+        <div class="pane-label">🧠 thinking<span class="plen" id="len-think"></span></div>
+        <div class="stream idle" id="stream-think"></div>
+      </div>
+      <div class="pane response">
+        <div class="pane-label">💬 answer<span class="plen" id="len-resp"></span></div>
+        <div class="stream idle" id="stream-resp"></div>
+      </div>
+    </div>
+    <div class="cards" id="cards" style="display:none"></div>
+  </div>
+  <div class="side">
+    <div class="spanel" id="inspector">
+      <div class="stitle">🔍 question detail <span class="right"><span id="insp-meta" style="color:var(--dim)"></span></span></div>
+      <div class="ibody">
+        <div><div class="k">prompt</div><pre id="insp-prompt">select a question below</pre></div>
+        <div><div class="k">expected</div><pre class="exp" id="insp-expected">—</pre></div>
+        <div><div class="k">thinking</div><pre class="thi" id="insp-thinking">—</pre></div>
+        <div><div class="k">response</div><pre id="insp-response">—</pre></div>
+      </div>
+    </div>
+    <div class="spanel" id="questions-box">
+      <div class="stitle">📝 session questions <span class="right"><span id="q-count"></span></span></div>
+      <div class="scrollbox" style="flex:1">
+        <table class="rows"><thead><tr><th>Q#</th><th>Bench</th><th>Think</th><th>Out</th><th>tok/s</th><th>Status</th></tr></thead>
+        <tbody id="q-tbody"><tr><td colspan="6" style="color:var(--dim)">no records yet</td></tr></tbody></table>
+      </div>
+    </div>
+    <div class="spanel">
+      <div class="stitle">💾 saved sessions
+        <span class="right"><button class="minibtn" onclick="loadSessions()">refresh</button></span>
+      </div>
+      <div class="scrollbox" id="sessions-box">
+        <table class="rows"><thead><tr><th>Session</th><th>Model</th><th>Recs</th><th>Status</th><th></th></tr></thead>
+        <tbody id="s-tbody"><tr><td colspan="5" style="color:var(--dim)">loading…</td></tr></tbody></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  var view = 0;               // 0 = All, else worker id
+  var workerCount = 2;
+  var panes = { think: { el: null, text: '', stick: true }, resp: { el: null, text: '', stick: true } };
+  var sparkHist = [];
+  var lastQCount = -1;
+  var selQ = null;            // selected "qid|bench"
+  var sessDetail = null;      // /api/recorder/session cache
+  var wasRunning = false;
+  var judgeDoneShown = '';
+  var benchChoices = [];
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function fmtETA(s) {
+    if (s == null || s < 0) return 'calculating…';
+    s = Math.round(s);
+    if (s < 60) return s + 's';
+    var m = Math.floor(s / 60), r = s % 60;
+    if (m < 60) return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+    return Math.floor(m / 60) + ':' + (m % 60 < 10 ? '0' : '') + (m % 60) + ':' + (r < 10 ? '0' : '') + r;
+  }
+  function post(url, body) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); });
+  }
+
+  function renderPane(p, text, active, isThink) {
+    if (text.length < p.text.length) { p.el.textContent = ''; p.text = ''; }
+    if (text.length > p.text.length) {
+      var span = document.createElement('span');
+      span.textContent = text.slice(p.text.length);
+      if (isThink) span.className = 'thinking';
+      p.el.appendChild(span);
+      p.text = text;
+    }
+    if (p.stick) p.el.scrollTop = p.el.scrollHeight;
+  }
+  function setCursor(p, active) {
+    var cur = p.el.querySelector('.cursor');
+    if (active) {
+      if (!cur) { cur = document.createElement('span'); cur.className = 'cursor'; p.el.appendChild(cur); }
+    } else if (cur) { cur.remove(); }
+  }
+
+  function buildTabs(n) {
+    var box = document.getElementById('wtabs');
+    box.innerHTML = '';
+    [0].concat(Array.from({ length: n }, function (_, i) { return i + 1; })).forEach(function (w) {
+      var b = document.createElement('button');
+      b.className = 'wtab' + (w === view ? ' on' : '');
+      b.textContent = w === 0 ? 'All' : ('W' + w);
+      b.dataset.wid = w;
+      b.onclick = function () { view = w; resetPanes(); buildTabs(n); };
+      box.appendChild(b);
+    });
+  }
+  function resetPanes() {
+    panes.think.el.textContent = ''; panes.think.text = '';
+    panes.resp.el.textContent = ''; panes.resp.text = '';
+    var showCards = view === 0;
+    document.getElementById('cards').style.display = showCards ? 'flex' : 'none';
+    document.getElementById('panes').style.display = showCards ? 'none' : 'flex';
+  }
+  function markTabLive(wid, tps, active) {
+    var btns = document.getElementById('wtabs').children;
+    for (var i = 0; i < btns.length; i++) {
+      if (+btns[i].dataset.wid === wid) {
+        btns[i].classList.toggle('live', !!active);
+        btns[i].textContent = active ? ('W' + wid + ' ' + Math.round(tps) + '/s') : ('W' + wid);
+      }
+    }
+  }
+
+  function drawSpark(total) {
+    sparkHist.push(total);
+    if (sparkHist.length > 120) sparkHist.shift();
+    var c = document.getElementById('spark'), x = c.getContext('2d');
+    x.clearRect(0, 0, c.width, c.height);
+    if (sparkHist.length < 2) return;
+    var peak = Math.max.apply(null, sparkHist) || 1;
+    x.strokeStyle = '#10b981'; x.lineWidth = 1.5; x.beginPath();
+    sparkHist.forEach(function (v, i) {
+      var px = c.width - (sparkHist.length - 1 - i) * (c.width / 119);
+      var py = c.height - 2 - (v / peak) * (c.height - 5);
+      if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
+    });
+    x.stroke();
+    x.fillStyle = '#10b981'; x.font = '7px monospace'; x.textAlign = 'right';
+    x.fillText(Math.round(total), c.width - 2, 8);
+  }
+
+  var cardNodes = {};   // wid -> {root,head,tps,cthink,cresp,lastThink,lastResp,lastQ}
+  function cardText(w, isThink) {
+    var full = isThink ? (w.think || '') : (w.resp || '');
+    return full.slice(isThink ? -2000 : -2400);
+  }
+  function ensureCard(w) {
+    var n = cardNodes[w.id];
+    var box = document.getElementById('cards');
+    if (!n) {
+      var root = document.createElement('div'); root.className = 'card';
+      var chead = document.createElement('div'); chead.className = 'chead';
+      var head = document.createElement('span'); head.className = 'q';
+      var tps = document.createElement('span'); tps.className = 'tps idle';
+      var title = document.createElement('span'); title.textContent = 'W' + w.id + ' ';
+      chead.appendChild(title); chead.appendChild(head); chead.appendChild(tps);
+      var cbody = document.createElement('div'); cbody.className = 'cbody';
+      var cthink = document.createElement('div'); cthink.className = 'cthink';
+      var cresp = document.createElement('div'); cresp.className = 'cresp';
+      cbody.appendChild(cthink); cbody.appendChild(cresp);
+      root.appendChild(chead); root.appendChild(cbody);
+      box.appendChild(root);
+      n = cardNodes[w.id] = { root: root, head: head, tps: tps, cthink: cthink, cresp: cresp, lastThink: '', lastResp: '', lastQ: '' };
+    }
+    return n;
+  }
+  function appendDiff(el, prev, next) {
+    if (next.length < prev.length || next.slice(0, prev.length) !== prev) {
+      el.textContent = '';
+      prev = '';
+    }
+    if (next.length > prev.length) {
+      el.appendChild(document.createTextNode(next.slice(prev.length)));
+    }
+    while (el.textContent.length > 2600) {
+      var over = el.textContent.length - 2600;
+      el.textContent = el.textContent.slice(over);
+      prev = next.slice(next.length - el.textContent.length);
+    }
+    return next;
+  }
+  function renderCards(workers) {
+    var box = document.getElementById('cards');
+    var nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+    var ids = {};
+    workers.forEach(function (w) { ids[w.id] = true; });
+    Object.keys(cardNodes).forEach(function (k) {
+      if (!ids[k]) { var n = cardNodes[k]; if (n.root.parentNode) n.root.parentNode.removeChild(n.root); delete cardNodes[k]; }
+    });
+    if (!workers.length) { if (!box.firstChild || !box.querySelector('.card')) box.innerHTML = '<div style="color:var(--dim)">no workers</div>'; return; }
+    var placeholder = box.querySelector(':scope > div:not(.card)');
+    if (placeholder) placeholder.remove();
+    workers.forEach(function (w) {
+      var n = ensureCard(w);
+      var qkey = (w.q_info || w.bench + w.qi) + '|' + (w.active ? 'a' : 'i');
+      var think = cardText(w, true);
+      var resp = cardText(w, false);
+      if (qkey !== n.lastQ) {
+        n.cthink.textContent = ''; n.cresp.textContent = '';
+        n.lastThink = ''; n.lastResp = ''; n.lastQ = qkey;
+      }
+      n.head.textContent = w.q_info || (w.active ? 'starting…' : 'idle');
+      if (w.active) { n.tps.className = 'tps'; n.tps.textContent = '⚡' + (w.tps || 0).toFixed(1) + '/s'; }
+      else if (w.tps > 0) { n.tps.className = 'tps idle'; n.tps.textContent = 'last ' + (w.tps || 0).toFixed(1) + '/s'; }
+      else { n.tps.className = 'tps idle'; n.tps.textContent = 'idle'; }
+      n.lastThink = appendDiff(n.cthink, n.lastThink, think);
+      if (resp) {
+        if (n.cresp.querySelector('.empty-note')) n.cresp.textContent = '';
+        n.lastResp = appendDiff(n.cresp, n.lastResp, resp);
+      } else if (!n.lastResp) {
+        n.cresp.innerHTML = '<span class="empty-note">⏳ thinking… answer streams last</span>';
+      }
+      if (n.cthink.scrollHeight - n.cthink.scrollTop - n.cthink.clientHeight < 80) n.cthink.scrollTop = n.cthink.scrollHeight;
+      if (n.cresp.scrollHeight - n.cresp.scrollTop - n.cresp.clientHeight < 80) n.cresp.scrollTop = n.cresp.scrollHeight;
+    });
+    if (nearBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  function chipFor(q) {
+    if (q.status === 'judged') return '<span class="chip jud">' + (q.score == null ? 'judged' : q.score.toFixed(2)) + '</span>';
+    if (q.status === 'http_error' || q.status === 'error') return '<span class="chip err">' + esc(q.status) + '</span>';
+    return '<span class="chip rec">recorded</span>';
+  }
+  function renderQuestions(qs) {
+    if (qs.length === lastQCount) return;
+    lastQCount = qs.length;
+    var tb = document.getElementById('q-tbody');
+    document.getElementById('q-count').textContent = qs.length + ' records';
+    if (!qs.length) { tb.innerHTML = '<tr><td colspan="6" style="color:var(--dim)">no records yet</td></tr>'; return; }
+    tb.innerHTML = qs.map(function (q) {
+      var key = q.qid + '|' + q.bench;
+      return '<tr data-key="' + esc(key) + '" class="' + (selQ === key ? 'sel' : '') + '">' +
+        '<td>' + (q.qid + 1) + '</td><td>' + esc(q.bench) + '</td>' +
+        '<td>' + (q.think_tok || 0).toLocaleString() + '</td><td>' + (q.out_tok || 0).toLocaleString() + '</td>' +
+        '<td>' + (+(q.tps || 0)).toFixed(1) + '</td><td>' + chipFor(q) + '</td></tr>';
+    }).join('');
+    Array.prototype.forEach.call(tb.querySelectorAll('tr[data-key]'), function (tr) {
+      tr.onclick = function () { selQ = tr.dataset.key; selectQuestion(); };
+    });
+  }
+  function selectQuestion() {
+    Array.prototype.forEach.call(document.querySelectorAll('#q-tbody tr'), function (tr) {
+      tr.classList.toggle('sel', tr.dataset.key === selQ);
+    });
+    if (!selQ || !sessDetail) return;
+    var parts = selQ.split('|'), qid = +parts[0], bench = parts.slice(1).join('|');
+    var rec = null;
+    (sessDetail.records || []).forEach(function (r) { if (r.qid === qid && r.bench === bench) rec = r; });
+    if (!rec) return;
+    document.getElementById('insp-prompt').textContent = rec.prompt || '—';
+    document.getElementById('insp-expected').textContent = rec.expected || '—';
+    document.getElementById('insp-thinking').textContent = rec.thinking || '—';
+    document.getElementById('insp-response').textContent = rec.response || '—';
+    document.getElementById('insp-meta').textContent = bench + ' Q#' + (qid + 1);
+  }
+  function refreshDetail(sid) {
+    if (!sid) { sessDetail = null; return; }
+    fetch('/api/recorder/session?id=' + encodeURIComponent(sid)).then(function (r) { return r.json(); })
+      .then(function (d) { sessDetail = d; selectQuestion(); }).catch(function () {});
+  }
+
+  function renderSessions(list) {
+    var tb = document.getElementById('s-tbody');
+    if (!list.length) { tb.innerHTML = '<tr><td colspan="5" style="color:var(--dim)">no saved sessions</td></tr>'; return; }
+    tb.innerHTML = list.map(function (s) {
+      return '<tr><td title="' + esc(s.session_id) + '">' + esc(s.session_id.slice(0, 24)) + '…</td>' +
+        '<td>' + esc((s.model_name || '').slice(0, 20)) + '</td>' +
+        '<td>' + (s.total_records || 0) + '</td><td>' + esc(s.status || '') + '</td>' +
+        '<td style="white-space:nowrap">' +
+        '<button class="minibtn" data-act="load" data-id="' + esc(s.session_id) + '">load</button> ' +
+        '<button class="minibtn" data-act="resume" data-id="' + esc(s.session_id) + '">resume</button> ' +
+        '<button class="minibtn" data-act="judge" data-id="' + esc(s.session_id) + '">judge</button> ' +
+        '<button class="minibtn danger" data-act="del" data-id="' + esc(s.session_id) + '">✕</button>' +
+        '</td></tr>';
+    }).join('');
+    Array.prototype.forEach.call(tb.querySelectorAll('button'), function (b) {
+      b.onclick = function (e) {
+        e.stopPropagation();
+        var id = b.dataset.id, act = b.dataset.act;
+        if (act === 'load') refreshDetail(id);
+        else if (act === 'del' && confirm('Delete session ' + id + '?')) {
+          post('/api/recorder/session/delete', { session_id: id }).then(function (res) {
+            if (!res.ok) alert('Delete failed: ' + (res.j.error || '?'));
+            else loadSessions();
+          });
+        }
+        else if (act === 'judge') judgeSession(id);
+        else if (act === 'resume') resumeSession(id);
+      };
+    });
+  }
+  function loadSessions() {
+    fetch('/api/recorder/sessions').then(function (r) { return r.json(); }).then(function (d) {
+      renderSessions(d.sessions || []);
+    }).catch(function () {});
+  }
+  function resumeSession(id) {
+    fetch('/api/recorder/session?id=' + encodeURIComponent(id)).then(function (r) { return r.json(); })
+      .then(function (d) {
+        var mid = (d.model || {}).id || (d.model || {}).name || '';
+        var sel = document.getElementById('model-sel');
+        for (var i = 0; i < sel.options.length; i++) {
+          if (sel.options[i].value === mid) { sel.selectedIndex = i; break; }
+        }
+        startRun(id);
+      }).catch(function () { alert('Could not load session ' + id); });
+  }
+
+  function startRun(resumeId) {
+    var mid = document.getElementById('model-sel').value;
+    if (!mid) { alert('Pick a model first.'); return; }
+    var bench = document.getElementById('bench-sel').value;
+    var benches = bench === '__all' ? benchChoices.slice() : [bench];
+    var limRaw = document.getElementById('limit-sel').value;
+    post('/api/recorder/start', {
+      model_id: mid,
+      benchmarks: benches,
+      limit: limRaw === '' ? null : +limRaw,
+      workers: +document.getElementById('workers-sel').value,
+      resume: document.getElementById('resume-chk').checked,
+      session_id: resumeId || null
+    }).then(function (res) {
+      if (!res.ok) alert('Start failed: ' + (res.j.error || '?'));
+      else { lastQCount = -1; selQ = null; sessDetail = null; }
+    });
+  }
+  function stopRun() {
+    post('/api/recorder/stop', {}).then(function (res) {
+      if (!res.ok) alert('Stop failed: ' + (res.j.error || '?'));
+    });
+  }
+  function judgeSession(presetId) {
+    var status = lastStatus;
+    var sid = presetId || (status && status.session_id) || '';
+    if (!sid) { alert('No session to judge yet.'); return; }
+    if (!confirm('Judge session ' + sid + ' and commit into the leaderboard (latest.json)?')) return;
+    post('/api/recorder/judge', { session_id: sid }).then(function (res) {
+      if (!res.ok) alert('Judge failed: ' + (res.j.error || '?'));
+    });
+  }
+
+  var lastStatus = null;
+  var pollBusy = false;
+  var POLL_MS = 180;
+  function poll() {
+    if (pollBusy) return;
+    pollBusy = true;
+    fetch('/api/recorder/status').then(function (r) { return r.json(); }).then(function (d) {
+      lastStatus = d;
+      var dot = document.getElementById('run-dot'), lbl = document.getElementById('run-label');
+      if (d.is_running) {
+        dot.className = 'dot live';
+        var e = Math.floor((d.progress || {}).elapsed || 0);
+        lbl.textContent = 'recording / ' + Math.floor(e / 60) + 'm ' + (e % 60) + 's';
+      } else { dot.className = 'dot'; lbl.textContent = 'idle'; }
+      document.getElementById('sess-badge').textContent = d.session_id ? ('▣ ' + d.session_id) : 'no session';
+      document.getElementById('btn-start').disabled = d.is_running;
+      document.getElementById('btn-stop').disabled = !d.is_running;
+
+      // telemetry
+      var p = d.progress || {};
+      var pctTxt = (p.estimated ? '~' : '') + (p.pct || 0) + '%';
+      var cur = p.bench ? (p.bench + ' ' + p.bench_done + '/' + p.bench_total + ' · bench ' + p.bench_idx + '/' + p.bench_count + ' · ') : '';
+      document.getElementById('t-prog').textContent =
+        (d.model ? d.model + ' · ' : '') + cur + p.done + '/' + p.planned + ' (' + pctTxt + ') · ETA ' + fmtETA(p.eta_secs);
+      document.getElementById('t-bar').style.width = Math.min(100, p.pct || 0) + '%';
+      document.getElementById('t-pct').textContent = pctTxt;
+      document.getElementById('t-prog').title = (d.skipped || []).length
+        ? 'skipped (already complete): ' + d.skipped.map(function (s) { return s.bench + ' ' + s.done + '/' + s.total; }).join(', ')
+        : 'nothing skipped yet';
+      document.getElementById('t-total').textContent = 'TOTAL ' + (d.total_tps || 0).toFixed(1) + ' tok/s';
+      document.getElementById('t-workers').textContent = (d.workers_live || []).map(function (w) {
+        return w.active ? ('W' + w.id + ' ' + w.tps.toFixed(1) + '/s') : ('W' + w.id + ' idle');
+      }).join(' · ');
+      var l = d.last || {};
+      document.getElementById('t-last').textContent =
+        'last Q: ' + (l.think || 0) + ' think · ' + (l.out || 0) + ' out · ' + (+(l.tps || 0)).toFixed(1) + '/s · ' + (l.elapsed || 0) + 's';
+      drawSpark(d.total_tps || 0);
+
+      // tabs + streams
+      if (d.workers !== workerCount) { workerCount = d.workers; if (view > workerCount) view = 0; buildTabs(workerCount); resetPanes(); }
+      var showCards = view === 0;
+      document.getElementById('cards').style.display = showCards ? 'flex' : 'none';
+      document.getElementById('panes').style.display = showCards ? 'none' : 'flex';
+      if (showCards) { renderCards(d.workers_live || []); }
+      else {
+        var w = null;
+        (d.workers_live || []).forEach(function (x) { if (x.id === view) w = x; });
+        var think = w ? w.think : '', resp = w ? w.resp : '';
+        var active = !!(w && w.active);
+        renderPane(panes.think, think, active, true);
+        renderPane(panes.resp, resp, active, false);
+        setCursor(panes.think, active && !resp);
+        setCursor(panes.resp, active && !!resp);
+        document.getElementById('len-think').textContent = think.length ? think.length.toLocaleString() + ' ch' : '';
+        document.getElementById('len-resp').textContent = resp.length ? resp.length.toLocaleString() + ' ch' : '';
+        document.getElementById('panes').classList.toggle('answercollapsed', !resp);
+      }
+      (d.workers_live || []).forEach(function (x) { markTabLive(x.id, x.tps, x.active); });
+
+      // questions
+      renderQuestions(d.questions || []);
+      if (d.session_id) refreshDetailThrottled(d.session_id);
+
+      // judge banner
+      var jb = document.getElementById('judge-banner'), j = d.judge || {};
+      if (j.active) {
+        jb.className = 'judgebanner show';
+        var jpct = j.total > 0 ? Math.round(j.done / j.total * 100) : 0;
+        jb.textContent = '⚖ judging ' + (j.bench || '') + ' ' + j.done + '/' + j.total + ' (' + jpct + '%) · score ' + (+j.score || 0).toFixed(2);
+      } else if (d.judge_result && d.judge_result.model && judgeDoneShown !== d.session_id + JSON.stringify(d.judge_result)) {
+        judgeDoneShown = d.session_id + JSON.stringify(d.judge_result);
+        jb.className = 'judgebanner show done';
+        jb.textContent = '✅ judged ' + d.judge_result.model + ' · overall ' + d.judge_result.overall +
+          ' · saved to ' + (d.judge_result.saved_path || 'latest.json');
+        loadSessions();
+      } else if (d.judge_error && judgeDoneShown !== 'err' + d.judge_error) {
+        judgeDoneShown = 'err' + d.judge_error;
+        jb.className = 'judgebanner show';
+        jb.textContent = '❌ judge failed: ' + d.judge_error;
+      }
+
+      if (wasRunning && !d.is_running) { loadSessions(); if (d.session_id) refreshDetail(d.session_id); }
+      wasRunning = d.is_running;
+      if (d.error) lbl.textContent += ' — ' + d.error.slice(0, 80);
+    }).catch(function () {}).then(function () { pollBusy = false; });
+  }
+  var detailTimer = 0;
+  function refreshDetailThrottled(sid) {
+    var now = Date.now();
+    if (now - detailTimer > 4000) { detailTimer = now; refreshDetail(sid); }
+  }
+
+  function boot() {
+    panes.think.el = document.getElementById('stream-think');
+    panes.resp.el = document.getElementById('stream-resp');
+    [panes.think, panes.resp].forEach(function (p) {
+      p.el.addEventListener('scroll', function () {
+        p.stick = p.el.scrollHeight - p.el.scrollTop - p.el.clientHeight < 40;
+      });
+    });
+    buildTabs(workerCount);
+    Promise.all([
+      fetch('/api/config').then(function (r) { return r.json(); }).catch(function () { return {}; }),
+      fetch('/api/custom-models').then(function (r) { return r.json(); }).catch(function () { return {}; })
+    ]).then(function (res) {
+      var cfg = res[0] || {}, customs = res[1] || {};
+      var models = (cfg.models || []).concat(customs.models || []);
+      var msel = document.getElementById('model-sel');
+      msel.innerHTML = models.length ? '' : '<option value="">no models configured</option>';
+      models.forEach(function (m) {
+        var o = document.createElement('option');
+        o.value = m.id; o.textContent = m.name + ' (' + m.id + ')';
+        msel.appendChild(o);
+      });
+      var benches = cfg.benchmarks || {};
+      var bsel = document.getElementById('bench-sel');
+      bsel.innerHTML = '<option value="__all">All Enabled</option>';
+      var hasDefaultBench = false;
+      Object.keys(benches).sort().forEach(function (k) {
+        benchChoices.push(k);
+        var o = document.createElement('option');
+        o.value = k;
+        o.textContent = (benches[k].display || k) + (benches[k].enabled ? '' : ' (disabled)');
+        if (k === 'math_500') { o.selected = true; hasDefaultBench = true; }
+        bsel.appendChild(o);
+      });
+      if (benchChoices.length && !hasDefaultBench) bsel.selectedIndex = 0;
+      poll();
+      setInterval(poll, POLL_MS);
+    });
+    loadSessions();
+  }
+  boot();
+</script>
+
+</body>
+</html>

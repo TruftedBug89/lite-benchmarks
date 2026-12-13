@@ -121,7 +121,7 @@ When evaluating modern reasoning models (DeepSeek-R1, Qwen Thinking, Gemini Thin
 - **The Problem**: Labeling remote or online models with local hardware tags (e.g. `⚡ FA: Off`, `quant: Q8_0`) confuses benchmarks because internal GPU kernel flags on remote servers are unknown.
 - **Strict Separation**:
   - **Local Models** (`localhost`, `127.0.0.1`, local LM Studio / Ollama instances): Detect and display exact GGUF quantization (`Q4_K_M`, `Q8_0`), KV cache quant, and Flash Attention toggles.
-  - **Online / Remote Models** (`192.168.50.57`, Endpoint 57, Cloud APIs): Suppress all quantization and Flash Attention metadata (`null`). Never fabricate or assume hardware settings for remote inference nodes.
+  - **Online / Remote Models** (Cloud APIs, remote gateways): Suppress all quantization and Flash Attention metadata (`null`). Never fabricate or assume hardware settings for remote inference nodes.
 
 ---
 

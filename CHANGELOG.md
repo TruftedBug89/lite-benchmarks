@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased] — 2026-09-05
+
+### Architecture & Web Dashboard
+- **Web dashboard modularized** (`lite_bench/web/`, `web_app.py`): decomposed the 2,000+ line `web_app.py` monolith into focused `<500 LOC` submodules (`models.py`, `utils.py`, `callbacks.py`, `run_config.py`, `engine.py`, `runtime.py`, `recorder_state.py`, `recorder.py`, `routes_get.py`, `routes_post.py`, `routes_recorder.py`, `handler.py`, `server.py`) while keeping `web_app.py` as a slim facade preserving all routes, security checks, and CLI flags.
+- **Fast Recorder integrated into dashboard** (`web/recorder.html`, `lite_bench/web/recorder.py`, `lite_bench/fast_recorder/`): retired standalone `bench_192.py`, `fast_recorder.py`, and Tkinter `lite_bench/fast_recorder/gui.py` in favor of the unified web studio at `py web_app.py` (`/`, `/visualizer`, `/recorder`, `/inspector`).
+- **Bug fixes in `web_app` POST handlers**: fixed `F823` (`UnboundLocalError` on `re` in `/api/custom-models` caused by `except RuntimeError as re:` in `do_POST`), fixed `F402` (`field` loop variable shadowing in `/api/verifier/update`), and hardened UI XSS escaping and error handling across `web/*.html`.
+
 ## [Unreleased] — 2026-08-25
 
 Security & reliability fixes from the follow-up audit sweep.

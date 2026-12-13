@@ -16,7 +16,7 @@
 | 7 | Provider Error Recovery & Resilience | ORIGINAL_REQUEST §R3 | 5 | 5 | ✓ |
 | 8 | LLM Judge Verifier Modularization | ORIGINAL_REQUEST §R1 | 5 | 5 | ✓ |
 | 9 | Storage, Continue Run & Readme | ORIGINAL_REQUEST §R1 | 5 | 5 | ✓ |
-| 10 | CLI Commands & Arguments (`bench_192.py`) | ORIGINAL_REQUEST §R1 | 5 | 5 | ✓ |
+| 10 | Web & Verifier CLI Flags (`web_app.py`) | ORIGINAL_REQUEST §R1 | 5 | 5 | ✓ |
 | 11 | Web Application & SSE (`web_app.py`) | ORIGINAL_REQUEST §R1 | 5 | 5 | ✓ |
 | 12 | CI Workflows (Ruff & Pytest) | ORIGINAL_REQUEST §R4 | 5 | 5 | ✓ |
 | 13 | Astro Site Build & Sync (`refresh_site.py`) | ORIGINAL_REQUEST §R4 | 5 | 5 | ✓ |

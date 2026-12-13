@@ -211,6 +211,84 @@ class ConfinedChild(IConfinedChild):
         self._h_process = self._h_job = None
 
 
+def _resolve_venv_launcher(
+    command_line: list[str] | str,
+    env: dict[str, str],
+) -> tuple[list[str] | str, dict[str, str]]:
+    """Bypass Windows venvlauncher.exe stubs so Job ActiveProcessLimit=1 works.
+
+    On Windows, a venv's ``Scripts/python.exe`` is a thin launcher stub that
+    spawns the base ``python.exe`` as a child process. Inside a Job Object with
+    ``ActiveProcessLimit = 1``, that second process is denied (exit code 101).
+    Launching the base interpreter directly with ``__PYVENV_LAUNCHER__`` set
+    to the venv executable preserves ``sys.prefix`` / ``sys.executable`` and
+    site-packages in a single process without relaxing any Job or Low-IL limit.
+    """
+    if isinstance(command_line, str):
+        stripped = command_line.lstrip()
+        if not stripped:
+            return command_line, env
+        if stripped.startswith('"'):
+            end_q = stripped.find('"', 1)
+            if end_q == -1:
+                return command_line, env
+            exe = stripped[1:end_q]
+            rest_str = stripped[end_q + 1 :]
+        else:
+            parts = stripped.split(None, 1)
+            exe = parts[0]
+            rest_str = f" {parts[1]}" if len(parts) > 1 else ""
+        rest_list: list[str] | None = None
+    elif isinstance(command_line, (list, tuple)) and command_line:
+        exe = command_line[0]
+        rest_list = list(command_line[1:])
+        rest_str = ""
+    else:
+        return command_line, env
+
+    if not exe:
+        return command_line, env
+
+    norm_exe = os.path.normcase(os.path.abspath(exe))
+    base_exe: str | None = None
+
+    cur_base = getattr(sys, "_base_executable", None)
+    if (
+        cur_base
+        and norm_exe == os.path.normcase(os.path.abspath(sys.executable))
+        and os.path.normcase(os.path.abspath(cur_base)) != norm_exe
+        and os.path.isfile(cur_base)
+    ):
+        base_exe = cur_base
+    else:
+        venv_root = os.path.dirname(os.path.dirname(os.path.abspath(exe)))
+        cfg_path = os.path.join(venv_root, "pyvenv.cfg")
+        if os.path.isfile(cfg_path):
+            try:
+                with open(cfg_path, encoding="utf-8") as fh:
+                    for line in fh:
+                        key, sep, val = line.partition("=")
+                        if sep and key.strip().lower() == "home":
+                            candidate = os.path.join(val.strip(), os.path.basename(exe))
+                            if (
+                                os.path.isfile(candidate)
+                                and os.path.normcase(os.path.abspath(candidate)) != norm_exe
+                            ):
+                                base_exe = candidate
+                            break
+            except OSError:
+                pass
+
+    if not base_exe:
+        return command_line, env
+
+    new_env = dict(env)
+    new_env.setdefault("__PYVENV_LAUNCHER__", exe)
+    if rest_list is not None:
+        return [base_exe, *rest_list], new_env
+    return f"{subprocess.list2cmdline([base_exe])}{rest_str}", new_env
+
+
 def spawn_confined_child_windows(
     command_line: list[str] | str,
     *,
@@ -223,6 +301,7 @@ def spawn_confined_child_windows(
     if not kernel32 or not advapi32 or not msvcrt:
         raise OSError("Windows confinement requires Win32 APIs (kernel32/advapi32/msvcrt)")
 
+    command_line, env = _resolve_venv_launcher(command_line, env)
     set_path_low_integrity(cwd)
     h_token = _create_primary_restricted_token(low_integrity)
 

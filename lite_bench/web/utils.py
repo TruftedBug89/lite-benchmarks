@@ -117,6 +117,16 @@ def env_truthy(name: str) -> bool:
     return os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on")
 
 
+def load_env_file() -> None:
+    """Load ``.env`` from the repo root if present (without overriding env vars)."""
+    try:
+        from dotenv import load_dotenv
+
+        load_dotenv(ROOT_DIR / ".env")
+    except ImportError:
+        pass
+
+
 def load_custom_models() -> list[dict]:
     """Load custom models from the JSON file."""
     if CUSTOM_MODELS_FILE.is_file():

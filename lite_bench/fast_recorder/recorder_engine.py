@@ -328,97 +328,49 @@ class FastRecorderEngine:
         response_buffer: list[str] = []
         in_think_tag = False
 
+        def _emit_token(text: str, thinking: bool) -> None:
+            if not text:
+                return
+            (thinking_buffer if thinking else response_buffer).append(text)
+            try:
+                self.callbacks.on_token(text, thinking, worker_id=worker_id)
+            except TypeError:
+                self.callbacks.on_token(text, thinking)
+            except Exception:
+                pass
+
         def _handle_token(token_text: str, is_thinking: bool = False) -> None:
             nonlocal in_think_tag
             if not token_text:
                 return
-
             if is_thinking:
-                thinking_buffer.append(token_text)
-                try:
-                    self.callbacks.on_token(token_text, True, worker_id=worker_id)
-                except TypeError:
-                    self.callbacks.on_token(token_text, True)
-                except Exception:
-                    pass
+                _emit_token(token_text, True)
                 return
 
-            # Check for <think> and </think> tags in the regular stream
             if "<think>" in token_text:
-                parts = token_text.split("<think>", 1)
-                if parts[0]:
-                    response_buffer.append(parts[0])
-                    try:
-                        self.callbacks.on_token(parts[0], False, worker_id=worker_id)
-                    except TypeError:
-                        self.callbacks.on_token(parts[0], False)
-                    except Exception:
-                        pass
+                before, after = token_text.split("<think>", 1)
+                _emit_token(before, False)
                 in_think_tag = True
-                if "</think>" in parts[1]:
-                    tparts = parts[1].split("</think>", 1)
-                    thinking_buffer.append(tparts[0])
-                    try:
-                        self.callbacks.on_token(tparts[0], True, worker_id=worker_id)
-                    except TypeError:
-                        self.callbacks.on_token(tparts[0], True)
-                    except Exception:
-                        pass
+                if "</think>" in after:
+                    thought, rest = after.split("</think>", 1)
+                    _emit_token(thought, True)
                     in_think_tag = False
-                    if tparts[1]:
-                        response_buffer.append(tparts[1])
-                        try:
-                            self.callbacks.on_token(tparts[1], False, worker_id=worker_id)
-                        except TypeError:
-                            self.callbacks.on_token(tparts[1], False)
-                        except Exception:
-                            pass
+                    _emit_token(rest, False)
                 else:
-                    thinking_buffer.append(parts[1])
-                    try:
-                        self.callbacks.on_token(parts[1], True, worker_id=worker_id)
-                    except TypeError:
-                        self.callbacks.on_token(parts[1], True)
-                    except Exception:
-                        pass
+                    _emit_token(after, True)
                 return
 
             if in_think_tag:
                 if "</think>" in token_text:
-                    parts = token_text.split("</think>", 1)
-                    thinking_buffer.append(parts[0])
-                    try:
-                        self.callbacks.on_token(parts[0], True, worker_id=worker_id)
-                    except TypeError:
-                        self.callbacks.on_token(parts[0], True)
-                    except Exception:
-                        pass
+                    thought, rest = token_text.split("</think>", 1)
+                    _emit_token(thought, True)
                     in_think_tag = False
-                    if parts[1]:
-                        response_buffer.append(parts[1])
-                        try:
-                            self.callbacks.on_token(parts[1], False, worker_id=worker_id)
-                        except TypeError:
-                            self.callbacks.on_token(parts[1], False)
-                        except Exception:
-                            pass
+                    _emit_token(rest, False)
                 else:
-                    thinking_buffer.append(token_text)
-                    try:
-                        self.callbacks.on_token(token_text, True, worker_id=worker_id)
-                    except TypeError:
-                        self.callbacks.on_token(token_text, True)
-                    except Exception:
-                        pass
+                    _emit_token(token_text, True)
                 return
 
-            response_buffer.append(token_text)
-            try:
-                self.callbacks.on_token(token_text, False, worker_id=worker_id)
-            except TypeError:
-                self.callbacks.on_token(token_text, False)
-            except Exception:
-                pass
+            _emit_token(token_text, False)
 
         max_attempts: int | None
         try:

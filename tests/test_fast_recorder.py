@@ -1,4 +1,4 @@
-"""Tests for the Fast Benchmark Recorder, Session Store, Engine, Feeder, and GUI."""
+"""Tests for the Fast Benchmark Recorder, Session Store, Engine, and Feeder."""
 
 import json
 import tempfile
@@ -453,11 +453,53 @@ def test_fast_recorder_multi_worker(temp_dir):
 
 
 def test_discover_lm_studio_models():
-    """Test discovery of LM Studio models from catalog / cache."""
+    """Test discovery of LM Studio models from mocked catalog and active HTTP endpoint."""
     from lite_bench.fast_recorder.model_discovery import discover_lm_studio_models
-    models = discover_lm_studio_models()
-    assert isinstance(models, list)
-    # On this machine, LM Studio catalog has 11 models
-    assert len(models) >= 1
-    assert any("lm_studio" in m.id for m in models)
+
+    mock_catalog = [
+        {"type": "embedding", "modelKey": "embed-ignored", "displayName": "Embed"},
+        {
+            "type": "llm",
+            "modelKey": "qwen/qwen3-8b",
+            "displayName": "Qwen3 8B",
+            "quantization": {"name": "q4_k_m"},
+        },
+        {
+            "type": "llm",
+            "modelKey": "meta/llama-3.1-8b",
+            "path": "/models/llama-3.1-8b-Q8_0.gguf",
+        },
+        # Duplicate modelKey should be ignored
+        {"type": "llm", "modelKey": "qwen/qwen3-8b", "displayName": "Duplicate"},
+    ]
+
+    mock_http_payload = json.dumps({
+        "data": [
+            {"id": "qwen/qwen3-8b"},  # already seen from catalog
+            {"id": "active-only-model"},
+        ]
+    }).encode("utf-8")
+
+    mock_resp = MagicMock()
+    mock_resp.read.return_value = mock_http_payload
+    mock_resp.__enter__.return_value = mock_resp
+    mock_resp.__exit__.return_value = False
+
+    with (
+        patch("lite_bench.fast_recorder.model_discovery.get_lm_studio_catalog", return_value=mock_catalog),
+        patch("lite_bench.fast_recorder.model_discovery.urllib.request.urlopen", return_value=mock_resp),
+    ):
+        models = discover_lm_studio_models(api_base="http://127.0.0.1:1234/v1")
+
+    ids = [m.id for m in models]
+    assert ids == [
+        "lm_studio/qwen/qwen3-8b",
+        "lm_studio/meta/llama-3.1-8b",
+        "lm_studio/active-only-model",
+    ]
+    assert models[0].quantization == "Q4_K_M"
+    assert models[0].name == "Qwen3 8B (LM Studio)"
+    assert models[1].quantization == "Q8_0"
+    assert models[2].name == "active-only-model (Active LM Studio)"
+    assert all(m.api_base == "http://127.0.0.1:1234/v1" for m in models)
 

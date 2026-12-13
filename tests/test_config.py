@@ -185,13 +185,14 @@ models:
     def test_dynamic_benchmark_swapping_via_config_yaml(self) -> None:
         from lite_bench.benchmarks import REGISTRY, create_benchmark
 
-        content = """
+        class_path = f"{__name__}:CustomConfigTestBenchmark"
+        content = f"""
 models:
   - id: provider/model-a
     name: Model A
 benchmarks:
   custom_bench:
-    class_path: tests.test_config:CustomConfigTestBenchmark
+    class_path: {class_path}
     enabled: true
     dataset: custom/dataset
     num_samples: 25
@@ -211,9 +212,7 @@ settings:
                 cfg = load_config(path)
                 self.assertIn("custom_bench", cfg.benchmarks)
                 bench_cfg = cfg.benchmarks["custom_bench"]
-                self.assertEqual(
-                    bench_cfg.class_path, "tests.test_config:CustomConfigTestBenchmark"
-                )
+                self.assertEqual(bench_cfg.class_path, class_path)
                 self.assertEqual(bench_cfg.extra_params, {"custom_flag": True})
 
                 # Verify instantiation via factory
@@ -253,10 +252,11 @@ benchmarks:
     def test_custom_benchmark_with_procedural_questions_omits_dataset(self) -> None:
         from lite_bench.benchmarks import REGISTRY
 
-        content = """
+        class_path = f"{__name__}:CustomConfigTestBenchmark"
+        content = f"""
 benchmarks:
   procedural_bench:
-    class_path: tests.test_config:CustomConfigTestBenchmark
+    class_path: {class_path}
 categories:
   procedural:
     benchmarks: [procedural_bench]

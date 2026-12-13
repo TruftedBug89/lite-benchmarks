@@ -28,7 +28,6 @@ and 95% Wilson score confidence intervals.
 ```bash
 pip install -e .[dev]
 py web_app.py          # dashboard at http://127.0.0.1:8000
-py bench_192.py        # CLI / 192.168 rig
 ```
 
 ## Key endpoints
@@ -40,8 +39,8 @@ py bench_192.py        # CLI / 192.168 rig
 ## Pages
 - `/index.html` — dashboard
 - `/visualizer.html` — live token/thinking stream + judge verdicts (replaces the old Compute Forge)
+- `/recorder.html` — Fast Recorder (high-speed questioning with 1–4 workers + judge & confirm)
 - `/inspector.html` — post-run question inspector
-- `/compute.html` — legacy
 
 ## More
 See `llms-full.txt` for the extended version and `AGENTS.md` for agent conventions.

@@ -1,4 +1,9 @@
-"""Fast benchmark recorder package for high-speed questioning and live visualizer."""
+"""Fast benchmark recorder: high-speed questioning without judging.
+
+The recorder runs as a web app inside the main dashboard (``/recorder``,
+served by ``web_app.py``). The engine, session store, and judge pipeline
+below are shared by the web backend in ``lite_bench/web/recorder.py``.
+"""
 
 from __future__ import annotations
 
@@ -29,12 +34,4 @@ __all__ = [
     "find_latest_session_for_model",
     "discover_lm_studio_models",
     "RECORDINGS_DIR",
-    "launch_gui",
 ]
-
-
-def launch_gui(config_path: str = "config.yaml") -> None:
-    """Launch the standalone Tkinter visualizer GUI."""
-    from .gui import main as gui_main
-
-    gui_main(config_path=config_path)

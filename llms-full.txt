@@ -17,21 +17,22 @@ Modular subpackages under `lite_bench/` (all modules <500 LOC):
 | `engine/` | Orchestrator, question worker, scoring aggregation, journal crash-recovery, callbacks (`on_token`, `on_question_start/done`) |
 | `providers/` | litellm wrapper: retry/backoff, circuit breakers, streaming continuations, reasoning-effort ladders, token clamping, secret redaction |
 | `verifier/` | Optional LLM-as-judge verifier (answer extraction support; never scoring) |
-| `results/` | Results persistence, schema v2, atomic writes, file locking |
+| `results_store/` | Results persistence, schema v2, atomic writes, file locking |
 | `continue_run/` | Run continuation, failure planning, status inspection |
 | `sandbox/` | Unified sandbox: Windows Low-IL/Job Object, Linux namespaces/prctl/rlimit, POSIX fallback |
-| `web/` | HTTP server, SSE event streaming, CSP headers, routes |
-| `cli/` | CLI parsing, execution, interactive modes, display |
+| `web/` | HTTP server, SSE event streaming, CSP headers, routes, Fast Recorder web service |
+| `fast_recorder/` | High-speed questioning engine, session store, and judge feeder |
+| `readme_gen/` | Modular README generator |
 
-Root facades: `bench_192.py` (CLI), `web_app.py` (web server), `windows_sandbox.py`
+Root facades: `web_app.py` (web server), `windows_sandbox.py`
 (sandbox), `refresh_site.py` (Astro site sync).
 
 ## Web dashboard
 - `web/index.html` — main dashboard, single-file HTML/JS (inline styles/scripts, no build step)
 - `web/visualizer.html` — live streaming viewer: per-model token/thinking stream, tok/s, judge verdicts in real time (replaced the old "Compute Forge" particle visualizer)
+- `web/recorder.html` — Fast Recorder app: high-speed questioning (1–4 workers) without judging, live tok/s, session manager, judge & confirm
 - `web/inspector.html` — post-run question inspector (prompt / response / judge detail)
-- `web/compute.html` — legacy standalone page
-- Endpoints: `GET /api/status`, `GET /api/events` (SSE), `GET /api/model-questions?model=...`, `POST /api/run`
+- Endpoints: `GET /api/status`, `GET /api/events` (SSE), `GET /api/model-questions?model=...`, `POST /api/run`, `/api/recorder/*`
 
 ## 3-Layer Sandbox
 1. Windows Job Object: OS-kernel enforced; blocks subprocess spawning, UI restrictions.
@@ -57,7 +58,6 @@ The sandbox fails closed and requires explicit opt-in (`allow_unsafe_code_execut
 ```bash
 pip install -e .[dev]
 py web_app.py          # dashboard at http://127.0.0.1:8000
-py bench_192.py        # CLI / 192.168 rig
 ```
 Deterministic sampling: fixed seed 42, ~50 questions per dataset (configurable).
 

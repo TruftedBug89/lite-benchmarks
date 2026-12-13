@@ -187,6 +187,8 @@
     </div>
     <input type="text" class="search-input" id="search-box" placeholder="Search prompt/response..." oninput="filterAndRender()" style="width:160px;">
     <button class="btn btn-secondary" id="layout-btn" onclick="toggleLayout()">🥞 Stacked View</button>
+    <a href="/visualizer.html" class="btn btn-secondary">⚡ Live Visualizer</a>
+    <a href="/recorder.html" class="btn btn-secondary">⚡ Fast Recorder</a>
     <a href="/index.html" class="btn btn-primary">📊 Dashboard</a>
   </div>
 </header>
@@ -229,6 +231,8 @@
       const sel = document.getElementById('model-select');
       if (models.length === 0) {
         sel.innerHTML = '<option value="">No completed models found</option>';
+        document.getElementById('question-list').innerHTML = '<div class="empty-state" style="padding:2rem 1rem">No completed models yet.</div>';
+        document.getElementById('main-panel').innerHTML = '<div class="empty-state">No benchmark results found. Run a benchmark from the <a href="/index.html" style="color:var(--accent-primary)">dashboard</a> first.</div>';
         return;
       }
 
@@ -316,7 +320,7 @@
     list.innerHTML = filteredQuestions.map((q, idx) => {
       const isPass = q.score >= 1.0;
       let badgeClass = isPass ? 'pass' : 'fail';
-      let badgeText = isPass ? `1.0 PASS` : `${q.score} FAIL`;
+      let badgeText = isPass ? `1.0 PASS` : `${q.score ?? 0} FAIL`;
       if (q.status === 'eval_error') { badgeClass = 'eval_error'; badgeText = '0.0 ERR'; }
 
       const activeClass = idx === selectedIndex ? 'active' : '';
@@ -341,7 +345,7 @@
     const main = document.getElementById('main-panel');
     const isPass = q.score >= 1.0;
     const scoreColor = isPass ? 'var(--accent-green)' : (q.status === 'eval_error' ? 'var(--accent-amber)' : 'var(--accent-rose)');
-    const pointsBadge = `<span class="score-badge ${isPass ? 'pass' : 'fail'}" style="font-size:0.88rem; padding:0.35rem 0.85rem; border-radius:10px;">🌟 Points Earned: ${escapeHtml(String(q.score))} / 1.0</span>`;
+    const pointsBadge = `<span class="score-badge ${isPass ? 'pass' : 'fail'}" style="font-size:0.88rem; padding:0.35rem 0.85rem; border-radius:10px;">🌟 Points Earned: ${escapeHtml(String(q.score ?? 0))} / 1.0</span>`;
 
     main.innerHTML = `
       <div class="detail-card">
@@ -353,7 +357,7 @@
           <div class="meta-item"><span class="meta-label">Status:</span> <span class="meta-val" style="color:${scoreColor}">${escapeHtml(String(q.status ?? ''))}</span></div>
           <div class="meta-item"><span class="meta-label">Tokens:</span> <span class="meta-val">${(q.total_tokens || 0).toLocaleString()} (in:${q.input_tokens || 0}, out:${q.output_tokens || 0})</span></div>
           <div class="meta-item"><span class="meta-label">Speed:</span> <span class="meta-val">${q.tps ? q.tps + ' tps' : '—'}</span></div>
-          <div class="meta-item"><span class="meta-label">Time:</span> <span class="meta-val">${q.time_ms ? q.time_ms.toFixed(0) + ' ms' : '—'}</span></div>
+          <div class="meta-item"><span class="meta-label">Time:</span> <span class="meta-val">${q.time_ms ? Number(q.time_ms).toFixed(0) + ' ms' : '—'}</span></div>
           ${q.cost_usd ? `<div class="meta-item"><span class="meta-label">Cost:</span> <span class="meta-val">$${q.cost_usd.toFixed(6)}</span></div>` : ''}
           ${q.is_truncated ? `<div class="meta-item"><span class="meta-val" style="color:#a855f7">✂️ Truncated (${escapeHtml(String(q.finish_reason || 'length'))})</span></div>` : ''}
         </div>

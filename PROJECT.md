@@ -8,13 +8,12 @@
   - `lite_bench/engine/`: Modular benchmarking engine (runner, question worker, scoring aggregator, journal replay, callbacks).
   - `lite_bench/providers/`: Provider API resilience (retry backoff, circuit breakers, streaming continuations, reasoning effort ladders, token clamping, secrets redaction).
   - `lite_bench/verifier/`: LLM-as-a-judge verifier submodules.
-  - `lite_bench/results/`: Results storage, JSON serialization, and locking.
-  - `lite_bench/continue/`: Run continuation, failure planning, and status inspection.
-  - `lite_bench/readme/`: Documentation and leaderboard README generation.
-  - `lite_bench/web/`: Web application server, SSE event streaming, security CSP headers, and routes.
-  - `lite_bench/cli/`: CLI parsing, execution, interactive modes, and display.
+  - `lite_bench/results_store/`: Results storage, JSON serialization, and locking.
+  - `lite_bench/continue_run/`: Run continuation, failure planning, and status inspection.
+  - `lite_bench/readme_gen/`: Documentation and leaderboard README generation.
+  - `lite_bench/web/`: Web application server, SSE event streaming, security CSP headers, Fast Recorder service, and routes.
+  - `lite_bench/fast_recorder/`: High-speed questioning engine, session store, and judge feeder.
 - **Root Entry Point Facades**:
-  - `bench_192.py`: CLI driver facade re-exporting arguments and invoking `lite_bench.cli`.
   - `web_app.py`: Web server facade invoking `lite_bench.web`.
   - `windows_sandbox.py`: Windows sandbox facade re-exporting all ctypes definitions and self-test harness.
   - `refresh_site.py`: Standalone Astro site data synchronization script.
@@ -31,7 +30,7 @@
 | F7 | Provider Resilience & Error Recovery | Decompose `providers.py` preserving jitter backoff, circuit breakers, adaptive streaming, reasoning ladders, secret redaction. | M3 | ORIGINAL_REQUEST §R3 |
 | F8 | LLM Judge Verifier Modularization | Decompose `llm_verifier.py` into client, judge, evaluators, prompts. | M3 | ORIGINAL_REQUEST §R1 |
 | F9 | Storage, Continue & Readme Modularization | Decompose `results_store.py`, `continue_run.py`, and `readme_gen.py`. | M4 | ORIGINAL_REQUEST §R1 |
-| F10 | CLI Architecture & Entry Points | Decompose `bench_192.py` into `lite_bench/cli/` while preserving all CLI arguments and behavior. | M4 | ORIGINAL_REQUEST §R1 |
+| F10 | Web & Verifier CLI Flags | Preserve `--port`, `--host`, `--no-browser`, `--check-verifier`, and `--speed-test` in `web_app.py` / `lite_bench/web/server.py`. | M4 | ORIGINAL_REQUEST §R1 |
 | F11 | Web App Modularization | Decompose `web_app.py` into `lite_bench/web/` preserving all endpoints, SSE, and CLI flags. | M5 | ORIGINAL_REQUEST §R1 |
 | F12 | Test Suite Modularization & New Tests | Split large test files and add tests for benchmark registry, Linux sandbox, and modular subpackages. | M6 | ORIGINAL_REQUEST §R1, §R4 |
 | F13 | Full CI & Ruff/Pytest Verification | Verify 100% pass on `ruff check .` (0 errors) and `pytest -q` across Python 3.12. | M7 | ORIGINAL_REQUEST §R4 |
@@ -45,8 +44,8 @@
 | M1 | Benchmark Registry & Math Modularization | `lite_bench/benchmarks/registry.py`, `lite_bench/benchmarks/math/`, `lite_bench/config.py` validation | none | DONE |
 | M2 | Unified Sandbox & Dedicated Linux Sandbox | `lite_bench/sandbox/` subpackage, `windows_sandbox.py` facade, Linux namespace/prctl sandbox, POSIX fallback, handle leak fix | M1 | PLANNED |
 | M3 | Engine, Providers & Verifier Modularization | `lite_bench/engine/`, `lite_bench/providers/`, `lite_bench/verifier/` subpackages | M1, M2 | PLANNED |
-| M4 | Storage, Continue, Readme & CLI Decomposition | `lite_bench/results/`, `lite_bench/continue/`, `lite_bench/readme/`, `lite_bench/cli/`, `bench_192.py` facade | M3 | PLANNED |
-| M5 | Web Application Decomposition | `lite_bench/web/` subpackage, `web_app.py` facade | M3, M4 | PLANNED |
+| M4 | Storage, Continue & Readme Decomposition | `lite_bench/results_store/`, `lite_bench/continue_run/`, `lite_bench/readme_gen/` | M3 | DONE |
+| M5 | Web Application Decomposition | `lite_bench/web/` subpackage, `web_app.py` facade | M3, M4 | DONE |
 | M6 | Test Suite Modularization & New Coverage | `tests/` modularization (<500 LOC), test coverage for registry, Linux sandbox, modular imports | M1, M2, M3, M4, M5 | PLANNED |
 | M7 | E2E CI, Astro Build & Git Upload | Full suite `ruff check .`, `pytest -q`, `npm run build`, `refresh_site.py`, clean git commit & push | M6 | PLANNED |
 
@@ -123,27 +122,47 @@
   │   ├── judge.py
   │   ├── evaluators.py
   │   └── prompts.py
-  ├── results/
+  ├── results_store/
   │   ├── __init__.py
-  │   ├── store.py
-  │   └── formatters.py
-  ├── continue/
+  │   ├── aggregate.py
+  │   ├── fatal_errors.py
+  │   ├── hashing.py
+  │   ├── history.py
+  │   ├── history_lock.py
+  │   ├── json_utils.py
+  │   ├── load.py
+  │   ├── schema.py
+  │   └── store.py
+  ├── continue_run/
   │   ├── __init__.py
-  │   ├── runner.py
-  │   └── planning.py
-  ├── readme/
+  │   ├── conditions.py
+  │   ├── manifest.py
+  │   └── plan.py
+  ├── readme_gen/
   │   ├── __init__.py
-  │   └── generator.py
-  ├── web/
+  │   ├── context.py
+  │   ├── sections_docs.py
+  │   ├── sections_media.py
+  │   └── sections_top.py
+  ├── fast_recorder/
   │   ├── __init__.py
-  │   ├── server.py
-  │   ├── routes.py
-  │   ├── sse.py
-  │   ├── security.py
-  │   └── worker.py
-  └── cli/
+  │   ├── feeder.py
+  │   ├── model_discovery.py
+  │   ├── recorder_engine.py
+  │   └── session_store.py
+  └── web/
       ├── __init__.py
-      ├── args.py
-      ├── runner.py
-      └── display.py
+      ├── callbacks.py
+      ├── engine.py
+      ├── handler.py
+      ├── models.py
+      ├── recorder.py
+      ├── recorder_state.py
+      ├── routes_get.py
+      ├── routes_post.py
+      ├── routes_recorder.py
+      ├── run_config.py
+      ├── runtime.py
+      ├── server.py
+      └── utils.py
   ```

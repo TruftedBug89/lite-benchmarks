@@ -212,14 +212,14 @@ Then select models, pick benchmarks, hit **Run Benchmarks**, and **Generate Repo
 ```mermaid
 flowchart LR
     A[config.yaml] --> B[datasets.py<br/>HF sampling]
-    B --> C[engine.py<br/>concurrent execution]
-    C --> D[providers.py<br/>litellm calls]
-    D --> E[benchmarks.py<br/>scoring & verification]
-    E --> F[results_store.py<br/>schema v2 JSON]
+    B --> C[lite_bench/engine/<br/>concurrent execution]
+    C --> D[lite_bench/providers/<br/>litellm calls]
+    D --> E[lite_bench/benchmarks/<br/>scoring & verification]
+    E --> F[lite_bench/results_store/<br/>schema v2 JSON]
     F --> G[charts.py<br/>matplotlib PNGs]
-    F --> H[readme_gen.py<br/>this README]
+    F --> H[lite_bench/readme_gen/<br/>this README]
 
-    C --> I[sandbox.py<br/>3-layer isolation]
+    C --> I[lite_bench/sandbox/<br/>3-layer isolation]
     I --> E
 ```
 
@@ -302,10 +302,10 @@ py web_app.py
 py web_app.py --no-browser
 ```
 
-1. Open the dashboard in your browser.
+1. Open the dashboard in your browser (`/` main dashboard, `/visualizer` live stream, `/recorder` fast recorder, `/inspector` question inspector).
 2. Select models, benchmarks, and settings.
 3. Click **Run Benchmarks**.
-4. Click **Generate Reports** to update `README.md` and `charts/`.
+4. Click **Generate Reports** to update `README.md`, `charts/`, and `site/src/data/summary.json`.
 
 ## ➕ Adding Models
 
@@ -326,22 +326,28 @@ models:
 
 ```
 ├── config.yaml              # Models, benchmarks, categories, settings
-├── web_app.py               # Web dashboard server
-├── windows_sandbox.py       # Windows Job-object/restricted-token sandbox
+├── custom_models.json       # User-added models via Web UI
+├── web_app.py               # Web dashboard facade -> lite_bench/web/
+├── refresh_site.py          # Astro site data sync -> site/src/data/summary.json
+├── windows_sandbox.py       # Windows Job-object/restricted-token sandbox facade
 ├── README.md                # ← this file (auto-generated)
-├── web/                     # Web dashboard frontend (HTML/CSS/JS)
+├── web/                     # Single-file HTML/CSS/JS studio (index, visualizer, recorder, inspector)
+├── site/                    # Public Astro leaderboard site
 ├── lite_bench/
-│   ├── engine.py            # Unified execution engine & thread concurrency
-│   ├── results_store.py     # Results persistence, schema v2, atomic writes
-│   ├── metadata.py          # Benchmark display metadata & category mapping
+│   ├── benchmarks/          # Benchmark classes, registry, and math/ subpackage
+│   ├── engine/              # Execution engine, worker pool, scoring, journal replay
+│   ├── providers/           # litellm wrapper, retry/backoff, streaming, effort
+│   ├── verifier/            # Optional LLM-as-judge verifier & speed probe
+│   ├── results_store/       # Results persistence, schema v2, atomic writes
+│   ├── continue_run/        # Resume planning & condition fingerprinting
+│   ├── sandbox/             # Code-exec sandbox (AST scan + Win Low-IL/Job + Linux)
+│   ├── web/                 # HTTP server, SSE, routes, Fast Recorder web service
+│   ├── fast_recorder/       # High-speed questioning engine & session store
+│   ├── readme_gen/          # Modular README generator
 │   ├── config.py            # Config loading & validation
-│   ├── providers.py         # litellm wrapper & telemetry
 │   ├── datasets.py          # Deterministic HuggingFace sampling
-│   ├── benchmarks.py        # Benchmark implementations & verifiers
-│   ├── ifeval_verifiers.py  # 25 strict IFEval verifiers
-│   ├── sandbox.py           # Code-exec sandbox (AST scan + subprocess + Win job)
-│   ├── charts.py            # matplotlib chart generation
-│   └── readme_gen.py        # README generator
+│   ├── metadata.py          # Benchmark display metadata & category mapping
+│   └── charts.py            # matplotlib chart generation
 ├── results/                 # JSON results per run
 │   └── latest.json          # Leaderboard results (schema v2)
 └── charts/                  # Generated PNG charts

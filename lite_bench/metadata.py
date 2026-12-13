@@ -351,7 +351,6 @@ def detect_local_model_metadata(
     id_lower = model_id.lower()
     is_remote = (
         any(k in base_lower for k in ("192.168.", "10.", "172.")) and not any(k in base_lower for k in ("localhost", "127.0.0.1"))
-        or "192.168.50.57" in name_lower
         or "endpoint" in name_lower
         or (api_base and not any(k in base_lower for k in ("localhost", "127.0.0.1", "::1", "1234")))
     )

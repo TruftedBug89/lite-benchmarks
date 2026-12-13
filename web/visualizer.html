@@ -205,6 +205,7 @@
   <span class="spacer"></span>
   <span class="verdicts-toggle on" id="verdicts-toggle" onclick="toggleVerdicts()">&#9878; verdicts</span>
   <a href="/index.html" title="Full dashboard">&#9638; dashboard</a>
+  <a href="/recorder.html" title="Fast recorder: high-speed questioning">&#9889; recorder</a>
   <a href="/inspector.html" title="Post-run question inspector">&#128269; inspector</a>
 </div>
 
@@ -375,9 +376,8 @@
     col.progressEl.textContent = total > 0 ? 'Q ' + done + '/' + total : '--';
     var acc = state.accuracy;
     col.accEl.textContent = (acc != null && state.scored > 0)
-      ? '&#10003; ' + Math.round(acc * 100) + '% (' + state.correct + '/' + state.scored + ')'
+      ? '\u2713 ' + Math.round(acc * 100) + '% (' + state.correct + '/' + state.scored + ')'
       : '';
-    col.accEl.innerHTML = col.accEl.textContent;
   }
 
   function renderBanner(col, state) {
@@ -399,7 +399,7 @@
     var list = col.vlistEl;
     var isErr = q.status === 'eval_error';
     var chipClass = isErr ? 'err' : (q.score >= 1.0 ? 'pass' : 'fail');
-    var chipText = isErr ? 'ERR' : ((q.score >= 1.0 ? 'PASS' : 'FAIL') + ' ' + q.score);
+    var chipText = isErr ? 'ERR' : ((q.score >= 1.0 ? 'PASS' : 'FAIL') + ' ' + (q.score ?? 0));
     var ans = q.extracted_answer || q.response_text || '--';
     var expected = q.expected_answer || '';
     var el = document.createElement('div');

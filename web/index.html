@@ -539,6 +539,8 @@
         <button class="nav-tab-btn active" id="tab-btn-dashboard" onclick="switchViewTab('dashboard')">📊 Live Dashboard</button>
         <button class="nav-tab-btn" id="tab-btn-visualizer" onclick="switchViewTab('visualizer')">🎯 AI Response &amp; Judge Visualizer <span id="vis-live-badge" style="font-size:0.7rem; padding:0.12rem 0.45rem; border-radius:10px; background:rgba(99,102,241,0.25); color:var(--accent-primary); margin-left:0.25rem;">Live</span></button>
         <a href="/visualizer.html" target="_blank" class="nav-tab-btn" style="text-decoration:none;" title="Live token & judge visualizer (new window)">⚡ Live Visualizer <span id="compute-live-badge" style="font-size:0.68rem; padding:0.12rem 0.45rem; border-radius:10px; background:rgba(6,182,212,0.18); color:var(--accent-cyan); margin-left:0.2rem; border:1px solid rgba(6,182,212,0.25);">LIVE</span></a>
+        <a href="/recorder.html" target="_blank" class="nav-tab-btn" style="text-decoration:none;" title="Fast recorder: high-speed questioning without judging">⚡ Fast Recorder</a>
+        <a href="/inspector.html" target="_blank" class="nav-tab-btn" style="text-decoration:none;" title="Post-run question inspector">🔍 Inspector</a>
       </div>
       <div style="display:flex; gap:0.5rem; align-items:center;">
         <button class="btn btn-secondary btn-sm" onclick="generateReports()">📊 Generate Reports</button>
@@ -845,7 +847,7 @@
       <textarea class="form-input" id="st-prompt" style="height:70px; font-family:'JetBrains Mono',monospace; font-size:0.8rem; resize:vertical;">Explain the concept of speculative decoding in LLMs in 3 concise bullet points.</textarea>
     </div>
 
-    <div id="st-results-box" style="display:none; background:rgba(15,23,42,0.9); border:1px solid var(--border-color); border-radius:10px; padding:0.85rem; display:flex; flex-direction:column; gap:0.5rem;">
+    <div id="st-results-box" style="display:none; background:rgba(15,23,42,0.9); border:1px solid var(--border-color); border-radius:10px; padding:0.85rem; flex-direction:column; gap:0.5rem;">
       <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.5rem; text-align:center;">
         <div style="background:rgba(255,255,255,0.03); padding:0.4rem; border-radius:6px;">
           <div style="font-size:0.7rem; color:var(--text-dim);">TTFT (Prefill)</div>
@@ -1190,7 +1192,8 @@
         await loadVerifierConfig();
         closeVerifierModal();
       } else {
-        alert('Failed to save verifier settings.');
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Failed to save verifier settings.');
       }
     } catch (e) {
       alert(`Error saving verifier config: ${e}`);
@@ -1403,7 +1406,7 @@
     const suggested = PROVIDER_KEY_MAP[provider];
     if (suggested) {
       const isSet = envKeys.includes(suggested);
-      hint.innerHTML = `Provider <strong>${escapeHtml(provider)}</strong> detected. Suggested: <code>${suggested}</code> ${isSet ? '<span style="color:var(--accent-green)">(found in env)</span>' : '<span style="color:var(--accent-amber)">(not found in env)</span>'}`;
+      hint.innerHTML = `Provider <strong>${escapeHtml(provider)}</strong> detected. Suggested: <code>${escapeHtml(suggested)}</code> ${isSet ? '<span style="color:var(--accent-green)">(found in env)</span>' : '<span style="color:var(--accent-amber)">(not found in env)</span>'}`;
       if (isSet) sel.value = suggested;
     } else if (provider) {
       hint.textContent = `Provider "${provider}" — litellm will auto-detect the key, or select an env var above.`;
@@ -1418,7 +1421,7 @@
     const entries = Object.entries(configData.benchmarks);
     container.innerHTML = entries.map(([key, b]) => `
       <label class="checkbox-item">
-        <input type="checkbox" class="bench-check" value="${key}" ${b.enabled ? 'checked' : ''}>
+        <input type="checkbox" class="bench-check" value="${escapeHtml(key)}" ${b.enabled ? 'checked' : ''}>
         <span>${escapeHtml(b.display || b.name)} <small style="color:var(--text-dim)">(${escapeHtml(b.category || 'Other')})</small></span>
       </label>
     `).join('');
@@ -1432,7 +1435,7 @@
     const id = String(m.id || m.model_id || '').toLowerCase();
     const name = String(m.name || '').toLowerCase();
     const api = String(m.api_base || '').toLowerCase();
-    // Remote LAN endpoints (endpoint 57) or external cloud endpoints are NOT local
+    // Remote LAN endpoints or external cloud endpoints are NOT local
     if (api.includes('192.168.') || api.includes('10.') || api.includes('172.') || (api.startsWith('http') && !api.includes('localhost') && !api.includes('127.0.0.1'))) {
       return false;
     }
@@ -1659,6 +1662,10 @@
         body: JSON.stringify({ action: 'delete', id })
       });
       const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Failed to delete saved model.");
+        return;
+      }
       savedModels = data.models || [];
       renderSavedChips();
     } catch (e) { alert("Failed to delete saved model."); console.error(e); }
@@ -1699,6 +1706,23 @@
       api_key_env: apiKeyEnv || null
     };
 
+    if (savePermanent) {
+      try {
+        const res = await fetch('/api/custom-models', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'add', ...entry })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || "Failed to save model.");
+          return;
+        }
+        savedModels = data.models || [];
+        renderSavedChips();
+      } catch (e) { alert("Failed to save model."); console.error(e); return; }
+    }
+
     addToFleet({
       id,
       name,
@@ -1710,19 +1734,6 @@
       api_key_env: apiKeyEnv || ''
     });
     renderFleet();
-
-    if (savePermanent) {
-      try {
-        const res = await fetch('/api/custom-models', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'add', ...entry })
-        });
-        const data = await res.json();
-        savedModels = data.models || [];
-        renderSavedChips();
-      } catch (e) { alert("Failed to save model."); console.error(e); }
-    }
 
     document.getElementById('modal-model-id').value = '';
     document.getElementById('modal-model-name').value = '';
@@ -2351,7 +2362,7 @@
           ${rangeHtml}
           <div class="table-score-bar-bg"><div class="table-score-bar-fill" style="width:${accNum}%; ${st.is_live && !st.is_finished ? 'background:linear-gradient(90deg, var(--accent-cyan), var(--accent-green));' : ''}"></div></div>
         </td>
-        <td>${st.scored}</td>
+        <td>${escapeHtml(st.scored)}</td>
         <td>${(st.total_tokens || 0).toLocaleString()}</td>
         <td title="Smoothed tokens/s (EWMA over recent questions)">${st.avg_tps ? st.avg_tps + '/s' : '—'}</td>
         <td>${badgeHtml}</td>`;
@@ -2676,16 +2687,19 @@
       }
       body.innerHTML = questions.map(q => {
         const isPass = q.score >= 1.0;
-        let statusBadge = `<span class="status-badge ${q.status}">${q.status}</span>`;
-        if (q.is_truncated) statusBadge += ` <span class="status-badge" style="background:rgba(168,85,247,0.2); color:#a855f7; border:1px solid #a855f7">✂️ Truncated (${q.finish_reason || 'length'})</span>`;
+        const qStatus = escapeHtml(String(q.status || ''));
+        const qIdx = Number(q.index != null ? q.index : (q.question_id ?? 0));
+        const qIdxSafe = Number.isFinite(qIdx) ? qIdx : 0;
+        let statusBadge = `<span class="status-badge ${qStatus}">${qStatus}</span>`;
+        if (q.is_truncated) statusBadge += ` <span class="status-badge" style="background:rgba(168,85,247,0.2); color:#a855f7; border:1px solid #a855f7">✂️ Truncated (${escapeHtml(String(q.finish_reason || 'length'))})</span>`;
         return `
           <div style="background:rgba(15,23,42,0.8); border:1px solid var(--border-color); border-radius:10px; padding:0.85rem; display:flex; flex-direction:column; gap:0.5rem;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <strong>Q#${q.index != null ? q.index : q.question_id} ${q.benchmark ? '[' + escapeHtml(q.benchmark) + ']' : ''}</strong>
+              <strong>Q#${escapeHtml(String(q.index != null ? q.index : (q.question_id ?? '')))} ${q.benchmark ? '[' + escapeHtml(q.benchmark) + ']' : ''}</strong>
               <div style="display:flex; gap:0.5rem; align-items:center;">
                 ${statusBadge}
-                <span style="font-weight:700; color:${isPass ? 'var(--accent-green)' : 'var(--accent-rose)'}; background:rgba(255,255,255,0.05); padding:0.2rem 0.5rem; border-radius:6px;">🌟 Points: ${q.score} / 1.0</span>
-                <button class="btn btn-secondary btn-sm" onclick="closeInspector(); openVisualizerFor('${escapeJs(modelName)}', '${escapeJs(q.benchmark || '')}', ${q.index})">Inspect 🎯</button>
+                <span style="font-weight:700; color:${isPass ? 'var(--accent-green)' : 'var(--accent-rose)'}; background:rgba(255,255,255,0.05); padding:0.2rem 0.5rem; border-radius:6px;">🌟 Points: ${escapeHtml(String(q.score ?? 0))} / 1.0</span>
+                <button class="btn btn-secondary btn-sm" onclick="closeInspector(); openVisualizerFor('${escapeJs(modelName)}', '${escapeJs(q.benchmark || '')}', ${qIdxSafe})">Inspect 🎯</button>
               </div>
             </div>
             <div style="font-size:0.8rem; color:var(--text-muted);"><strong>Prompt:</strong> ${escapeHtml(q.prompt || '')}</div>

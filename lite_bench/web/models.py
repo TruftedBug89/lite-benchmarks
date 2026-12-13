@@ -63,11 +63,15 @@ class LiveModelState:
     benchmark_scores: dict[str, float] = field(default_factory=dict)
     recent_events: list[str] = field(default_factory=list)
     questions: list[dict] = field(default_factory=list)
-    # Live token stream (Compute Forge). stream_text is a rolling tail of the
-    # actual generated text; _token_times feeds a rolling tok/s estimate.
+    # Live token stream. stream_text is a rolling tail of the actual
+    # generated response; stream_reasoning is a separate tail of the model's
+    # thinking tokens (delta.reasoning_content); _token_times feeds a rolling
+    # tok/s estimate.
     stream_text: str = ""
+    stream_reasoning: str = ""
     stream_tokens: int = 0
     _token_times: deque = field(default_factory=lambda: deque(maxlen=512))
+    _q_token_started: bool = False  # reset per question for prefill detection
 
     def add_event(self, msg: str) -> None:
         self.recent_events.append(msg)
